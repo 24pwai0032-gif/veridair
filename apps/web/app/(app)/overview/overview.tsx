@@ -191,7 +191,11 @@ function Figures({ data, standard }: { data?: Schemas["OverviewOut"]; standard?:
             wait
           )
         }
-        note={`All sites, last 30 days${standard ? `, ${standard}` : ""}`}
+        note={
+          data?.exceedance_days_uncalibrated
+            ? `Last 30 days. ${data.exceedance_days_uncalibrated} of them from uncalibrated sensors`
+            : `All sites, last 30 days${standard ? `, ${standard}` : ""}`
+        }
       />
     </dl>
   );

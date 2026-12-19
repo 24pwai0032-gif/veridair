@@ -292,6 +292,40 @@ export function Dialog({
   );
 }
 
+/** Ask before something is deleted for good. */
+export function ConfirmDelete({
+  title,
+  children,
+  onClose,
+  onDelete,
+}: {
+  /** Null keeps it closed. */
+  title: string | null;
+  children: ReactNode;
+  onClose: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <Dialog open={title !== null} onClose={onClose} title={title ?? ""}>
+      <div className="grid gap-4 p-4">
+        <p>{children}</p>
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>Keep it</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              onDelete();
+              onClose();
+            }}
+          >
+            Delete
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 const TONES = {
   neutral: "text-muted",
   success: "text-success",

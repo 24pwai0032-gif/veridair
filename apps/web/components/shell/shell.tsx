@@ -14,6 +14,8 @@ import { Palette } from "./palette";
 import { ScopeControls } from "./scope-controls";
 import { ThemeToggle } from "./theme";
 
+/** Pages where a date range and a standard would change nothing. */
+const UNSCOPED = ["/agent", "/reports", "/settings"];
 const COLLAPSED = "veridair.sidebar";
 const onStorage = (notify: () => void) => {
   window.addEventListener("storage", notify);
@@ -147,6 +149,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState(false);
   const router = useRouter();
   const { href } = useScope();
+  const scoped = !UNSCOPED.includes(usePathname());
   const openPalette = useCallback(() => setPalette(true), []);
   const go = useCallback((path: string) => router.push(href(path)), [router, href]);
   useShortcuts(openPalette, go);
@@ -195,9 +198,11 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="flex min-w-0 flex-1 items-center">
               <WorkspaceSwitcher />
             </div>
-            <div className="hidden lg:block">
-              <ScopeControls />
-            </div>
+            {scoped && (
+              <div className="hidden lg:block">
+                <ScopeControls />
+              </div>
+            )}
             <button
               type="button"
               onClick={openPalette}
@@ -210,9 +215,11 @@ export function Shell({ children }: { children: ReactNode }) {
             <ThemeToggle />
             <Account />
           </div>
-          <div className="border-t px-4 py-2 md:px-6 lg:hidden">
-            <ScopeControls />
-          </div>
+          {scoped && (
+            <div className="border-t px-4 py-2 md:px-6 lg:hidden">
+              <ScopeControls />
+            </div>
+          )}
         </header>
 
         <main

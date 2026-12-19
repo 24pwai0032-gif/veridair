@@ -8,6 +8,8 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ["/calibration", "Calibration"],
   ["/drift", "Drift"],
   ["/compliance", "Compliance"],
+  ["/agent", "Agent"],
+  ["/reports", "Reports"],
   ["/classifier", "Classifier lab"],
   ["/network", "Network"],
   ["/settings", "Settings"],
@@ -80,10 +82,12 @@ test("the date range and standard stay in the link", async ({ page }) => {
 type Watched = Window & { slowest?: number; notes?: string[] };
 type Script = PerformanceEntry & { invoker: string; sourceURL: string };
 
-// Run on its own (npm run speed): other tests on the same machine would slow it down.
+// Run on its own (npm run speed): other tests on the same machine would slow it down. It starts once
+// the map has been drawn, because loading has its own budget (demo/budgets.mjs).
 test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async ({ page }) => {
   await page.goto("/overview");
   await settled(page, /./);
+  await page.locator("[data-drawn]").waitFor({ timeout: 15_000 });
   await page.evaluate(() => {
     const w = window as Watched;
     w.slowest = 0;
@@ -96,7 +100,7 @@ test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async
           e.processingStart - e.startTime,
           e.processingEnd - e.processingStart,
         ];
-        if (e.duration >= 120)
+        if (e.duration >= 120 && (e as { interactionId?: number }).interactionId)
           w.notes!.push(`${e.name}: ${e.duration} ms, waited ${ms(waited)}, worked ${ms(worked)}`);
       }
     }).observe({ type: "event", durationThreshold: 16 } as PerformanceObserverInit);

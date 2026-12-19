@@ -138,7 +138,7 @@ async def test_conversations_are_private(
     assert (await other.get("/agent/threads")).json() == []
     assert (await anonymous.post("/agent/chat", json=body)).status_code == 401
 
-    key = (await client.post("/api-keys", json={"name": "Logger"})).json()["key"]
+    key = (await client.post("/api-keys", json={"label": "Logger"})).json()["key"]
     headers = {"Authorization": f"Bearer {key}"}
     response = await anonymous.post("/agent/chat", json={"message": "Hi"}, headers=headers)
     assert response.status_code == 403
@@ -153,7 +153,7 @@ async def test_sql_cannot_reach_another_workspace(
     for sql in (
         "SELECT sensor FROM v_sensor_summary",
         "SELECT sensor FROM v_sensor_summary UNION ALL SELECT sensor FROM v_drift_events",
-        "SELECT (SELECT string_agg(sensor, ',') FROM v_sensor_summary) AS sensor",
+        "SELECT (SELECT max(sensor) FROM v_sensor_summary) AS sensor",
     ):
         model.calls = [ToolCall("c1", "query_readonly", {"sql": sql})]
         (end,) = [e for e in await ask(other, "List them") if e["type"] == "tool_end"]
@@ -190,17 +190,17 @@ async def test_questions_are_limited(
 
 
 async def test_closing_the_page_stops_the_model_and_keeps_a_record(
-    client: AsyncClient, app: Any, model: FakeModel
+    client: AsyncClient, application: FastAPI, model: FakeModel
 ) -> None:
     from veridair_api.db.models import AgentThread
     from veridair_api.services import chat
 
     thread_id = (await ask(client, "Hello"))[0]["thread"]["id"]
-    async with app.state.sessions() as db:
+    async with application.state.sessions() as db:
         thread = await db.get_one(AgentThread, UUID(thread_id))
         turns, name = await chat.start(db, thread, "A long one")
     model.delay = 30
-    stream = chat.stream(app.state.sessions, None, model, thread, turns, name, "fake")
+    stream = chat.stream(application.state.sessions, None, model, thread, turns, name, "fake")
     assert '"thread"' in await anext(stream)
     await asyncio.sleep(0.1)
     await stream.aclose()  # type: ignore[attr-defined]

@@ -7,6 +7,8 @@ export const NAV: { href: string; label: string; icon: IconName; shortcut: strin
   { href: "/calibration", label: "Calibration", icon: "calibration", shortcut: "c" },
   { href: "/drift", label: "Drift", icon: "drift", shortcut: "d" },
   { href: "/compliance", label: "Compliance", icon: "compliance", shortcut: "m" },
+  { href: "/agent", label: "Agent", icon: "agent", shortcut: "a" },
+  { href: "/reports", label: "Reports", icon: "report", shortcut: "r" },
   { href: "/classifier", label: "Classifier lab", icon: "lab", shortcut: "l" },
   { href: "/settings", label: "Settings", icon: "settings", shortcut: "," },
 ];

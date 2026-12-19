@@ -7,7 +7,7 @@
   @page {
     size: A4; margin: 16mm 16mm 18mm;
     @bottom-left { content: "Veridair"; font: 8pt Inter, "Noto Sans", sans-serif; color: #56616d; }
-    @bottom-right { content: counter(page) "\200E / \200E" counter(pages); font: 8pt Inter, "Noto Sans", sans-serif; color: #56616d; }
+    @bottom-right { content: counter(page) "\200E  / \200E" counter(pages); font: 8pt Inter, "Noto Sans", sans-serif; color: #56616d; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; color: #11161d; font: 9.5pt/1.5 Inter, "Noto Sans", "Noto Sans Arabic", sans-serif; }
@@ -18,6 +18,7 @@
   h2 { font-size: 12pt; line-height: 1.4; margin: 20pt 0 6pt; break-after: avoid; }
   :lang(ur) h1, :lang(ur) h2 { line-height: 2; letter-spacing: 0; }
   p, ul { margin: 0 0 6pt; } ul { padding-inline-start: 14pt; } li { margin-bottom: 3pt; }
+  table + .note { break-before: avoid; margin-top: 4pt; }
   .brand { font-weight: 600; } .muted, .note { color: #56616d; } .note { font-size: 8pt; }
   .num { font-family: "JetBrains Mono", "Noto Sans Mono", monospace; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
   .notice { border: 0.75pt solid #d9dfe5; background: #eef2f5; border-radius: 4pt; padding: 5pt 8pt; margin: 8pt 0 0; }

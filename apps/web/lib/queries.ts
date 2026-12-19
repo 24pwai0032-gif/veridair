@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap, type Schemas } from "./api/client";
+import type { paths } from "./api/schema";
 import type { Range } from "./scope";
 
 export type Sensor = Schemas["SensorOut"];
@@ -10,6 +11,8 @@ export type DriftEvent = Schemas["DriftEventOut"];
 export type Compliance = Schemas["ComplianceOut"];
 export type ClassifierRun = Schemas["ClassifierRunOut"];
 export type Standard = Schemas["StandardOut"];
+export type Report = Schemas["ReportOut"];
+export type Advice = paths["/v1/public/advice"]["get"]["parameters"]["query"];
 export type Me = Schemas["MeOut"];
 
 const HOUR = 3_600_000;
@@ -120,6 +123,30 @@ export const q = {
     queryOptions({
       queryKey: ["classifier"],
       queryFn: () => unwrap(api.GET("/v1/models/classifier")),
+    }),
+  threads: () =>
+    queryOptions({
+      queryKey: ["threads"],
+      queryFn: () => unwrap(api.GET("/v1/agent/threads")),
+    }),
+  thread: (id: string) =>
+    queryOptions({
+      queryKey: ["thread", id],
+      // openapi-fetch widens a chart's [time, value, low, high] to a plain list.
+      queryFn: () =>
+        unwrap(
+          api.GET("/v1/agent/threads/{thread_id}", { params: { path: { thread_id: id } } }),
+        ) as Promise<Schemas["ThreadDetail"]>,
+    }),
+  reports: () =>
+    queryOptions({ queryKey: ["reports"], queryFn: () => unwrap(api.GET("/v1/reports")) }),
+  advice: (ask: Advice) =>
+    queryOptions({
+      queryKey: ["advice", ask],
+      queryFn: () => unwrap(api.GET("/v1/public/advice", { params: { query: ask } })),
+      staleTime: HOUR,
+      placeholderData: (old: Schemas["AdviceOut"] | undefined) => old,
+      retry: false,
     }),
   apiKeys: () =>
     queryOptions({ queryKey: ["api-keys"], queryFn: () => unwrap(api.GET("/v1/api-keys")) }),

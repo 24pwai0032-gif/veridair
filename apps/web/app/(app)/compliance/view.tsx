@@ -4,9 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useDayLook } from "@/components/sensor/day-strip";
 import { CategoryMark, RangeBar, useStandard } from "@/components/ui/air";
-import { Badge, cx, Empty, Loaded, PageHeader, Panel, Skeleton } from "@/components/ui/primitives";
-import { number, plural, POLLUTANTS, unitLabel } from "@/lib/format";
-import { q, type Compliance } from "@/lib/queries";
+import {
+  Badge,
+  ButtonLink,
+  cx,
+  Empty,
+  Loaded,
+  PageHeader,
+  Panel,
+  Skeleton,
+} from "@/components/ui/primitives";
+import { number, plural, POLLUTANTS, shortName, unitLabel } from "@/lib/format";
+import { q, type Compliance, type Standard } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 
 type Row = Compliance["rows"][number];
@@ -19,8 +28,11 @@ const BASIS = {
 } as const;
 const AVERAGING: Record<string, string> = { "1h": "hourly", "8h": "8-hour", "24h": "daily" };
 
+const question = (standard: Standard) =>
+  `How many days were over the ${shortName(standard.name)} limit at each site, and how sure is each count?`;
+
 export function CompliancePage() {
-  const { range, standard } = useScope();
+  const { range, standard, href } = useScope();
   const { chosen } = useStandard();
   const compliance = useQuery(q.compliance(standard, range));
   return (
@@ -28,7 +40,16 @@ export function CompliancePage() {
       <PageHeader
         title="Compliance"
         lead="Days over the limit at each site, with the lowest and highest count the sensors’ error ranges allow."
-      />
+      >
+        {chosen && (
+          <ButtonLink
+            icon="agent"
+            href={href(`/agent?ask=${encodeURIComponent(question(chosen))}`)}
+          >
+            Explain
+          </ButtonLink>
+        )}
+      </PageHeader>
       {chosen && (
         <p className="text-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <a

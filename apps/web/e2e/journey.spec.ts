@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { SESSION } from "../playwright.config";
 import { networkCsv } from "./network";
 
 test("a new user uploads data, calibrates a sensor and sees the chart", async ({ page }) => {
@@ -55,4 +57,21 @@ test("a wrong file is explained", async ({ page }) => {
   });
   await page.getByRole("button", { name: "Upload" }).click();
   await expect(page.getByText("Missing columns: timestamp")).toBeVisible({ timeout: 30_000 });
+});
+
+test.describe("in the demo network", () => {
+  test.use({ storageState: SESSION });
+
+  test("a report is made, opened and downloaded", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto("/reports");
+    await page.getByLabel("Language").selectOption("ur");
+    await page.getByRole("button", { name: "Make report" }).click();
+    const link = page.getByRole("link", { name: "Download the PDF" });
+    await expect(link).toBeVisible({ timeout: 60_000 });
+    const download = page.waitForEvent("download");
+    await link.click();
+    const file = await readFile(await (await download).path());
+    expect(file.subarray(0, 5).toString()).toBe("%PDF-");
+  });
 });

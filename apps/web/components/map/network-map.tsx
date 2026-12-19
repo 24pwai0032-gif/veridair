@@ -22,8 +22,8 @@ const STYLE = {
 };
 
 /**
- * Loading the library and starting a map each take a moment, longer without a graphics card. A
- * pause between them lets a waiting click or key go first.
+ * Starting a map or changing its colours takes a moment, longer without a graphics card. Waiting
+ * for a quiet one lets clicks and keys go first.
  */
 const idle = () =>
   new Promise<void>((done) => {
@@ -70,8 +70,10 @@ export default function NetworkMap({
         zoom: 1,
         attributionControl: { compact: true },
         cooperativeGestures: true,
+        fadeDuration: 0, // each step of a fade draws the whole map again
       });
       created.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+      created.once("idle", () => box.current?.setAttribute("data-drawn", "")); // for the speed test
       map.current = created;
       setReady(true);
     })();
@@ -85,8 +87,15 @@ export default function NetworkMap({
 
   useEffect(() => {
     if (!ready || theme === firstTheme.current) return;
-    firstTheme.current = theme;
-    map.current?.setStyle(STYLE[theme]);
+    let gone = false;
+    void idle().then(() => {
+      if (gone) return;
+      firstTheme.current = theme;
+      map.current?.setStyle(STYLE[theme]);
+    });
+    return () => {
+      gone = true;
+    };
   }, [theme, ready]);
 
   useEffect(() => {
