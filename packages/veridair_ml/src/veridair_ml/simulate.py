@@ -54,7 +54,7 @@ def conditions(index: pd.DatetimeIndex, rng: np.random.Generator) -> pd.DataFram
     afternoon = np.sin(2 * np.pi * (index.hour.to_numpy() - 9) / 24)
     temp = 21 + 7 * afternoon + 3 * _smooth_noise(rng, len(index), 0.98)
     humidity = 58 - 1.6 * (temp - 21) + 9 * _smooth_noise(rng, len(index), 0.95)
-    return pd.DataFrame({"temp_c": temp, "rh_pct": np.clip(humidity, 12, 97)}, index=index)
+    return pd.DataFrame({"temp_c": temp, "rh_pct": np.clip(humidity, 12, 92)}, index=index)
 
 
 def true_level(
@@ -63,8 +63,9 @@ def true_level(
     """Concentration with morning and evening peaks: PM2.5 in µg/m³, NO2 in ppb."""
     hour = index.hour.to_numpy()
     peaks = np.exp(-((hour - 8) ** 2) / 8) + np.exp(-((hour - 20) ** 2) / 10)
-    typical, spread = {"pm25": (16.0, 0.45), "no2": (19.0, 0.35)}[pollutant]
-    weekend = np.where(index.dayofweek.to_numpy() >= 5, 0.85, 1.0)
+    typical, spread = {"pm25": (16.0, 0.38), "no2": (19.0, 0.3)}[pollutant]
+    # Quiet days are counted from the start, so the story is the same whichever day it ends on.
+    weekend = np.where(np.arange(len(index)) // 24 % 7 >= 5, 0.85, 1.0)
     level = typical * pollution * weekend * (0.75 + 0.6 * peaks)
     return np.asarray(level * np.exp(spread * _smooth_noise(rng, len(index), 0.97)))
 
@@ -88,10 +89,15 @@ def observe(
 def network_csv(
     sites: Sequence[SimulatedSite], end: datetime, days: int, seed: int = 42
 ) -> pd.DataFrame:
-    """Hourly readings in Veridair's upload format, with gaps and a few spikes left in."""
+    """Hourly readings in Veridair's upload format, with gaps and a few spikes left in.
+
+    Whole days are simulated and hours after ``end`` dropped, so the same seed always tells the
+    same story.
+    """
     rng = np.random.default_rng(seed)
-    last = pd.Timestamp(end).floor("h")
-    index = pd.date_range(end=last, periods=days * 24, freq="h", name="timestamp")
+    last = pd.Timestamp(end)
+    index = pd.date_range(end=last.ceil("D"), periods=days * 24, freq="h", inclusive="left")
+    index = index.rename("timestamp")
     weather = conditions(index, rng)
     parts = []
     for site in sites:
@@ -110,17 +116,18 @@ def network_csv(
             frame["pollutant"], frame["unit"] = sensor.pollutant, sensor.unit
             frame["vendor"] = "Simulated"
             lost = rng.random(len(index)) < 0.02
-            start = int(rng.integers(0, len(index) - 48 * 2))
-            lost[start : start + int(rng.integers(12, 48))] = True
+            outage = int(rng.integers(0, 0.7 * len(index)))  # never in the newest readings
+            lost[outage : outage + int(rng.integers(12, 48))] = True
             parts.append(frame[~lost])
-    return pd.concat(parts).reset_index()
+    frame = pd.concat(parts)
+    return frame[frame.index <= last].reset_index()
 
 
 def demo_sites() -> list[SimulatedSite]:
     """Five sites in different states: healthy, drifting, and never calibrated."""
 
     def pm25(name: str, **faults: float) -> SimulatedSensor:
-        defaults = {"gain": 1.35, "offset": 3.0, "humidity": 0.25, "noise": 0.08}
+        defaults = {"gain": 1.35, "offset": 3.0, "humidity": 0.2, "noise": 0.07}
         return SimulatedSensor(name, "pm25", "ug/m3", **(defaults | faults))  # type: ignore[arg-type]
 
     def no2(name: str, **faults: float) -> SimulatedSensor:

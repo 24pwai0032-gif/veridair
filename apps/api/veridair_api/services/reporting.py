@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, time, timedelta
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 import pandas as pd
@@ -18,9 +18,11 @@ from ..schemas import (
     ComplianceDay,
     ComplianceOut,
     ComplianceRow,
+    DayCategory,
     OverviewOut,
     PublicSite,
     PublicStatusOut,
+    TrendOut,
 )
 from . import network, readings
 from .exceedance import daily_exceedances, rule_for
@@ -101,14 +103,72 @@ async def compliance(
             ComplianceDay(
                 site_id=site_id,
                 pollutant=sensor.pollutant,  # type: ignore[arg-type]
-                day=pd.Timestamp(str(day)).date(),
-                mean=float(row["mean"]),
-                exceeds=bool(row["exceeds"]),
-                certain=bool(row["at_least"] == row["at_most"]),
+                **_day(day, row),
             )
             for day, row in daily.iterrows()
         ]
     return ComplianceOut(standard=standard.code, rows=out, days=days)
+
+
+def _day(day: object, row: pd.Series) -> dict[str, Any]:
+    return {
+        "day": pd.Timestamp(str(day)).date(),
+        "mean": float(row["mean"]),
+        "category": row["category"] if isinstance(row["category"], str) else None,
+        "exceeds": bool(row["exceeds"]),
+        "certain": bool(row["at_least"] == row["at_most"]),
+    }
+
+
+async def daily_categories(
+    db: AsyncSession, sensor: Sensor, standard: Standard, start: datetime, end: datetime
+) -> list[DayCategory]:
+    """One sensor's days, from its calibrated values when it has them."""
+    if rule_for(standard, sensor.pollutant) is None:
+        return []
+    active = await db.scalar(
+        select(Calibration).where(
+            Calibration.sensor_id == sensor.id, Calibration.status == "active"
+        )
+    )
+    if active is not None:
+        unit = str(active.model_card["unit"])
+        frame = await readings.hourly_calibrated(db, [sensor.id], start, end)
+    elif sensor.unit != "raw":
+        unit = sensor.unit
+        frame = await readings.hourly(db, [sensor.id], start, end)
+    else:
+        return []
+    hourly = readings.one(frame, sensor.id).reindex(columns=["value", "lo", "hi"])
+    if hourly.empty:
+        return []
+    site = await db.get_one(Site, sensor.site_id)
+    daily = daily_exceedances(hourly, standard, sensor.pollutant, unit, site.timezone)
+    return [DayCategory(**_day(day, row)) for day, row in daily.iterrows()]
+
+
+async def trends(db: AsyncSession, workspace_id: UUID, now: datetime, days: int) -> list[TrendOut]:
+    """Small series for sparklines, for every sensor in one query."""
+    step = timedelta(hours=6)
+    rows = await db.execute(
+        text("""
+            SELECT a.sensor_id, time_bucket('6 hours', a.bucket) AS slot,
+                   sum(a.avg * a.n) / nullif(sum(a.n), 0) AS value
+            FROM readings_1h a JOIN sensors s ON s.id = a.sensor_id
+            WHERE s.workspace_id = :workspace AND s.status <> 'retired'
+              AND a.bucket >= :start AND a.bucket < :now
+            GROUP BY 1, 2
+        """),
+        {"workspace": workspace_id, "start": now - timedelta(days=days), "now": now},
+    )
+    epoch = datetime(2000, 1, 3, tzinfo=UTC)  # TimescaleDB lines its buckets up with this Monday
+    first = epoch + (now - timedelta(days=days) - epoch) // step * step
+    size = (now - first) // step + 1
+    series: dict[UUID, list[float | None]] = {}
+    for sensor_id, slot, value in rows:
+        values = series.setdefault(sensor_id, [None] * size)
+        values[(slot - first) // step] = None if value is None else round(value, 2)
+    return [TrendOut(sensor_id=i, values=v) for i, v in series.items()]
 
 
 async def overview(

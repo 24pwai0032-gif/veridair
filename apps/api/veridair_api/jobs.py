@@ -75,7 +75,7 @@ class Reporter:
         await self._write(status="failed", message=message, finished_at=datetime.now(UTC))
 
     def from_thread(self) -> Callable[[str, float], None]:
-        """A progress callback for code running in a worker thread."""
+        """A progress callback for code in a worker thread. On the event loop it would deadlock."""
 
         def report(stage: str, progress: float) -> None:
             if stage != "Done":  # only succeed() may finish a job

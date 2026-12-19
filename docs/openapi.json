@@ -838,6 +838,118 @@
         }
       }
     },
+    "/v1/trends": {
+      "get": {
+        "tags": [
+          "Network"
+        ],
+        "summary": "Get Trends",
+        "description": "Recent values of every sensor, for sparklines",
+        "operationId": "get_trends",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 30,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrendOut"
+                  },
+                  "title": "Response Get Trends"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/v1/sites": {
       "get": {
         "tags": [
@@ -1557,6 +1669,160 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SensorOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/v1/sensors/{sensor_id}/days": {
+      "get": {
+        "tags": [
+          "Network"
+        ],
+        "summary": "Get Days",
+        "description": "Daily average, category and exceedance under a standard",
+        "operationId": "get_days",
+        "parameters": [
+          {
+            "name": "sensor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sensor Id"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "standard",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "us_epa_2024",
+              "title": "Standard"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DayCategory"
+                  },
+                  "title": "Response Get Days"
                 }
               }
             }
@@ -4169,6 +4435,37 @@
       },
       "ComplianceDay": {
         "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "mean": {
+            "type": "number",
+            "title": "Mean",
+            "description": "In the standard's unit and averaging period"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Empty for guidelines, which have no categories"
+          },
+          "exceeds": {
+            "type": "boolean",
+            "title": "Exceeds"
+          },
+          "certain": {
+            "type": "boolean",
+            "title": "Certain",
+            "description": "True when the whole interval gives the same answer"
+          },
           "site_id": {
             "type": "string",
             "format": "uuid",
@@ -4185,33 +4482,17 @@
               "nmhc"
             ],
             "title": "Pollutant"
-          },
-          "day": {
-            "type": "string",
-            "format": "date",
-            "title": "Day"
-          },
-          "mean": {
-            "type": "number",
-            "title": "Mean"
-          },
-          "exceeds": {
-            "type": "boolean",
-            "title": "Exceeds"
-          },
-          "certain": {
-            "type": "boolean",
-            "title": "Certain"
           }
         },
         "type": "object",
         "required": [
-          "site_id",
-          "pollutant",
           "day",
           "mean",
+          "category",
           "exceeds",
-          "certain"
+          "certain",
+          "site_id",
+          "pollutant"
         ],
         "title": "ComplianceDay"
       },
@@ -4332,6 +4613,50 @@
           "allowed_per_year"
         ],
         "title": "ComplianceRow"
+      },
+      "DayCategory": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "mean": {
+            "type": "number",
+            "title": "Mean",
+            "description": "In the standard's unit and averaging period"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Empty for guidelines, which have no categories"
+          },
+          "exceeds": {
+            "type": "boolean",
+            "title": "Exceeds"
+          },
+          "certain": {
+            "type": "boolean",
+            "title": "Certain",
+            "description": "True when the whole interval gives the same answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "mean",
+          "category",
+          "exceeds",
+          "certain"
+        ],
+        "title": "DayCategory"
       },
       "DriftEventOut": {
         "properties": {
@@ -5573,6 +5898,36 @@
           "pollutants"
         ],
         "title": "StandardOut"
+      },
+      "TrendOut": {
+        "properties": {
+          "sensor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sensor Id"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "Six-hour means, oldest first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sensor_id",
+          "values"
+        ],
+        "title": "TrendOut"
       },
       "WorkspaceIn": {
         "properties": {

@@ -163,6 +163,11 @@ class SeriesOut(Schema):
     points: list[SeriesPoint] = Field(max_length=2000)
 
 
+class TrendOut(Schema):
+    sensor_id: UUID
+    values: list[float | None] = Field(description="Six-hour means, oldest first")
+
+
 # --- jobs and ingestion ---------------------------------------------------------------------
 
 
@@ -287,13 +292,17 @@ class ComplianceRow(Schema):
     allowed_per_year: int | None
 
 
-class ComplianceDay(Schema):
+class DayCategory(Schema):
+    day: date
+    mean: float = Field(description="In the standard's unit and averaging period")
+    category: str | None = Field(description="Empty for guidelines, which have no categories")
+    exceeds: bool
+    certain: bool = Field(description="True when the whole interval gives the same answer")
+
+
+class ComplianceDay(DayCategory):
     site_id: UUID
     pollutant: Pollutant
-    day: date
-    mean: float
-    exceeds: bool
-    certain: bool
 
 
 class ComplianceOut(Schema):

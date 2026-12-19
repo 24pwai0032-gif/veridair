@@ -56,9 +56,18 @@ jobs:
       - name: Run in under 3 minutes
         run: timeout 180 uv run jupyter nbconvert --to notebook --execute --output-dir /tmp notebooks/${{ matrix.notebook }}.ipynb
 
+  # Each group has its own database, so the slow ones run side by side.
   api:
+    name: api (${{ matrix.group }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { group: platform, tests: apps/api/tests/test_platform.py }
+          - { group: seed, tests: apps/api/tests/test_seed.py }
+          - { group: rest, tests: apps/api/tests --ignore=apps/api/tests/test_platform.py --ignore=apps/api/tests/test_seed.py }
     services:
       db:
         image: timescale/timescaledb-ha:pg16
@@ -80,7 +89,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: data/raw, key: uci-360-v1 }
       - run: uv sync --frozen
-      - run: uv run pytest apps/api --durations=8 -rP
+      - run: uv run pytest ${{ matrix.tests }} --durations=8 -rP
 
   compose:
     if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'

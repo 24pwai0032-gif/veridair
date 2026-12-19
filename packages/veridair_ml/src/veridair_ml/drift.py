@@ -44,6 +44,8 @@ def error_drift(
 ) -> list[DriftEvent]:
     """One event each time the error has been too high for three days in a row."""
     daily = rolling_error(calibrated, reference, validation_rmse)
+    both = pd.DataFrame({"calibrated": calibrated, "reference": reference}).dropna()
+    week = both.asfreq("h").rolling("7D").mean().resample("D").last().reindex(daily.index)
     started = daily["alert"] & ~daily["alert"].shift(fill_value=False)
     return [
         DriftEvent(
@@ -51,7 +53,14 @@ def error_drift(
             detected_at=pd.Timestamp(str(day)).to_pydatetime(),
             score=float(row["rmse"]),
             threshold=float(row["threshold"]),
-            details={"validation_rmse": validation_rmse, "days_over": CONSECUTIVE_DAYS},
+            details={
+                "validation_rmse": validation_rmse,
+                "days_over": CONSECUTIVE_DAYS,
+                # A fading sensor is off in one direction. An episode of high pollution also
+                # raises the error, so the operator needs the level to tell the two apart.
+                "bias": float(week.loc[day, "calibrated"] - week.loc[day, "reference"]),
+                "reference_mean": float(week.loc[day, "reference"]),
+            },
         )
         for day, row in daily[started].iterrows()
     ]

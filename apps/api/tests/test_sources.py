@@ -67,8 +67,11 @@ def services(monkeypatch: pytest.MonkeyPatch) -> FakeServices:
     return FakeServices()
 
 
+RealClient = httpx.AsyncClient
+
+
 def _client(services: FakeServices) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.MockTransport(services))
+    return RealClient(transport=httpx.MockTransport(services))
 
 
 async def test_hours_follow_pages_and_wait_when_busy(services: FakeServices) -> None:

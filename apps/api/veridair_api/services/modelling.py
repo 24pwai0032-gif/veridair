@@ -301,7 +301,6 @@ async def train_classifier(
     progress: Progress,
 ) -> ClassifierRun:
     """The course experiment, on any workspace's data."""
-    progress("Prepare", 0.05)
     sensors = {
         s.id: s
         for s in await db.scalars(
@@ -320,6 +319,7 @@ async def train_classifier(
     truth = readings.one(frame, target.id)["value"].reindex(wide.index)
 
     def run() -> dict[str, Any]:
+        progress("Prepare", 0.05)
         weather = [c for c in ("temp_c", "rh_pct") if wide[c].notna().mean() >= MIN_OVERLAP]
         x_all = build_features(wide, list(names), weather)
         usable = classify.usable_rows(x_all, truth, [*names, *weather])

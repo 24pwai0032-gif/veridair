@@ -11,6 +11,7 @@ from sqlalchemy import select
 from ..db.models import Calibration, Sensor, Site
 from ..deps import Cache, Ctx, Db, Editor
 from ..schemas import (
+    DayCategory,
     Name,
     OverviewOut,
     Schema,
@@ -20,6 +21,7 @@ from ..schemas import (
     SiteIn,
     SiteOut,
     Timezone,
+    TrendOut,
 )
 from ..services import network, readings, reporting
 
@@ -62,6 +64,14 @@ async def get_overview(ctx: Ctx, db: Db, standard: str = "who_aqg_2021") -> Over
     return await reporting.overview(
         db, ctx.workspace_id, network.get_standard(standard), datetime.now(UTC)
     )
+
+
+@router.get("/trends")
+async def get_trends(
+    ctx: Ctx, db: Db, days: Annotated[int, Query(ge=1, le=30)] = 7
+) -> list[TrendOut]:
+    """Recent values of every sensor, for sparklines"""
+    return await reporting.trends(db, ctx.workspace_id, datetime.now(UTC), days)
 
 
 @router.get("/sites")
@@ -127,6 +137,21 @@ async def update_sensor(sensor_id: UUID, body: SensorPatch, ctx: Editor, db: Db)
         setattr(sensor, field, value)
     await db.commit()
     return (await network.list_sensors(db, ctx.workspace_id, sensor_id=sensor_id))[0]
+
+
+@router.get("/sensors/{sensor_id}/days")
+async def get_days(
+    sensor_id: UUID,
+    ctx: Ctx,
+    db: Db,
+    start: From = None,
+    end: To = None,
+    standard: str = "us_epa_2024",
+) -> list[DayCategory]:
+    """Daily average, category and exceedance under a standard"""
+    sensor = await network.get_sensor(db, ctx.workspace_id, sensor_id)
+    start, end = period(start, end, days=90)
+    return await reporting.daily_categories(db, sensor, network.get_standard(standard), start, end)
 
 
 @router.get("/sensors/{sensor_id}/series")

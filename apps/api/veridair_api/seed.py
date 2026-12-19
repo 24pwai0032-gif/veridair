@@ -35,7 +35,7 @@ from .settings import get_settings
 
 EMAIL = "demo@example.com"
 DEMO, RESEARCH = "demo", "research-uci"
-DAYS = 150
+DAYS, SEED = 150, 4
 # Calibrate on the first 126 days, so the last weeks show how each calibration has held up.
 DEMO_PAIRS = {
     "Campus PM-01": "Campus reference PM2.5",
@@ -62,9 +62,10 @@ def uci_csv(folder: Path) -> pd.DataFrame:
             sensor=name, value=raw[column], pollutant=pollutant, unit=unit, reference=reference
         )
         parts.append(part)
-    frame = pd.concat(parts).rename_axis("timestamp").reset_index()
+    frame: pd.DataFrame = pd.concat(parts).rename_axis("timestamp").reset_index()
     # The paper names only "an Italian city", so the position is the centre of Italy.
-    return frame.assign(site="Italian city (UCI 360)", lat=42.5, lon=12.5)
+    frame["site"], frame["lat"], frame["lon"] = "Italian city (UCI 360)", 42.5, 12.5
+    return frame
 
 
 async def _workspace(db: AsyncSession, user: User, name: str, slug: str, notice: str) -> UUID:
@@ -126,7 +127,7 @@ async def main(research: bool) -> None:
         print("Simulated demo network")
         workspace = await _workspace(db, user, "Demo network", DEMO, simulate.NOTICE)
         now = datetime.now(UTC)
-        frame = simulate.network_csv(simulate.demo_sites(), now, DAYS)
+        frame = simulate.network_csv(simulate.demo_sites(), now, DAYS, SEED)
         frame["timezone"] = "Asia/Karachi"
         sensors = await _load(db, engine, store, workspace, frame)
         until = now - pd.Timedelta(days=DAYS - 126)

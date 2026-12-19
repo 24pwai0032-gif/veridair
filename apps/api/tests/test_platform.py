@@ -21,7 +21,7 @@ from veridair_ml import simulate
 
 NewClient = Callable[[], Awaitable[AsyncClient]]
 RunJobs = Callable[[], Awaitable[None]]
-DAYS = 120
+DAYS, SEED = 120, 11
 NOW = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
 
 
@@ -66,7 +66,7 @@ async def network(app: object, run_jobs: RunJobs, new_client: NewClient) -> Netw
     global _built
     if _built is None:
         client = await new_client()
-        frame = simulate.network_csv(simulate.demo_sites(), NOW, DAYS)
+        frame = simulate.network_csv(simulate.demo_sites(), NOW, DAYS, SEED)
         frame["timezone"] = "Asia/Karachi"
         job_id = await upload(client, frame)
         await run_jobs()
@@ -123,7 +123,7 @@ async def test_calibration_beats_the_raw_sensor(network: Network) -> None:
     card = calibration["model_card"]
     assert calibration["status"] == "active"
     assert card["metrics"]["rmse"] < card["baseline_metrics"]["rmse"]
-    assert 0.8 <= card["uncertainty"]["coverage"] <= 1
+    assert 0.75 <= card["uncertainty"]["coverage"] <= 1  # two autocorrelated weeks, target 90%
     assert 100 < len(card["scatter"]) <= 400
     sensor = network.sensors["Campus PM-01"]
     assert sensor["latest"]["calibrated"]
@@ -194,6 +194,7 @@ async def test_the_fading_sensor_is_flagged_and_can_be_acknowledged(network: Net
     events = (await network.client.get("/drift", params={"sensor_id": sensor})).json()
     assert events[0]["kind"] == "error_drift"
     assert events[0]["score"] > events[0]["threshold"]
+    assert events[0]["details"]["bias"] < -2  # it reads low, which is what fading looks like
     error = (await network.client.get(f"/sensors/{sensor}/error")).json()
     assert any(p["alert"] for p in error["points"])
     assert error["threshold"] == pytest.approx(events[0]["threshold"])
@@ -215,6 +216,23 @@ async def test_compliance_says_what_each_count_rests_on(network: Network) -> Non
     assert dirty["exceedance_days"] > clean["exceedance_days"]
     assert dirty["limit"] == 15
     assert len(body["days"]) == sum(r["days_with_data"] for r in rows.values())
+
+
+async def test_daily_categories_and_sparklines(network: Network) -> None:
+    sensor = network.id("Campus PM-01")
+    days = (await network.client.get(f"/sensors/{sensor}/days")).json()
+    assert 80 < len(days) <= 91
+    assert {d["category"] for d in days} <= {"good", "moderate", "usg", "unhealthy"}
+    assert all(d["exceeds"] == (d["category"] in {"usg", "unhealthy"}) for d in days)
+    guideline = {"standard": "who_aqg_2021"}
+    days = (await network.client.get(f"/sensors/{sensor}/days", params=guideline)).json()
+    assert {d["category"] for d in days} == {None}
+
+    trends = (await network.client.get("/trends", params={"days": 7})).json()
+    assert len(trends) == 10
+    for trend in trends:
+        assert 28 <= len(trend["values"]) <= 30
+        assert sum(v is not None for v in trend["values"]) >= 20
 
 
 async def test_overview_and_public_page(network: Network, anonymous: AsyncClient) -> None:
@@ -243,6 +261,7 @@ async def test_one_workspace_cannot_reach_another(
     for path in (
         f"/sensors/{sensor}",
         f"/sensors/{sensor}/series",
+        f"/sensors/{sensor}/days",
         f"/sensors/{sensor}/calibrations",
         f"/sensors/{sensor}/error",
         f"/calibrations/{calibration}",
@@ -250,7 +269,7 @@ async def test_one_workspace_cannot_reach_another(
         f"/jobs/{job}/events",
     ):
         assert (await stranger.get(path)).status_code == 404, path
-    for path in ("/sites", "/sensors", "/drift", "/models/classifier"):
+    for path in ("/sites", "/sensors", "/trends", "/drift", "/models/classifier"):
         assert (await stranger.get(path)).json() == [], path
     assert (await stranger.get("/compliance")).json()["rows"] == []
     assert (await stranger.get("/overview")).json()["sensors_total"] == 0

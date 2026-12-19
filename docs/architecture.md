@@ -208,12 +208,13 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> training
-  training --> active: passed validation
-  training --> failed
+  state "calibration job" as job
+  [*] --> job: operator starts it
+  job --> active: best model fitted, intervals added
+  job --> [*]: too little data, nothing is saved
+  active --> active: new readings calibrated as they arrive
   active --> superseded: a newer calibration takes over
   superseded --> [*]
-  failed --> [*]
 ```
 
 ## Deployment
@@ -246,7 +247,7 @@ flowchart TB
 | Cleaning, standards, K-NN and LightGBM classification | Built and tested |
 | Database schema, accounts, tenancy, rate limits | Built |
 | Calibration, drift, uncertainty | Built and tested |
-| Sensors, ingestion, jobs, live events | Next, Phase 3 |
-| Web app | Phase 4 |
+| Sensors, CSV and OpenAQ ingestion, jobs, live progress, compliance | Built and tested |
+| Web app | Next, Phase 4 |
 | Agents and reports | Phase 5 |
 | Public deployment | Phase 6 |

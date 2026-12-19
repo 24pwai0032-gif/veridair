@@ -116,5 +116,6 @@ async def watch_job(job_id: UUID, request: Request, ctx: Ctx, db: Db) -> Streami
     return StreamingResponse(
         jobs.events(state.sessions, state.redis, job_id),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        # no-transform stops a proxy from compressing the stream, which would hold events back
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )

@@ -60,5 +60,12 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 addopts = "-q --import-mode=importlib"
-filterwarnings = ["ignore:::litestar", "ignore:::shap", "ignore:::evidently"]
+filterwarnings = [
+  "ignore:::litestar",
+  "ignore:::shap",
+  "ignore:::evidently",
+  "ignore:The 'generic' unit for NumPy timedelta",  # inside pandas 2.3
+  "ignore:X does not have valid feature names",  # MAPIE passes plain arrays to the model
+  "ignore:Call to deprecated close",  # inside arq
+]
 markers = ["uci: needs the UCI file (downloaded on first use)"]

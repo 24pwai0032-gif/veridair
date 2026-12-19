@@ -39,7 +39,7 @@ def rule_for(standard: Standard, pollutant: str) -> Rule | None:
 def daily_exceedances(
     hourly: pd.DataFrame, standard: Standard, pollutant: str, unit: str, timezone: str
 ) -> pd.DataFrame:
-    """Per local day: mean, exceeds, and the lowest and highest plausible answer.
+    """Per local day: mean, category, exceeds, and the lowest and highest plausible answer.
 
     ``hourly`` has value, lo and hi. Averaging the interval ends assumes the errors in a day all
     point the same way, which is cautious: the true range is usually narrower.
@@ -62,7 +62,9 @@ def daily_exceedances(
     enough = values["value"].resample("D").count() >= MIN_HOURS_PER_DAY
     daily = daily[enough].dropna(subset=["value"])
 
+    category: object = None
     if standard.kind == "index":
+        category = categorize(daily["value"], standard, pollutant)["category"].to_numpy()
         over = {c: categorize(daily[c], standard, pollutant)["index"] > 100 for c in daily}
     else:
         over = {c: daily[c] > rule.limit for c in daily}
@@ -72,6 +74,7 @@ def daily_exceedances(
             "exceeds": over["value"].to_numpy(),
             "at_least": over["lo"].to_numpy(),
             "at_most": over["hi"].to_numpy(),
+            "category": category,
         },
         index=daily.index,
     )
