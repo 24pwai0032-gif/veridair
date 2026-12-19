@@ -17,3 +17,5 @@ htmlcov/
 test-results/
 playwright-report/
 *.tsbuildinfo
+apps/web/shots/
+next-env.d.ts

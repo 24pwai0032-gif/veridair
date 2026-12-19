@@ -109,6 +109,21 @@ async def _calibrate(
     print(f"  {calibration.algorithm}: RMSE {rmse:.2f}, {events} drift events")
 
 
+async def _compare(
+    db: AsyncSession,
+    workspace_id: UUID,
+    target: UUID,
+    features: list[UUID],
+    bands: str,
+    periods: tuple[str, str],
+) -> None:
+    run = await modelling.train_classifier(
+        db, workspace_id, None, target, features, bands, *periods, lambda stage, share: None
+    )
+    scores = {name: round(r["macro_f1"], 2) for name, r in run.result["reports"].items()}
+    print(f"  Classifier macro-F1: {scores}")
+
+
 async def main(research: bool) -> None:
     settings = get_settings()
     if research and settings.environment == "prod":
@@ -133,6 +148,10 @@ async def main(research: bool) -> None:
         until = now - pd.Timedelta(days=DAYS - 126)
         for sensor, reference in DEMO_PAIRS.items():
             await _calibrate(db, store, workspace, (sensors[sensor], sensors[reference]), until)
+        campus = [sensors["Campus PM-01"], sensors["Campus NO2-01"]]
+        tune, test = (str((now - pd.Timedelta(days=d)).date()) for d in (48, 24))
+        target = sensors["Campus reference PM2.5"]
+        await _compare(db, workspace, target, campus, "tertile", (tune, test))
 
         if research:
             print("UCI Air Quality, research use only")
@@ -144,6 +163,9 @@ async def main(research: bool) -> None:
             pair = (sensors["PT08.S1 (CO)"], sensors["Reference CO"])
             end = pd.Timestamp("2004-09-01", tz="UTC")
             await _calibrate(db, store, workspace, pair, end)
+            signals = [i for name, i in sensors.items() if name.startswith("PT08")]
+            target, periods = sensors["Reference NO2"], ("2004-11-01", "2005-01-01")
+            await _compare(db, workspace, target, signals, "standard", periods)
     await engine.dispose()
     print(f"Sign in as {EMAIL} with password {password}")
 

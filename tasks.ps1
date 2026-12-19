@@ -1,7 +1,7 @@
 # Windows version of the Makefile: ./tasks.ps1 <task>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup', 'dev', 'full', 'seed', 'stop', 'test', 'lint', 'format', 'notebook', 'openapi')]
+    [ValidateSet('setup', 'dev', 'full', 'seed', 'stop', 'offline', 'test', 'e2e', 'lint', 'format', 'notebook', 'openapi')]
     [string]$Task = 'test'
 )
 $ErrorActionPreference = 'Stop'
@@ -23,13 +23,24 @@ switch ($Task) {
     }
     'seed' { Invoke-Step 'docker compose exec api python -m veridair_api.seed --research' }
     'stop' { Invoke-Step 'docker compose --profile full down' }
-    'test' { Invoke-Step "$uv run pytest" }
+    'offline' {
+        # The web app on recorded answers, with no Docker and no database
+        Push-Location apps/web
+        if (-not (Test-Path node_modules)) { Invoke-Step 'npm ci' }
+        $env:API_URL = 'http://localhost:8000'
+        Invoke-Step 'npm run build'
+        $recording = Start-Process node 'demo/offline.mjs' -PassThru -NoNewWindow
+        try { Invoke-Step 'npm start' } finally { Stop-Process $recording; Pop-Location }
+    }
+    'test' { Invoke-Step "$uv run pytest"; Invoke-Step 'npm --prefix apps/web test' }
+    'e2e' { Invoke-Step 'npm --prefix apps/web run e2e' }
     'lint' {
         Invoke-Step "$uv run ruff check ."
         Invoke-Step "$uv run ruff format --check ."
         Invoke-Step "$uv run mypy packages/veridair_ml/src apps/api/veridair_api"
+        Invoke-Step 'npm --prefix apps/web run lint'
     }
     'format' { Invoke-Step "$uv run ruff check . --fix"; Invoke-Step "$uv run ruff format ." }
     'notebook' { Invoke-Step "$uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_course_core_knn.ipynb notebooks/02_calibration.ipynb notebooks/03_drift_uncertainty.ipynb" }
-    'openapi' { Invoke-Step "$uv run python scripts/export_openapi.py" }
+    'openapi' { Invoke-Step "$uv run python scripts/export_openapi.py"; Invoke-Step 'npm --prefix apps/web run types' }
 }

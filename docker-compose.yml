@@ -76,6 +76,21 @@ services:
       retries: 10
       start_period: 20s
 
+  web:
+    image: veridair-web
+    build:
+      context: .
+      dockerfile: infra/web.Dockerfile
+      args: { API_URL: "http://api:8000" }
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/login"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   # Training runs are logged here when MLFLOW_TRACKING_URI is set, as the `full` task does.
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.16.1

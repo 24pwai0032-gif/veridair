@@ -1,0 +1,240 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useDayLook } from "@/components/sensor/day-strip";
+import { CategoryMark, RangeBar, useStandard } from "@/components/ui/air";
+import { Badge, cx, Empty, Loaded, PageHeader, Panel, Skeleton } from "@/components/ui/primitives";
+import { number, plural, POLLUTANTS, unitLabel } from "@/lib/format";
+import { q, type Compliance } from "@/lib/queries";
+import { useScope } from "@/lib/scope";
+
+type Row = Compliance["rows"][number];
+type Day = Compliance["days"][number];
+
+const BASIS = {
+  reference: { label: "Reference", tone: "success", icon: "check" },
+  calibrated: { label: "Calibrated sensor", tone: "success", icon: "check" },
+  uncalibrated: { label: "Uncalibrated sensor", tone: "warning", icon: "alert" },
+} as const;
+const AVERAGING: Record<string, string> = { "1h": "hourly", "8h": "8-hour", "24h": "daily" };
+
+export function CompliancePage() {
+  const { range, standard } = useScope();
+  const { chosen } = useStandard();
+  const compliance = useQuery(q.compliance(standard, range));
+  return (
+    <div className="grid gap-5">
+      <PageHeader
+        title="Compliance"
+        lead="Days over the limit at each site, with the lowest and highest count the sensors’ error ranges allow."
+      />
+      {chosen && (
+        <p className="text-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <a
+            href={chosen.source_url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-text underline decoration-dotted underline-offset-2"
+          >
+            {chosen.name}
+          </a>
+          <Badge
+            tone={chosen.verified ? "success" : "warning"}
+            icon={chosen.verified ? "check" : "alert"}
+          >
+            {chosen.verified ? "Checked against the official source" : "Unverified standard"}
+          </Badge>
+        </p>
+      )}
+      <Loaded query={compliance} skeleton={<Skeleton className="h-96" />}>
+        {(data) =>
+          data.rows.length ? (
+            <>
+              <Limits rows={data.rows} />
+              <Calendar data={data} />
+            </>
+          ) : (
+            <Panel>
+              <Empty title="Nothing to compare in these dates">
+                A day counts once at least 18 of its 24 hours were measured. Try a longer date range
+                or another standard.
+              </Empty>
+            </Panel>
+          )
+        }
+      </Loaded>
+    </div>
+  );
+}
+
+function Limits({ rows }: { rows: Row[] }) {
+  return (
+    <Panel title="Days over the limit" flush>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-left">
+          <thead className="text-muted text-xs">
+            <tr className="border-b">
+              {["Site", "Limit", "Days over", "Possible range", "Days measured", "Based on"].map(
+                (h) => (
+                  <th key={h} scope="col" className="px-4 py-2 font-medium">
+                    {h}
+                  </th>
+                ),
+              )}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {rows.map((r) => {
+              const basis = BASIS[r.basis];
+              const over = r.allowed_per_year != null && r.exceedance_days > r.allowed_per_year;
+              return (
+                <tr key={`${r.site_id}${r.pollutant}`}>
+                  <th scope="row" className="px-4 py-2.5 font-medium">
+                    {r.site_name}
+                    <span className="text-muted ml-2 font-normal">{POLLUTANTS[r.pollutant]}</span>
+                  </th>
+                  <td className="text-muted px-4 text-xs">
+                    <span className="num text-text">{number(r.limit)}</span> {unitLabel(r.unit)},{" "}
+                    {AVERAGING[r.averaging] ?? r.averaging}
+                  </td>
+                  <td className="px-4">
+                    <span className={cx("num text-base", over && "text-danger")}>
+                      {r.exceedance_days}
+                    </span>
+                    {r.allowed_per_year != null && (
+                      <span className="text-muted block text-xs">
+                        {r.allowed_per_year} allowed a year
+                      </span>
+                    )}
+                  </td>
+                  <td className="w-56 px-4">
+                    <span className="num text-xs">
+                      {r.exceedance_days_low === r.exceedance_days_high
+                        ? "No doubt"
+                        : `${r.exceedance_days_low} to ${r.exceedance_days_high}`}
+                    </span>
+                    <RangeBar
+                      low={r.exceedance_days_low}
+                      value={r.exceedance_days}
+                      high={r.exceedance_days_high}
+                      of={r.days_with_data}
+                    />
+                  </td>
+                  <td className="num px-4">{r.days_with_data}</td>
+                  <td className="px-4">
+                    <Badge tone={basis.tone} icon={basis.icon}>
+                      {basis.label}
+                    </Badge>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {rows.some((r) => r.basis === "uncalibrated") && (
+        <p className="text-muted border-t px-4 py-2.5 text-xs">
+          Uncalibrated sensors have no error range, so their counts look more certain than they are.
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+function Calendar({ data }: { data: Compliance }) {
+  const { chosen, index } = useStandard();
+  const look = useDayLook();
+  const rows = useMemo(() => {
+    const byKey = new Map<string, Day[]>();
+    for (const d of data.days) {
+      const key = `${d.site_id}${d.pollutant}`;
+      byKey.set(key, [...(byKey.get(key) ?? []), d]);
+    }
+    return data.rows.map((r) => ({ ...r, days: byKey.get(`${r.site_id}${r.pollutant}`) ?? [] }));
+  }, [data]);
+  const legend = (chosen?.kind === "guideline" ? chosen : index)?.categories ?? [];
+
+  return (
+    <Panel title="Calendar">
+      <ul className="text-muted mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        {legend.map((c, rank) => (
+          <li key={c.code} className="flex items-center gap-1.5">
+            <CategoryMark category={{ ...c, rank }} size={10} /> {c.label}
+          </li>
+        ))}
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden className="bg-muted hatched inline-block size-2.5" /> Could be either
+          side of the limit
+        </li>
+      </ul>
+      <div className="grid gap-6 xl:grid-cols-2">
+        {rows.map((r) => (
+          <section key={`${r.site_id}${r.pollutant}`} className="min-w-0">
+            <h3 className="mb-1.5 text-xs font-medium">
+              {r.site_name} <span className="text-muted">{POLLUTANTS[r.pollutant]}</span>
+            </h3>
+            <Weeks days={r.days} look={look} />
+          </section>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+const DAY_MS = 86_400_000;
+
+/** Weeks run left to right and Monday is the top row, like a wall planner on its side. */
+function Weeks({ days, look }: { days: Day[]; look: ReturnType<typeof useDayLook> }) {
+  const first = days[0];
+  const last = days.at(-1);
+  if (!first || !last) return null;
+  const start = Date.parse(first.day);
+  const offset = (new Date(start).getUTCDay() + 6) % 7;
+  const place = (iso: string) => Math.round((Date.parse(iso) - start) / DAY_MS) + offset;
+  const weeks = Math.floor(place(last.day) / 7) + 1;
+  const months = new Map<string, number>();
+  for (const d of days) {
+    const month = new Date(d.day).toLocaleDateString("en-GB", { month: "short" });
+    if (!months.has(month)) months.set(month, Math.floor(place(d.day) / 7) + 1);
+  }
+  return (
+    <div className="overflow-x-auto pb-1">
+      <div
+        className="grid w-max grid-flow-col gap-[3px]"
+        style={{
+          gridTemplateRows: "14px repeat(7, 13px)",
+          gridTemplateColumns: `repeat(${weeks}, 13px)`,
+        }}
+        role="img"
+        aria-label={`${plural(days.length, "day")} measured, ${days.filter((d) => d.exceeds).length} over the limit`}
+      >
+        {[...months].map(([month, column]) => (
+          <span
+            key={month}
+            className="text-muted text-[10px] leading-none whitespace-nowrap"
+            style={{ gridRow: 1, gridColumn: column }}
+          >
+            {month}
+          </span>
+        ))}
+        {days.map((d) => {
+          const { color, label } = look(d);
+          const at = place(d.day);
+          return (
+            <span
+              key={d.day}
+              title={label}
+              className={cx("rounded-[3px]", !d.certain && "hatched")}
+              style={{
+                backgroundColor: color,
+                gridRow: (at % 7) + 2,
+                gridColumn: Math.floor(at / 7) + 1,
+              }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}

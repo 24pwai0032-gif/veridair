@@ -1,0 +1,131 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { SESSION } from "../playwright.config";
+
+const PAGES: [path: string, heading: string | RegExp][] = [
+  ["/overview", /./],
+  ["/sensors", "Sensors"],
+  ["/calibration", "Calibration"],
+  ["/drift", "Drift"],
+  ["/compliance", "Compliance"],
+  ["/classifier", "Classifier lab"],
+  ["/network", "Network"],
+  ["/settings", "Settings"],
+];
+
+test.use({ storageState: SESSION });
+
+async function settled(page: Page, heading: string | RegExp) {
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  await expect(page.locator(".skeleton")).toHaveCount(0, { timeout: 15_000 });
+}
+
+for (const theme of ["dark", "light"]) {
+  for (const [path, heading] of PAGES) {
+    test(`${path} is accessible in ${theme}`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.addInitScript((t) => localStorage.setItem("veridair.theme", t), theme);
+      await page.goto(path);
+      await settled(page, heading);
+      const { violations } = await new AxeBuilder({ page }).exclude(".maplibregl-map").analyze();
+      const found = violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join("\n  ")}`);
+      expect(found).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+test.describe("at 375 px", () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+  for (const [path, heading] of [...PAGES, ["/", /./], ["/status/demo", /./]] as typeof PAGES) {
+    test(`${path} fits`, async ({ page }) => {
+      await page.goto(path);
+      await settled(page, heading);
+      const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      expect(extra).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+test("every page can be reached from the keyboard", async ({ page }) => {
+  await page.goto("/overview");
+  await settled(page, /./);
+  await page.keyboard.press("Tab");
+  await expect(page.locator(":focus")).toHaveText("Skip to content");
+  for (const [keys, path] of [
+    ["s", "/sensors"],
+    ["c", "/calibration"],
+    ["d", "/drift"],
+    ["m", "/compliance"],
+  ] as const) {
+    await page.keyboard.press("g");
+    await page.keyboard.press(keys);
+    await expect(page).toHaveURL(new RegExp(path));
+  }
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("classifier");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/classifier/);
+});
+
+test("the date range and standard stay in the link", async ({ page }) => {
+  await page.goto("/overview?range=7d&standard=who_aqg_2021");
+  await settled(page, /./);
+  await page.getByRole("link", { name: "Sensors", exact: true }).click();
+  await expect(page).toHaveURL(/range=7d/);
+  await expect(page).toHaveURL(/standard=who_aqg_2021/);
+});
+
+test("the app answers within 200 ms of a key or click", async ({ page }) => {
+  await page.goto("/overview");
+  await settled(page, /./);
+  await page.evaluate(() => {
+    const seen = ((window as { slowest?: number }).slowest = 0);
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const w = window as { slowest?: number };
+        w.slowest = Math.max(w.slowest ?? seen, entry.duration);
+      }
+    }).observe({ type: "event", durationThreshold: 16 } as PerformanceObserverInit);
+  });
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("sens");
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: /theme|light|dark/i })
+    .first()
+    .click();
+  await page.getByRole("link", { name: "Sensors", exact: true }).click();
+  await settled(page, "Sensors");
+  const slowest = await page.evaluate(() => (window as { slowest?: number }).slowest ?? 0);
+  console.log(`Slowest interaction: ${slowest} ms`);
+  expect(slowest).toBeLessThan(200);
+});
+
+test("nothing moves when the visitor asks for reduced motion", async ({ browser }) => {
+  const page = await browser.newPage({ reducedMotion: "reduce", storageState: SESSION });
+  await page.goto("/overview");
+  await settled(page, /./);
+  const moving = await page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => Number(a.effect?.getTiming().duration) > 10).length,
+  );
+  expect(moving).toBe(0);
+  await page.close();
+});
+
+test.describe("without an account", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("a signed-out visitor is asked to sign in, then returned", async ({ page }) => {
+    await page.goto("/drift");
+    await expect(page).toHaveURL(/\/login\?next=%2Fdrift/);
+  });
+
+  test("the public page is open and says the data is simulated", async ({ page }) => {
+    await page.goto("/status/demo");
+    await expect(page.getByText("These are not real measurements")).toBeVisible();
+    await expect(page.getByText("University campus").first()).toBeVisible();
+  });
+});
