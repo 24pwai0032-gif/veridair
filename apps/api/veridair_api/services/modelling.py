@@ -301,7 +301,7 @@ async def check_drift(db: AsyncSession, store: LocalStore, calibration: Calibrat
 async def train_classifier(
     db: AsyncSession,
     workspace_id: UUID,
-    job_id: UUID,
+    job_id: UUID | None,
     target_sensor_id: UUID,
     feature_sensor_ids: list[UUID],
     bands: str,

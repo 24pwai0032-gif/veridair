@@ -70,7 +70,7 @@ jobs:
           - { group: rest, tests: apps/api/tests --ignore=apps/api/tests/test_platform.py --ignore=apps/api/tests/test_seed.py }
     services:
       db:
-        image: timescale/timescaledb-ha:pg16
+        image: timescale/timescaledb:latest-pg16
         env: { POSTGRES_USER: veridair, POSTGRES_PASSWORD: veridair, POSTGRES_DB: veridair }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U veridair -h 127.0.0.1" --health-interval 3s --health-retries 40
@@ -91,15 +91,63 @@ jobs:
       - run: uv sync --frozen
       - run: uv run pytest ${{ matrix.tests }} --durations=8 -rP
 
-  compose:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+  web:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    defaults: { run: { working-directory: apps/web } }
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up --build --detach --wait --wait-timeout 300 api worker
-      - run: curl --fail --silent http://localhost:8000/v1/health
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - name: The TypeScript types match the API
+        run: npm run types && git diff --exit-code lib/api/schema.d.ts
+      - run: npx prettier --check .
+      - run: npm run lint
+      - run: npm test
+
+  # The whole product in Docker: the demo network, then a browser.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEMO_PASSWORD: demo-password-for-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - name: Build the images and install the browser
+        run: |
+          docker compose build api web & build=$!
+          (cd apps/web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium) & browser=$!
+          wait $build && wait $browser
+          docker builder prune --all --force | tail -1  # the runner's disk is small
+          df -h / | tail -1
+      - run: docker compose up --detach --wait --wait-timeout 180 web worker
       - name: Load the demo network
-        run: docker compose exec -T api python -m veridair_api.seed
+        run: docker compose exec -T -e DEMO_PASSWORD api python -m veridair_api.seed
+      - name: Save the demo's answers and a screenshot of every page
+        working-directory: apps/web
+        run: |
+          node demo/offline.mjs record
+          node demo/shots.mjs shots
+      - if: success() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo
+          path: |
+            apps/web/demo/recording.json.gz
+            apps/web/shots
+          retention-days: 7
+      - if: success() || failure()
+        run: npx playwright test
+        working-directory: apps/web
+      - name: Performance budgets
+        if: success() || failure()
+        working-directory: apps/web
+        run: node demo/budgets.mjs
       - if: failure()
         run: docker compose ps -a && docker compose logs --tail 80
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright-report, path: apps/web/playwright-report, retention-days: 7 }

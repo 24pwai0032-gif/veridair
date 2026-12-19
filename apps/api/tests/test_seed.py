@@ -42,6 +42,10 @@ async def test_seed_and_the_course_classifier(
     assert sensors["Ring road PM-02"]["drifting"]
     assert not sensors["Campus PM-01"]["drifting"]
 
+    (seeded,) = (await anonymous.get("/models/classifier", headers=demo)).json()
+    print({name: r["macro_f1"] for name, r in seeded["result"]["reports"].items()})
+    assert seeded["result"]["reports"]["K-NN"]["macro_f1"] > 0.6
+
     research = {"X-Workspace-Id": spaces[seed.RESEARCH]["id"]}
     sensors = {s["name"]: s for s in (await anonymous.get("/sensors", headers=research)).json()}
     body = {
