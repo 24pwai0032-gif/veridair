@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
+import zlib
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
@@ -120,6 +122,15 @@ def test_values_keep_their_direction_in_right_to_left_text() -> None:
     assert isolated not in to_html(FACTS, "es")
 
 
+def unpacked(pdf: bytes) -> bytes:
+    """The contents of every compressed part."""
+    parts = []
+    for part in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S):
+        with contextlib.suppress(zlib.error):
+            parts.append(zlib.decompressobj().decompress(part[1]))
+    return b"".join(parts)
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_pdf_prints(language: Language, caplog: pytest.LogCaptureFixture) -> None:
     try:
@@ -130,7 +141,7 @@ def test_the_pdf_prints(language: Language, caplog: pytest.LogCaptureFixture) ->
         pytest.skip(f"Pango is missing: {error}")
     pdf = to_pdf(to_html(FACTS, language, today=date(2026, 12, 1)))
     assert pdf.startswith(b"%PDF-")
-    assert b"pdfuaid" in pdf  # tagged, so a screen reader can follow it
+    assert b"pdfuaid" in unpacked(pdf)  # tagged, so a screen reader can follow it
     assert [r.message for r in caplog.records if r.levelname == "ERROR"] == []
     if folder := os.environ.get("REPORT_SAMPLES"):
         Path(folder).mkdir(parents=True, exist_ok=True)
