@@ -1,7 +1,7 @@
 # Windows version of the Makefile: ./tasks.ps1 <task>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup', 'dev', 'full', 'stop', 'test', 'lint', 'format', 'notebook', 'openapi')]
+    [ValidateSet('setup', 'dev', 'full', 'seed', 'stop', 'test', 'lint', 'format', 'notebook', 'openapi')]
     [string]$Task = 'test'
 )
 $ErrorActionPreference = 'Stop'
@@ -17,7 +17,11 @@ $uv = 'py -3.12 -m uv'
 switch ($Task) {
     'setup' { Invoke-Step 'py -3.12 -m pip install uv==0.12.21'; Invoke-Step "$uv sync" }
     'dev' { Invoke-Step 'docker compose up --build' }
-    'full' { Invoke-Step 'docker compose --profile full up --build' }
+    'full' {
+        $env:MLFLOW_TRACKING_URI = 'http://mlflow:5000'
+        Invoke-Step 'docker compose --profile full up --build'
+    }
+    'seed' { Invoke-Step 'docker compose exec api python -m veridair_api.seed --research' }
     'stop' { Invoke-Step 'docker compose --profile full down' }
     'test' { Invoke-Step "$uv run pytest" }
     'lint' {

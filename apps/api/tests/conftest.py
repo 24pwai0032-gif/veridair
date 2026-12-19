@@ -91,3 +91,22 @@ async def anonymous(app: object) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)  # type: ignore[arg-type]
     async with AsyncClient(transport=transport, base_url="http://test/v1") as client:
         yield client
+
+
+@pytest.fixture
+def run_jobs(app: object) -> Callable[[], Awaitable[None]]:
+    """Run every queued job with the real worker, then stop."""
+    from arq.worker import create_worker
+
+    from veridair_api.worker import WorkerSettings
+
+    async def run() -> None:
+        worker = create_worker(
+            WorkerSettings, burst=True, cron_jobs=None, handle_signals=False, poll_delay=0.05
+        )
+        try:
+            await worker.async_run()
+        finally:
+            await worker.close()
+
+    return run

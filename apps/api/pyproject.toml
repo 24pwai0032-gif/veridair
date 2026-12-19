@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Veridair REST API and background worker."
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "veridair-ml",
+  "veridair-ml[drift,tracking]",
   "fastapi>=0.120",
   "uvicorn>=0.35",
   "pydantic-settings>=2.10",

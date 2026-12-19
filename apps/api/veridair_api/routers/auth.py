@@ -33,7 +33,14 @@ async def _me(db: AsyncSession, user: User) -> MeOut:
         .order_by(Workspace.id)
     )
     workspaces = [
-        WorkspaceOut(id=w.id, name=w.name, slug=w.slug, role=role, public_status=w.public_status)
+        WorkspaceOut(
+            id=w.id,
+            name=w.name,
+            slug=w.slug,
+            role=role,
+            public_status=w.public_status,
+            data_notice=w.data_notice,
+        )
         for w, role in rows
     ]
     return MeOut(id=user.id, email=user.email, name=user.name, workspaces=workspaces)

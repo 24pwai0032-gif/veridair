@@ -16,6 +16,8 @@ x-api: &api
     LLM_PROVIDER: ${LLM_PROVIDER:-fake}
     LLM_MODEL: ${LLM_MODEL:-}
     LLM_API_KEY: ${LLM_API_KEY:-}
+    MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-}
+    MLFLOW_HTTP_REQUEST_MAX_RETRIES: "2"
   volumes: [objects:/data/objects]
 
 services:
@@ -61,6 +63,31 @@ services:
       timeout: 5s
       retries: 20
 
+  worker:
+    <<: *api
+    command: ["arq", "veridair_api.worker.WorkerSettings"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "arq", "--check", "veridair_api.worker.WorkerSettings"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  # Training runs are logged here when MLFLOW_TRACKING_URI is set, as the `full` task does.
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.16.1
+    profiles: [full]
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000 --workers 1
+      --backend-store-uri sqlite:////mlflow/runs.db --artifacts-destination /mlflow/artifacts
+      --allowed-hosts mlflow:5000,localhost:5001
+    ports: ["127.0.0.1:5001:5000"]
+    volumes: [mlflow:/mlflow]
+
 volumes:
   db:
   objects:
+  mlflow:

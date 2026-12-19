@@ -38,6 +38,7 @@ class Workspace(WithId, Base):
     name: Mapped[str]
     slug: Mapped[str] = mapped_column(unique=True)
     public_status: Mapped[bool] = mapped_column(server_default=text("false"))
+    data_notice: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 

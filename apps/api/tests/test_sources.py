@@ -1,0 +1,132 @@
+"""OpenAQ and Open-Meteo, against recorded response shapes. No test calls the real services."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+from httpx import AsyncClient
+
+from veridair_api.services import ingest, sources
+
+START = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) - timedelta(days=60)
+HOURS = 1100  # more than one page
+LOCATION: dict[str, Any] = {
+    "id": 8118,
+    "name": "Test Station",
+    "timezone": "Asia/Karachi",
+    "isMonitor": True,
+    "coordinates": {"latitude": 34.0, "longitude": 71.5},
+    "provider": {"id": 1, "name": "Example Agency"},
+    "instruments": [{"id": 1, "name": "BAM 1020"}],
+    "licenses": [{"name": "CC BY 4.0", "attribution": {"name": "Example City", "url": None}}],
+    "sensors": [
+        {"id": 1, "parameter": {"name": "pm25", "units": "µg/m³", "displayName": "PM2.5"}},
+        {"id": 2, "parameter": {"name": "temperature", "units": "c", "displayName": "T"}},
+    ],
+}
+
+
+class FakeServices:
+    def __init__(self) -> None:
+        self.busy = 1  # answer 429 this many times first
+        self.calls: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(request)
+        if request.url.host == "api.open-meteo.com":
+            times = [(START + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(HOURS)]
+            numbers = {"temperature_2m": [20.0] * HOURS, "relative_humidity_2m": [50.0] * HOURS}
+            return httpx.Response(200, json={"hourly": {"time": times, **numbers}})
+        if self.busy:
+            self.busy -= 1
+            return httpx.Response(429, headers={"x-ratelimit-reset": "0"})
+        if request.url.path == "/v3/locations/8118":
+            return httpx.Response(200, json={"results": [LOCATION]})
+        if request.url.path == "/v3/sensors/1/hours":
+            first = (int(request.url.params["page"]) - 1) * sources.PAGE_SIZE
+            rows = range(first, min(first + sources.PAGE_SIZE, HOURS))
+            return httpx.Response(200, json={"results": [self._hour(i) for i in rows]})
+        return httpx.Response(404)
+
+    @staticmethod
+    def _hour(i: int) -> dict[str, Any]:
+        start = (START + timedelta(hours=i)).isoformat().replace("+00:00", "Z")
+        return {"value": 10.0 + i % 24, "period": {"datetimeFrom": {"utc": start}}}
+
+
+@pytest.fixture
+def services(monkeypatch: pytest.MonkeyPatch) -> FakeServices:
+    async def no_wait(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(sources.asyncio, "sleep", no_wait)
+    return FakeServices()
+
+
+def _client(services: FakeServices) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.MockTransport(services))
+
+
+async def test_hours_follow_pages_and_wait_when_busy(services: FakeServices) -> None:
+    async with _client(services) as client:
+        openaq = sources.OpenAQ("key", client)
+        rows = [r async for r in openaq.hours(1, START, datetime.now(UTC))]
+    assert len(rows) == HOURS
+    assert rows[0] == (START, 10.0)
+    assert len(services.calls) == 3  # one refused, then two pages
+    assert services.calls[0].headers["X-API-Key"] == "key"
+
+
+async def test_openaq_problems_are_explained(services: FakeServices) -> None:
+    with pytest.raises(sources.SourceError, match="OPENAQ_API_KEY"):
+        sources.OpenAQ("", _client(services))
+    async with _client(services) as client:
+        with pytest.raises(sources.SourceError, match="no such location"):
+            await sources.OpenAQ("key", client).location(1)
+    refuse = httpx.MockTransport(lambda request: httpx.Response(401))
+    async with httpx.AsyncClient(transport=refuse) as client:
+        with pytest.raises(sources.SourceError, match="rejected the API key"):
+            await sources.OpenAQ("key", client).location(1)
+
+
+def test_licence_and_credit_are_kept() -> None:
+    assert sources.licence_of(LOCATION) == (
+        "CC BY 4.0",
+        "Example City, Example Agency, via OpenAQ",
+    )
+    assert sources.licence_of({}) == (None, "OpenAQ")
+
+
+async def test_readings_survive_without_weather() -> None:
+    down = httpx.MockTransport(lambda request: httpx.Response(503))
+    async with httpx.AsyncClient(transport=down) as client:
+        assert await sources.weather(client, 34, 71.5, START) is None
+
+
+async def test_openaq_location_becomes_a_credited_site(
+    client: AsyncClient,
+    run_jobs: Callable[[], Awaitable[None]],
+    services: FakeServices,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from veridair_api.settings import get_settings
+
+    unset = await client.post("/connectors/openaq", json={"location_ids": [8118]})
+    assert unset.status_code == 503
+
+    monkeypatch.setattr(get_settings(), "openaq_api_key", "key")
+    monkeypatch.setattr(ingest.httpx, "AsyncClient", lambda: _client(services))
+    response = await client.post("/connectors/openaq", json={"location_ids": [8118], "days": 60})
+    await run_jobs()
+    job = (await client.get(f"/jobs/{response.json()['job_id']}")).json()
+    assert job["status"] == "succeeded", job
+    (site,) = (await client.get("/sites")).json()
+    assert site["license"] == "CC BY 4.0"
+    assert site["timezone"] == "Asia/Karachi"
+    (sensor,) = (await client.get("/sensors")).json()
+    assert sensor["is_reference"]
+    assert job["result"]["readings"] == HOURS

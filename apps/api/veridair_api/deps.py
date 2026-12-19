@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
+from arq.connections import ArqRedis
 from fastapi import Depends, Header, HTTPException, Request
 from redis.asyncio import Redis
 from sqlalchemy import select
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import security
 from .db.models import ApiKey, Membership
+from .services.storage import LocalStore
 from .settings import Settings, get_settings
 
 RANK = {"viewer": 0, "editor": 1, "owner": 2}
@@ -28,7 +30,17 @@ def get_redis(request: Request) -> Redis:
     return request.app.state.redis  # type: ignore[no-any-return]
 
 
+def get_queue(request: Request) -> ArqRedis:
+    return request.app.state.queue  # type: ignore[no-any-return]
+
+
+def get_store(request: Request) -> LocalStore:
+    return request.app.state.store  # type: ignore[no-any-return]
+
+
 Db = Annotated[AsyncSession, Depends(get_db)]
+Queue = Annotated[ArqRedis, Depends(get_queue)]
+Store = Annotated[LocalStore, Depends(get_store)]
 Cache = Annotated[Redis, Depends(get_redis)]
 Config = Annotated[Settings, Depends(get_settings)]
 

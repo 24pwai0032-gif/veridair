@@ -24,7 +24,8 @@ package = false
 exclude-newer = "2026-10-01T00:00:00Z"
 default-groups = ["dev", "notebook"]
 # shap needs numba; without a floor the resolver falls back to a 2021 sdist that cannot build here.
-constraint-dependencies = ["numba>=0.61", "llvmlite>=0.44"]
+# pandas 2 uses a NumPy feature that is deprecated and will be removed after 2.5.
+constraint-dependencies = ["numba>=0.61", "llvmlite>=0.44", "numpy<2.6"]
 
 [tool.uv.workspace]
 members = ["packages/veridair_ml", "apps/api"]

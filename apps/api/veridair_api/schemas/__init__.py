@@ -5,16 +5,27 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
+from zoneinfo import available_timezones
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
-Pollutant = Literal["pm25", "no2", "co", "o3"]
+# Standards cover the first four. NOx and NMHC are only used as extra signals for calibration.
+Pollutant = Literal["pm25", "no2", "co", "o3", "nox", "nmhc"]
 Unit = Literal["ug/m3", "mg/m3", "ppb", "ppm", "raw"]
 Role = Literal["owner", "editor", "viewer"]
 Resolution = Literal["raw", "1h", "1d"]
 Language = Literal["en", "ur", "ar", "es"]
 Persona = Literal["general", "sensitive_group", "outdoor_worker", "school"]
 Confidence = Literal["high", "medium", "low"]
+
+
+def _known_timezone(name: str) -> str:
+    if name not in available_timezones():
+        raise ValueError("Use an IANA time zone, for example Asia/Karachi")
+    return name
+
+
+Timezone = Annotated[str, AfterValidator(_known_timezone)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
@@ -54,12 +65,32 @@ class LoginIn(Schema):
     password: str = Field(max_length=200)
 
 
+class WorkspaceIn(Schema):
+    name: Name | None = None
+    public_status: bool | None = None
+
+
+class ApiKeyIn(Schema):
+    label: Name
+
+
+class ApiKeyOut(Schema):
+    id: UUID
+    label: str
+    created_at: datetime
+
+
+class ApiKeyCreated(ApiKeyOut):
+    key: str = Field(description="Shown once. Only a hash is stored.")
+
+
 class WorkspaceOut(Schema):
     id: UUID
     name: str
     slug: str
     role: Role
     public_status: bool
+    data_notice: str | None = None
 
 
 class MeOut(Schema):
@@ -76,7 +107,7 @@ class SiteIn(Schema):
     name: Name
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
-    timezone: str = "UTC"
+    timezone: Timezone = "UTC"
     is_reference: bool = False
     license: str | None = None
     attribution: str | None = None
@@ -191,6 +222,18 @@ class DriftEventOut(Schema):
     acknowledged_at: datetime | None = None
 
 
+class ErrorPoint(Schema):
+    day: date
+    rmse: float
+    alert: bool
+
+
+class ErrorSeriesOut(Schema):
+    unit: str
+    threshold: float
+    points: list[ErrorPoint]
+
+
 # --- standards, categories and compliance ---------------------------------------------------
 
 
@@ -236,6 +279,7 @@ class ComplianceRow(Schema):
     averaging: str
     limit: float
     unit: str
+    basis: Literal["reference", "calibrated", "uncalibrated"]
     days_with_data: int
     exceedance_days: int
     exceedance_days_low: int
@@ -322,6 +366,7 @@ class PublicSite(Schema):
 
 class PublicStatusOut(Schema):
     workspace: str
+    data_notice: str | None
     standard: str
     sites: list[PublicSite]
 

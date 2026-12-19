@@ -59,6 +59,11 @@ def test_epa_bands_convert_then_truncate() -> None:
     ]
 
 
+def test_only_hourly_standards_can_band_hours() -> None:
+    with pytest.raises(ValueError, match="tertiles"):
+        c.bands_from_standard(pd.Series([10.0]), "pm25", "ug/m3")
+
+
 def test_tertiles_are_learned_from_training_values_only() -> None:
     bands = c.TertileBands.fit(pd.Series(np.arange(1, 301, dtype=float)))
     assert bands.lower == pytest.approx(100.67, abs=0.1)

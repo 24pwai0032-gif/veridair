@@ -31,12 +31,23 @@ K_GRID: Final = tuple(range(3, 52, 2))
 # --- target bands ---------------------------------------------------------------------------
 
 
-def epa_bands(no2_ug_m3: pd.Series) -> pd.Series:
-    """Hourly NO2 in µg/m³ -> ppb -> EPA 1-hour categories -> low / medium / high."""
+def bands_from_standard(values: pd.Series, pollutant: str, unit: str) -> pd.Series:
+    """Hourly concentrations -> EPA categories -> low / medium / high.
+
+    Only pollutants with a 1-hour standard can be banded hour by hour.
+    """
     epa = load_standard("us_epa_2024")
-    ppb = pd.Series(convert(no2_ug_m3, "no2", "ug/m3", "ppb"), index=no2_ug_m3.index)
-    categories = categorize(ppb, epa, "no2")["category"]
+    bands = epa.pollutants.get(pollutant)
+    if bands is None or bands.averaging != "1h":
+        raise ValueError(f"EPA has no 1-hour bands for {pollutant}; use tertiles")
+    converted = pd.Series(convert(values, pollutant, unit, bands.unit), index=values.index)
+    categories = categorize(converted, epa, pollutant)["category"]
     return map_categories(categories, load_standard("course_3band"), epa.code)
+
+
+def epa_bands(no2_ug_m3: pd.Series) -> pd.Series:
+    """Hourly NO2 in µg/m³ -> low / medium / high."""
+    return bands_from_standard(no2_ug_m3, "no2", "ug/m3")
 
 
 @dataclass(frozen=True)

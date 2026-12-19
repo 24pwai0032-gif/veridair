@@ -39,7 +39,8 @@ def render(spec: dict[str, Any]) -> str:
                 (c, r) for c, r in sorted(operation["responses"].items()) if c.startswith("2")
             )
             returns = " ".join(filter(None, [code, _type_name(success.get("content", {}))]))
-            row = f"| {method.upper()} | `{path}` | {operation['summary']} | {body} | {returns} |"
+            purpose = operation.get("description", operation["summary"]).splitlines()[0]
+            row = f"| {method.upper()} | `{path}` | {purpose} | {body} | {returns} |"
             groups.setdefault(operation.get("tags", ["Other"])[0], []).append(row)
     lines = [
         "# API reference",

@@ -18,6 +18,7 @@ members = [
 constraints = [
     { name = "llvmlite", specifier = ">=0.44" },
     { name = "numba", specifier = ">=0.61" },
+    { name = "numpy", specifier = "<2.6" },
 ]
 
 [[package]]
@@ -2698,7 +2699,7 @@ dependencies = [
     { name = "redis" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "uvicorn" },
-    { name = "veridair-ml" },
+    { name = "veridair-ml", extra = ["drift", "tracking"] },
 ]
 
 [package.metadata]
@@ -2716,7 +2717,7 @@ requires-dist = [
     { name = "redis", specifier = ">=5.2" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.40,<2.1" },
     { name = "uvicorn", specifier = ">=0.35" },
-    { name = "veridair-ml", editable = "packages/veridair_ml" },
+    { name = "veridair-ml", extras = ["drift", "tracking"], editable = "packages/veridair_ml" },
 ]
 
 [[package]]
@@ -2744,11 +2745,14 @@ plots = [
     { name = "matplotlib" },
 ]
 tracking = [
+    { name = "alembic" },
     { name = "mlflow-skinny" },
+    { name = "sqlalchemy" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "alembic", marker = "extra == 'tracking'", specifier = ">=1.16" },
     { name = "evidently", marker = "extra == 'drift'", specifier = ">=0.7.14" },
     { name = "lightgbm", specifier = ">=4.5" },
     { name = "mapie", specifier = ">=1.4,<2" },
@@ -2761,6 +2765,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "scikit-learn", specifier = ">=1.6,<1.10" },
     { name = "shap", specifier = ">=0.50" },
+    { name = "sqlalchemy", marker = "extra == 'tracking'", specifier = ">=2.0" },
 ]
 provides-extras = ["drift", "tracking", "plots"]
 

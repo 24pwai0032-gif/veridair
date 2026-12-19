@@ -71,8 +71,11 @@ def clean(
     max_missing: float = 0.8,
     max_gap: int = 3,
     no_interpolation: Sequence[str] = (),
+    freq: str = "h",
 ) -> CleanResult:
-    """Clean an hourly frame.
+    """Clean a frame that reports every ``freq``.
+
+    ``max_gap`` is in hours, and the outlier window is always a week.
 
     ``no_interpolation`` lists reference columns. A label must be something the analyser measured,
     so gaps in those columns stay missing.
@@ -81,17 +84,19 @@ def clean(
         raise TypeError("clean() needs a DatetimeIndex")
     if frame.index.has_duplicates:
         raise ValueError("Duplicate timestamps")
-    data = frame.sort_index().asfreq("h")
+    data = frame.sort_index().asfreq(freq)
+    first, second = pd.date_range("2000-01-01", periods=2, freq=freq)
+    per_hour = 3600 / (second - first).total_seconds()
     if sentinel is not None:
         data = replace_sentinel(data, sentinel)
     data, dropped = drop_sparse(data, max_missing)
 
     flags = pd.DataFrame(np.int8(Flag.OK), index=data.index, columns=data.columns)
     for column in data.columns:
-        outlier = flag_outliers(data[column])
+        outlier = flag_outliers(data[column], window=max(24, round(24 * 7 * per_hour)))
         flags.loc[outlier, column] = Flag.OUTLIER
         if column not in no_interpolation:
-            data[column], interpolated = fill_short_gaps(data[column], max_gap)
+            data[column], interpolated = fill_short_gaps(data[column], int(max_gap * per_hour))
             flags.loc[interpolated, column] = Flag.INTERPOLATED
         flags.loc[data[column].isna(), column] = Flag.MISSING
     return CleanResult(data, flags, dropped)

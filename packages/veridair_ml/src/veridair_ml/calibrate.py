@@ -112,10 +112,18 @@ class CalibrationResult:
     test: pd.DataFrame = field(repr=False)  # reference, value, lo, hi, baseline
 
     def predict(self, sensor_df: pd.DataFrame) -> pd.DataFrame:
-        """Calibrate every hour that has all its inputs; other hours come back missing."""
-        x = calibration_features(sensor_df, self.config)
-        complete = x[x.notna().all(axis=1)]
-        return predict_interval(self.model, complete).reindex(x.index)
+        return apply_calibration(self.model, self.config, sensor_df)
+
+
+def apply_calibration(
+    model: Any, config: CalibrationConfig, sensor_df: pd.DataFrame
+) -> pd.DataFrame:
+    """Calibrate every hour that has all its inputs; other hours come back missing."""
+    x = calibration_features(sensor_df, config)
+    complete = x[x.notna().all(axis=1)]
+    if complete.empty:
+        return pd.DataFrame(np.nan, index=x.index, columns=["value", "lo", "hi"])
+    return predict_interval(model, complete).reindex(x.index)
 
 
 def calibration_features(sensor_df: pd.DataFrame, config: CalibrationConfig) -> pd.DataFrame:

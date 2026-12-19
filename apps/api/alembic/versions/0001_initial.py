@@ -21,6 +21,8 @@ CREATE TABLE workspaces (
     name text NOT NULL,
     slug text NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     public_status boolean NOT NULL DEFAULT false,
+    -- Shown on every page and report, for example that the data is simulated.
+    data_notice text,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -67,7 +69,8 @@ CREATE TABLE sensors (
     name text NOT NULL,
     vendor text,
     model text,
-    pollutant text NOT NULL CHECK (pollutant IN ('pm25', 'no2', 'co', 'o3')),
+    pollutant text NOT NULL 
+        CHECK (pollutant IN ('pm25', 'no2', 'co', 'o3', 'nox', 'nmhc')),
     unit text NOT NULL CHECK (unit IN ('ug/m3', 'mg/m3', 'ppb', 'ppm', 'raw')),
     is_reference boolean NOT NULL DEFAULT false,
     external_ref jsonb,

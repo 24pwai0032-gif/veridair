@@ -1,12 +1,14 @@
 UV := uv run
-.PHONY: setup dev full stop test lint format notebook openapi
+.PHONY: setup dev full seed stop test lint format notebook openapi
 
 setup:
 	uv sync
 dev:
 	docker compose up --build
 full:
-	docker compose --profile full up --build
+	MLFLOW_TRACKING_URI=http://mlflow:5000 docker compose --profile full up --build
+seed:
+	docker compose exec api python -m veridair_api.seed --research
 stop:
 	docker compose --profile full down
 test:

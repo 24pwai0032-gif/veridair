@@ -1,0 +1,153 @@
+"""Fill a local database: ``python -m veridair_api.seed`` (add ``--research`` for the UCI data).
+
+It creates one account with a simulated demo workspace. The optional research workspace holds the
+UCI dataset, which is licensed for research only, so it is refused in production.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import os
+import secrets
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid4
+
+import pandas as pd
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+from veridair_ml import simulate
+from veridair_ml.io import uci
+
+from . import security
+from .db.models import Membership, Sensor, User, Workspace
+from .services import ingest, modelling
+from .services.storage import LocalStore
+from .settings import get_settings
+
+EMAIL = "demo@example.com"
+DEMO, RESEARCH = "demo", "research-uci"
+DAYS = 150
+# Calibrate on the first 126 days, so the last weeks show how each calibration has held up.
+DEMO_PAIRS = {
+    "Campus PM-01": "Campus reference PM2.5",
+    "Campus NO2-01": "Campus reference NO2",
+    "Ring road PM-02": "Ring road reference PM2.5",
+}
+_UCI_SENSORS = {
+    "s1_co": ("PT08.S1 (CO)", "co", "raw", False),
+    "s2_nmhc": ("PT08.S2 (NMHC)", "nmhc", "raw", False),
+    "s3_nox": ("PT08.S3 (NOx)", "nox", "raw", False),
+    "s4_no2": ("PT08.S4 (NO2)", "no2", "raw", False),
+    "s5_o3": ("PT08.S5 (O3)", "o3", "raw", False),
+    "co_gt": ("Reference CO", "co", "mg/m3", True),
+    "no2_gt": ("Reference NO2", "no2", "ug/m3", True),
+}
+
+
+def uci_csv(folder: Path) -> pd.DataFrame:
+    """The UCI file in Veridair's upload format."""
+    raw = uci.load(folder)
+    parts = []
+    for column, (name, pollutant, unit, reference) in _UCI_SENSORS.items():
+        part = raw[["temp_c", "rh_pct"]].assign(
+            sensor=name, value=raw[column], pollutant=pollutant, unit=unit, reference=reference
+        )
+        parts.append(part)
+    frame = pd.concat(parts).rename_axis("timestamp").reset_index()
+    # The paper names only "an Italian city", so the position is the centre of Italy.
+    return frame.assign(site="Italian city (UCI 360)", lat=42.5, lon=12.5)
+
+
+async def _workspace(db: AsyncSession, user: User, name: str, slug: str, notice: str) -> UUID:
+    await db.execute(delete(Workspace).where(Workspace.slug == slug))
+    workspace = Workspace(name=name, slug=slug, data_notice=notice, public_status=slug == DEMO)
+    db.add(workspace)
+    await db.flush()
+    db.add(Membership(user_id=user.id, workspace_id=workspace.id, role="owner"))
+    await db.commit()
+    return workspace.id
+
+
+async def _load(
+    db: AsyncSession,
+    engine: AsyncEngine,
+    store: LocalStore,
+    workspace_id: UUID,
+    frame: pd.DataFrame,
+    sentinel: float | None = None,
+) -> dict[str, UUID]:
+    key = f"{workspace_id}/uploads/{uuid4()}.csv"
+    frame.to_csv(store.new(key), index=False)
+
+    async def quiet(stage: str, progress: float) -> None:
+        return None
+
+    result = await ingest.ingest_csv(db, engine, store, workspace_id, key, sentinel, quiet)
+    print(f"  {result['readings']:,} readings from {result['sensors']} sensors")
+    rows = await db.scalars(select(Sensor).where(Sensor.workspace_id == workspace_id))
+    return {s.name: s.id for s in rows}
+
+
+async def _calibrate(
+    db: AsyncSession, store: LocalStore, workspace_id: UUID, pair: tuple[UUID, UUID], end: Any
+) -> None:
+    calibration = await modelling.calibrate(
+        db, store, workspace_id, *pair, None, end, 0.9, lambda stage, share: None
+    )
+    events = await modelling.check_drift(db, store, calibration)
+    rmse = calibration.model_card["metrics"]["rmse"]
+    print(f"  {calibration.algorithm}: RMSE {rmse:.2f}, {events} drift events")
+
+
+async def main(research: bool) -> None:
+    settings = get_settings()
+    if research and settings.environment == "prod":
+        raise SystemExit("The UCI data is licensed for research only, so it can't be loaded here")
+    engine = create_async_engine(settings.database_url)
+    store = LocalStore(settings.object_store_path)
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        password = os.environ.get("DEMO_PASSWORD") or secrets.token_urlsafe(12)
+        user = await db.scalar(select(User).where(User.email == EMAIL))
+        if user is None:
+            user = User(email=EMAIL, name="Demo user", password_hash="")
+            db.add(user)
+        user.password_hash = security.hash_password(password)
+        await db.flush()
+
+        print("Simulated demo network")
+        workspace = await _workspace(db, user, "Demo network", DEMO, simulate.NOTICE)
+        now = datetime.now(UTC)
+        frame = simulate.network_csv(simulate.demo_sites(), now, DAYS)
+        frame["timezone"] = "Asia/Karachi"
+        sensors = await _load(db, engine, store, workspace, frame)
+        until = now - pd.Timedelta(days=DAYS - 126)
+        for sensor, reference in DEMO_PAIRS.items():
+            await _calibrate(db, store, workspace, (sensors[sensor], sensors[reference]), until)
+
+        if research:
+            print("UCI Air Quality, research use only")
+            notice = "UCI Air Quality dataset, 2004 to 2005. Research use only."
+            workspace = await _workspace(db, user, "UCI research", RESEARCH, notice)
+            sensors = await _load(
+                db, engine, store, workspace, uci_csv(Path("data/raw")), uci.SENTINEL
+            )
+            pair = (sensors["PT08.S1 (CO)"], sensors["Reference CO"])
+            end = pd.Timestamp("2004-09-01", tz="UTC")
+            await _calibrate(db, store, workspace, pair, end)
+    await engine.dispose()
+    print(f"Sign in as {EMAIL} with password {password}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--research", action="store_true", help="also load the UCI dataset")
+    asyncio.run(main(parser.parse_args().research))
