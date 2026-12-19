@@ -21,6 +21,7 @@ from .evaluate import regression_metrics
 from .explain import shap_importance
 from .features import build_features
 from .standards import check_targets
+from .standards.targets import TargetResult
 from .tracking import data_hash
 from .uncertainty import conformal_regressor, interval_quality, predict_interval
 
@@ -98,7 +99,7 @@ class ModelCard(BaseModel):
     metrics: dict[str, float]  # chosen model on the test period
     baseline_metrics: dict[str, float]  # one-signal linear fit on the same period
     uncertainty: dict[str, float]
-    epa_targets: dict[str, Any] | None
+    epa_targets: TargetResult | None
     top_features: dict[str, float]
     data_hash: str
     created_at: datetime

@@ -9,6 +9,9 @@ from zoneinfo import available_timezones
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from veridair_ml.calibrate import ModelCard
+from veridair_ml.evaluate import ClassificationReport
+
 # Standards cover the first four. NOx and NMHC are only used as extra signals for calibration.
 Pollutant = Literal["pm25", "no2", "co", "o3", "nox", "nmhc"]
 Unit = Literal["ug/m3", "mg/m3", "ppb", "ppm", "raw"]
@@ -202,16 +205,37 @@ class CalibrationIn(Schema):
     confidence: float = Field(0.9, gt=0.5, lt=1)
 
 
+class ScatterPoint(Schema):
+    reference: float
+    before: float = Field(description="Linear fit on the sensor's own signal")
+    after: float
+
+
+class CalibrationCard(ModelCard):
+    """The model card, plus what the calibration page shows."""
+
+    scatter: list[ScatterPoint] = Field(description="Up to 400 test hours")
+    signals: list[str]
+    reference: str
+
+
 class CalibrationOut(Schema):
     id: UUID
     sensor_id: UUID
     reference_sensor_id: UUID
     algorithm: str
     status: Literal["training", "active", "superseded", "failed"]
-    model_card: dict[str, Any]
+    model_card: CalibrationCard
     trained_from: datetime | None
     trained_to: datetime | None
     created_at: datetime
+
+
+class DriftDetails(Schema):
+    bias: float | None = Field(None, description="Average offset from the reference that week")
+    reference_mean: float | None = None
+    validation_rmse: float | None = None
+    distance: dict[str, float] | None = Field(None, description="Input drift only, per signal")
 
 
 class DriftEventOut(Schema):
@@ -223,7 +247,7 @@ class DriftEventOut(Schema):
     kind: Literal["error_drift", "input_drift"]
     score: float
     threshold: float
-    details: dict[str, Any]
+    details: DriftDetails
     acknowledged_at: datetime | None = None
 
 
@@ -242,6 +266,12 @@ class ErrorSeriesOut(Schema):
 # --- standards, categories and compliance ---------------------------------------------------
 
 
+class CategoryOut(Schema):
+    code: str
+    label: str
+    color: str
+
+
 class StandardOut(Schema):
     code: str
     name: str
@@ -250,7 +280,7 @@ class StandardOut(Schema):
     source_url: str
     source_note: str
     verified: bool
-    categories: list[dict[str, str]]
+    categories: list[CategoryOut]
     pollutants: list[str]
 
 
@@ -322,10 +352,37 @@ class ClassifierTrainIn(Schema):
     test_start: date
 
 
+class TuningRow(Schema):
+    k: int
+    weights: str
+    p: int
+    scaled: bool
+    macro_f1: float
+
+
+class MonthlyScore(Schema):
+    month: str
+    n: int
+    frozen: float
+    retrained: float
+
+
+class ClassifierResult(Schema):
+    bands: Literal["standard", "tertile"]
+    labels: list[str]
+    knn_params: dict[str, int | str]
+    lgbm_rounds: int
+    reports: dict[str, ClassificationReport]
+    tuning: list[TuningRow]
+    monthly: list[MonthlyScore]
+    hours: dict[str, int]
+    data_hash: str
+
+
 class ClassifierRunOut(Schema):
     id: UUID
     target_sensor_id: UUID
-    result: dict[str, Any]
+    result: ClassifierResult
     created_at: datetime
 
 

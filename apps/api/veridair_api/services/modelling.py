@@ -31,6 +31,13 @@ from veridair_ml.features import build_features
 from veridair_ml.tracking import data_hash, log_run
 
 from ..db.models import Calibration, ClassifierRun, DriftEvent, Sensor
+from ..schemas import (
+    CalibrationCard,
+    ClassifierResult,
+    MonthlyScore,
+    ScatterPoint,
+    TuningRow,
+)
 from ..settings import get_settings
 from . import readings
 from .storage import LocalStore
@@ -134,14 +141,15 @@ async def calibrate(
     except NotEnoughDataError as error:
         raise JobError(str(error)) from error
 
-    card = result.card.model_dump(mode="json")
     sample = result.test.iloc[
         np.unique(np.linspace(0, len(result.test) - 1, SCATTER_POINTS).astype(int))
-    ]
-    pairs = sample.rename(columns={"baseline": "before", "value": "after"})
-    card["scatter"] = pairs[["reference", "before", "after"]].to_dict("records")
-    card["signals"] = list(used)
-    card["reference"] = reference.name
+    ].rename(columns={"baseline": "before", "value": "after"})
+    card = CalibrationCard(
+        **result.card.model_dump(),
+        scatter=[ScatterPoint.model_validate(r) for r in sample.to_dict("records")],
+        signals=list(used),
+        reference=reference.name,
+    ).model_dump(mode="json")
     run_id = await _track(
         "calibration",
         sensor.name,
@@ -342,21 +350,22 @@ async def train_classifier(
         progress("Train", 0.2)
         first_month = str(split.val[0].to_period("M"))
         result = run_experiment(x, y, split, first_month=first_month)
-        return {
-            "bands": bands,
-            "labels": classify.LABELS,
-            "knn_params": result.knn_params,
-            "lgbm_rounds": result.lgbm_rounds,
-            "reports": {name: r.model_dump() for name, r in result.reports.items()},
-            "tuning": result.tuning.to_dict("records"),
-            "monthly": result.monthly.to_dict("records"),
-            "hours": {
+        outcome = ClassifierResult(
+            bands=bands,  # type: ignore[arg-type]
+            labels=classify.LABELS,
+            knn_params=result.knn_params,
+            lgbm_rounds=result.lgbm_rounds,
+            reports=result.reports,
+            tuning=[TuningRow.model_validate(r) for r in result.tuning.to_dict("records")],
+            monthly=[MonthlyScore.model_validate(r) for r in result.monthly.to_dict("records")],
+            hours={
                 "train": len(split.train),
                 "validation": len(split.val),
                 "test": len(split.test),
             },
-            "data_hash": data_hash(x.assign(target=values)),
-        }
+            data_hash=data_hash(x.assign(target=values)),
+        )
+        return outcome.model_dump(mode="json")
 
     outcome = await asyncio.to_thread(run)
     scores = {

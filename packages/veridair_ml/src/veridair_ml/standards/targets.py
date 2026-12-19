@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import cache
 from importlib.resources import files
-from typing import Any
+from typing import Any, TypedDict
 
 import numpy as np
 import pandas as pd
@@ -20,9 +20,24 @@ def load_targets() -> dict[str, dict[str, Any]]:
     return dict(yaml.safe_load(text))
 
 
+class TargetCheck(TypedDict):
+    value: float
+    passed: bool
+
+
+class TargetResult(TypedDict):
+    source: str
+    source_url: str
+    unit: str
+    averaging: str
+    n: int
+    checks: dict[str, TargetCheck]
+    passed: bool
+
+
 def check_targets(
     reference: pd.Series, sensor: pd.Series, pollutant: str, unit: str
-) -> dict[str, Any] | None:
+) -> TargetResult | None:
     """Compare paired hourly values with EPA's base-testing targets, in EPA's unit and averaging.
 
     Returns None when EPA has no target for the pollutant, or there are too few periods.
@@ -43,7 +58,7 @@ def check_targets(
     nrmse = 100 * rmse / float(np.mean(x))
     low, high = target["slope"]
     floor, ceiling = target["intercept"]
-    checks = {
+    checks: dict[str, TargetCheck] = {
         "slope": {"value": float(fit.slope), "passed": bool(low <= fit.slope <= high)},
         "intercept": {
             "value": float(fit.intercept),

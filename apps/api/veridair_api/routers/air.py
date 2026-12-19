@@ -13,6 +13,7 @@ from ..deps import Ctx, Db
 from ..schemas import (
     CategorizeIn,
     CategorizeOut,
+    CategoryOut,
     CategoryResult,
     ComplianceOut,
     PublicStatusOut,
@@ -33,7 +34,7 @@ def _describe(standard: Standard) -> StandardOut:
         source_url=str(standard.source_url),
         source_note=standard.source_note,
         verified=standard.verified,
-        categories=[c.model_dump() for c in standard.categories],
+        categories=[CategoryOut(**c.model_dump()) for c in standard.categories],
         pollutants=sorted({*standard.pollutants, *standard.guidelines}),
     )
 

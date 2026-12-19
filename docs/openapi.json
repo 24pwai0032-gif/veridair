@@ -4078,6 +4078,150 @@
         ],
         "title": "Body_upload_dataset"
       },
+      "CalibrationCard": {
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "title": "Algorithm"
+          },
+          "pollutant": {
+            "type": "string",
+            "title": "Pollutant"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "windows": {
+            "additionalProperties": {
+              "prefixItems": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "object",
+            "title": "Windows"
+          },
+          "hours": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Hours"
+          },
+          "validation_rmse": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Validation Rmse"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Metrics"
+          },
+          "baseline_metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Baseline Metrics"
+          },
+          "uncertainty": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Uncertainty"
+          },
+          "epa_targets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_features": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Top Features"
+          },
+          "data_hash": {
+            "type": "string",
+            "title": "Data Hash"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "scatter": {
+            "items": {
+              "$ref": "#/components/schemas/ScatterPoint"
+            },
+            "type": "array",
+            "title": "Scatter",
+            "description": "Up to 400 test hours"
+          },
+          "signals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Signals"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "algorithm",
+          "pollutant",
+          "unit",
+          "features",
+          "windows",
+          "hours",
+          "validation_rmse",
+          "metrics",
+          "baseline_metrics",
+          "uncertainty",
+          "epa_targets",
+          "top_features",
+          "data_hash",
+          "created_at",
+          "scatter",
+          "signals",
+          "reference"
+        ],
+        "title": "CalibrationCard",
+        "description": "The model card, plus what the calibration page shows."
+      },
       "CalibrationIn": {
         "properties": {
           "reference_sensor_id": {
@@ -4155,9 +4299,7 @@
             "title": "Status"
           },
           "model_card": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Model Card"
+            "$ref": "#/components/schemas/CalibrationCard"
           },
           "trained_from": {
             "anyOf": [
@@ -4297,6 +4439,29 @@
         ],
         "title": "CategorizeOut"
       },
+      "CategoryOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "label",
+          "color"
+        ],
+        "title": "CategoryOut"
+      },
       "CategoryResult": {
         "properties": {
           "category": {
@@ -4355,6 +4520,171 @@
         ],
         "title": "CategoryResult"
       },
+      "ClassScore": {
+        "properties": {
+          "precision": {
+            "type": "number",
+            "title": "Precision"
+          },
+          "recall": {
+            "type": "number",
+            "title": "Recall"
+          },
+          "f1": {
+            "type": "number",
+            "title": "F1"
+          },
+          "support": {
+            "type": "integer",
+            "title": "Support"
+          }
+        },
+        "type": "object",
+        "required": [
+          "precision",
+          "recall",
+          "f1",
+          "support"
+        ],
+        "title": "ClassScore"
+      },
+      "ClassificationReport": {
+        "properties": {
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "accuracy": {
+            "type": "number",
+            "title": "Accuracy"
+          },
+          "balanced_accuracy": {
+            "type": "number",
+            "title": "Balanced Accuracy"
+          },
+          "macro_f1": {
+            "type": "number",
+            "title": "Macro F1"
+          },
+          "per_class": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ClassScore"
+            },
+            "type": "object",
+            "title": "Per Class"
+          },
+          "confusion": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Confusion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "labels",
+          "n",
+          "accuracy",
+          "balanced_accuracy",
+          "macro_f1",
+          "per_class",
+          "confusion"
+        ],
+        "title": "ClassificationReport"
+      },
+      "ClassifierResult": {
+        "properties": {
+          "bands": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "tertile"
+            ],
+            "title": "Bands"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "knn_params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Knn Params"
+          },
+          "lgbm_rounds": {
+            "type": "integer",
+            "title": "Lgbm Rounds"
+          },
+          "reports": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ClassificationReport"
+            },
+            "type": "object",
+            "title": "Reports"
+          },
+          "tuning": {
+            "items": {
+              "$ref": "#/components/schemas/TuningRow"
+            },
+            "type": "array",
+            "title": "Tuning"
+          },
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/MonthlyScore"
+            },
+            "type": "array",
+            "title": "Monthly"
+          },
+          "hours": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Hours"
+          },
+          "data_hash": {
+            "type": "string",
+            "title": "Data Hash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bands",
+          "labels",
+          "knn_params",
+          "lgbm_rounds",
+          "reports",
+          "tuning",
+          "monthly",
+          "hours",
+          "data_hash"
+        ],
+        "title": "ClassifierResult"
+      },
       "ClassifierRunOut": {
         "properties": {
           "id": {
@@ -4368,9 +4698,7 @@
             "title": "Target Sensor Id"
           },
           "result": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Result"
+            "$ref": "#/components/schemas/ClassifierResult"
           },
           "created_at": {
             "type": "string",
@@ -4658,6 +4986,61 @@
         ],
         "title": "DayCategory"
       },
+      "DriftDetails": {
+        "properties": {
+          "bias": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bias",
+            "description": "Average offset from the reference that week"
+          },
+          "reference_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Mean"
+          },
+          "validation_rmse": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Rmse"
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance",
+            "description": "Input drift only, per signal"
+          }
+        },
+        "type": "object",
+        "title": "DriftDetails"
+      },
       "DriftEventOut": {
         "properties": {
           "id": {
@@ -4700,9 +5083,7 @@
             "title": "Threshold"
           },
           "details": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Details"
+            "$ref": "#/components/schemas/DriftDetails"
           },
           "acknowledged_at": {
             "anyOf": [
@@ -5015,6 +5396,34 @@
         ],
         "title": "MeOut"
       },
+      "MonthlyScore": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "frozen": {
+            "type": "number",
+            "title": "Frozen"
+          },
+          "retrained": {
+            "type": "number",
+            "title": "Retrained"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "n",
+          "frozen",
+          "retrained"
+        ],
+        "title": "MonthlyScore"
+      },
       "OpenAQIn": {
         "properties": {
           "location_ids": {
@@ -5292,6 +5701,30 @@
           "workspace_name"
         ],
         "title": "RegisterIn"
+      },
+      "ScatterPoint": {
+        "properties": {
+          "reference": {
+            "type": "number",
+            "title": "Reference"
+          },
+          "before": {
+            "type": "number",
+            "title": "Before",
+            "description": "Linear fit on the sensor's own signal"
+          },
+          "after": {
+            "type": "number",
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference",
+          "before",
+          "after"
+        ],
+        "title": "ScatterPoint"
       },
       "SensorIn": {
         "properties": {
@@ -5869,10 +6302,7 @@
           },
           "categories": {
             "items": {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
+              "$ref": "#/components/schemas/CategoryOut"
             },
             "type": "array",
             "title": "Categories"
@@ -5898,6 +6328,70 @@
           "pollutants"
         ],
         "title": "StandardOut"
+      },
+      "TargetCheck": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "passed"
+        ],
+        "title": "TargetCheck"
+      },
+      "TargetResult": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "averaging": {
+            "type": "string",
+            "title": "Averaging"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "checks": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TargetCheck"
+            },
+            "type": "object",
+            "title": "Checks"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "source_url",
+          "unit",
+          "averaging",
+          "n",
+          "checks",
+          "passed"
+        ],
+        "title": "TargetResult"
       },
       "TrendOut": {
         "properties": {
@@ -5928,6 +6422,39 @@
           "values"
         ],
         "title": "TrendOut"
+      },
+      "TuningRow": {
+        "properties": {
+          "k": {
+            "type": "integer",
+            "title": "K"
+          },
+          "weights": {
+            "type": "string",
+            "title": "Weights"
+          },
+          "p": {
+            "type": "integer",
+            "title": "P"
+          },
+          "scaled": {
+            "type": "boolean",
+            "title": "Scaled"
+          },
+          "macro_f1": {
+            "type": "number",
+            "title": "Macro F1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "k",
+          "weights",
+          "p",
+          "scaled",
+          "macro_f1"
+        ],
+        "title": "TuningRow"
       },
       "WorkspaceIn": {
         "properties": {

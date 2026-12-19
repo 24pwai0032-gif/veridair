@@ -16,6 +16,7 @@ from ..schemas import (
     CalibrationOut,
     ClassifierRunOut,
     ClassifierTrainIn,
+    DriftDetails,
     DriftEventOut,
     ErrorPoint,
     ErrorSeriesOut,
@@ -109,7 +110,7 @@ def _event(event: DriftEvent, sensor_name: str, site_name: str) -> DriftEventOut
         kind=event.kind,  # type: ignore[arg-type]
         score=event.score,
         threshold=event.threshold,
-        details=event.details,
+        details=DriftDetails.model_validate(event.details),
         acknowledged_at=event.acknowledged_at,
     )
 
