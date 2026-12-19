@@ -10,7 +10,7 @@ import argparse
 import asyncio
 import os
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import (
 from veridair_ml import simulate
 from veridair_ml.io import uci
 
-from . import security
+from . import report, security
 from .db.models import Membership, Sensor, User, Workspace
 from .services import ingest, modelling
 from .services.storage import LocalStore
@@ -152,6 +152,10 @@ async def main(research: bool) -> None:
         tune, test = (str((now - pd.Timedelta(days=d)).date()) for d in (48, 24))
         target = sensors["Campus reference PM2.5"]
         await _compare(db, workspace, target, campus, "tertile", (tune, test))
+
+        last = now.date().replace(day=1) - timedelta(days=1)
+        await report.build(db, store, workspace, last.replace(day=1), last, "en")
+        print("  Last month's report")
 
         if research:
             print("UCI Air Quality, research use only")

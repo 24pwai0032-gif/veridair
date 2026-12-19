@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     api_key_requests_per_minute: int = 60
     session_requests_per_minute: int = 600
     login_attempts_per_minute: int = 10
+    questions_per_minute: int = 10
+    public_requests_per_minute: int = 60
 
     openaq_api_key: str = ""
     mlflow_tracking_uri: str = ""

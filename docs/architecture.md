@@ -191,6 +191,34 @@ sequenceDiagram
   G-->>U: Streamed answer
 ```
 
+## Make a report
+
+```mermaid
+sequenceDiagram
+  actor U as Operator
+  participant A as API
+  participant K as Worker
+  participant D as PostgreSQL
+  participant L as LLM provider
+  participant S as Object store
+
+  U->>A: POST /v1/reports with a period and language
+  A->>K: Queue the report job
+  Note over K: Also runs by itself on the 1st of each month
+  K->>D: Gather limits, drift, calibration, completeness
+  opt A language model is set up
+    K->>L: Figures only
+    L-->>K: Summary
+    K->>K: Check each number, or use the fixed wording
+  end
+  K->>S: Save the PDF
+  K->>D: Save the report row
+  K-->>U: Done, through Redis and the API
+  U->>A: GET /v1/reports/{id}/download
+  A->>S: Read the PDF
+  A-->>U: PDF
+```
+
 ## Life of a job
 
 ```mermaid
@@ -248,6 +276,6 @@ flowchart TB
 | Database schema, accounts, tenancy, rate limits | Built |
 | Calibration, drift, uncertainty | Built and tested |
 | Sensors, CSV and OpenAQ ingestion, jobs, live progress, compliance | Built and tested |
-| Web app | Next, Phase 4 |
-| Agents and reports | Phase 5 |
+| Web app | Built and tested |
+| Analyst agent, health advice, PDF reports | Built; tested with a scripted model, not yet with a real one |
 | Public deployment | Phase 6 |

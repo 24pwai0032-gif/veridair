@@ -25,6 +25,11 @@ BASE_URL = os.environ.get(
 TEST_URL = BASE_URL.rsplit("/", 1)[0] + "/veridair_test"
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["ENVIRONMENT"] = "test"
+os.environ["QUESTIONS_PER_MINUTE"] = "100"
+os.environ.setdefault(
+    "DATABASE_RO_URL",
+    TEST_URL.replace("//veridair:veridair@", "//veridair_ro:veridair_ro@"),
+)
 os.environ.setdefault("REDIS_URL", "redis://localhost:6380/15")
 
 NewClient = Callable[[], Awaitable[AsyncClient]]

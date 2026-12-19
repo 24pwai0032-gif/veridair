@@ -1,0 +1,307 @@
+# Public guidance on what to do in each air quality category.
+#
+# The English text is the US EPA's, which is in the public domain. It is quoted, not rewritten.
+# Spanish lines marked "official" are EPA's own. The other translations are ours, and the pages
+# that show them say so. A native speaker should check them before any public launch.
+sources:
+  tad:
+    title: "US EPA, Technical Assistance Document for the Reporting of Daily Air Quality (May 2026), Table 5"
+    url: https://document.airnow.gov/technical-assistance-document-for-the-reporting-of-daily-air-quailty.pdf
+  particles:
+    title: "AirNow, Air Quality Guide for Particle Pollution"
+    url: https://document.airnow.gov/air-quality-guide-for-particle-pollution.pdf
+  basics:
+    title: "AirNow, AQI Basics"
+    url: https://www.airnow.gov/aqi/aqi-basics/
+  schools:
+    title: "US EPA and CDC, Air Quality and Outdoor Activity Guidance for Schools"
+    url: https://document.airnow.gov/air-quality-and-outdoor-guidance-for-schools.pdf
+
+statements:
+  great_day:
+    source: tad
+    en: It's a great day to be active outside.
+    es: ¡Es un día excelente para realizar actividades al aire libre! # official
+    ar: إنه يوم رائع لممارسة النشاط في الهواء الطلق.
+    ur: آج باہر سرگرم رہنے کے لیے بہترین دن ہے۔
+  good_day:
+    source: particles
+    en: It's a good day to be active outside.
+    es: ¡Es un buen día para realizar actividades al aire libre! # official
+    ar: إنه يوم جيد لممارسة النشاط في الهواء الطلق.
+    ur: آج باہر سرگرم رہنے کے لیے اچھا دن ہے۔
+  acceptable:
+    source: basics
+    en: Air quality is acceptable. However, there may be a risk for some people, particularly those who are unusually sensitive to air pollution.
+    es: La calidad del aire es aceptable. Sin embargo, puede haber un riesgo para algunas personas, en especial las que son excepcionalmente sensibles a la contaminación del aire.
+    ar: جودة الهواء مقبولة، لكن قد يكون هناك خطر على بعض الأشخاص، وخاصة من لديهم حساسية غير عادية لتلوث الهواء.
+    ur: ہوا کا معیار قابلِ قبول ہے، لیکن کچھ لوگوں کے لیے خطرہ ہو سکتا ہے، خاص طور پر وہ جو فضائی آلودگی کے لیے غیر معمولی حساس ہیں۔
+  less_likely:
+    source: basics
+    en: Members of sensitive groups may experience health effects. The general public is less likely to be affected.
+    es: Los grupos sensibles pueden sufrir efectos en la salud. Es menos probable que el público en general se vea afectado.
+    ar: قد تظهر آثار صحية على أفراد الفئات الحساسة. ومن غير المرجح أن يتأثر عامة الناس.
+    ur: حساس گروہوں کے افراد کی صحت متاثر ہو سکتی ہے۔ عام لوگوں کے متاثر ہونے کا امکان کم ہے۔
+  some_public:
+    source: basics
+    en: Some members of the general public may experience health effects; members of sensitive groups may experience more serious health effects.
+    es: Algunas personas del público en general pueden sufrir efectos en la salud; en los grupos sensibles pueden ser más graves.
+    ar: قد تظهر آثار صحية على بعض عامة الناس، وقد تكون أشد على أفراد الفئات الحساسة.
+    ur: عام لوگوں میں سے کچھ کی صحت متاثر ہو سکتی ہے؛ حساس گروہوں پر اثرات زیادہ سنگین ہو سکتے ہیں۔
+  everyone_risk:
+    source: basics
+    en: "Health alert: The risk of health effects is increased for everyone."
+    es: "Alerta de salud: el riesgo de efectos en la salud aumenta para todas las personas."
+    ar: "تنبيه صحي: يزداد خطر الآثار الصحية على الجميع."
+    ur: "صحت کا انتباہ: صحت پر اثرات کا خطرہ سب کے لیے بڑھ گیا ہے۔"
+
+  pm_moderate:
+    source: tad
+    en: "Unusually sensitive people: Consider making outdoor activities shorter and less intense."
+    es: "Personas excepcionalmente sensibles: Consideren hacer actividades al aire libre más cortas y menos intensas."
+    ar: "الأشخاص ذوو الحساسية غير العادية: فكّروا في جعل الأنشطة الخارجية أقصر وأقل شدة."
+    ur: "غیر معمولی حساس افراد: باہر کی سرگرمیاں مختصر اور ہلکی رکھنے پر غور کریں۔"
+  pm_symptoms:
+    source: tad
+    en: Go inside if you have symptoms such as coughing or shortness of breath.
+    es: Vaya adentro si tiene síntomas como tos o dificultad para respirar.
+    ar: ادخل إلى المنزل إذا ظهرت عليك أعراض مثل السعال أو ضيق التنفس.
+    ur: اگر کھانسی یا سانس پھولنے جیسی علامات ہوں تو اندر چلے جائیں۔
+  pm_usg:
+    source: tad
+    en: "Sensitive groups: Make outdoor activities shorter and less intense."
+    es: "Grupos sensibles: Hagan actividades al aire libre más cortas y menos intensas."
+    ar: "الفئات الحساسة: اجعلوا الأنشطة الخارجية أقصر وأقل شدة."
+    ur: "حساس گروہ: باہر کی سرگرمیاں مختصر اور ہلکی رکھیں۔"
+  pm_usg_breaks:
+    source: tad
+    en: It's OK to be active outdoors but take more breaks. Watch for symptoms such as coughing or shortness of breath.
+    es: Está bien realizar actividades al aire libre, pero descanse más a menudo. Preste atención a síntomas como tos o dificultad para respirar.
+    ar: لا بأس بالنشاط في الهواء الطلق، لكن خذ فترات راحة أكثر. وانتبه لأعراض مثل السعال أو ضيق التنفس.
+    ur: باہر سرگرم رہنا ٹھیک ہے لیکن زیادہ وقفے لیں۔ کھانسی یا سانس پھولنے جیسی علامات پر نظر رکھیں۔
+  pm_unhealthy_sensitive:
+    source: tad
+    en: "Sensitive groups: Consider rescheduling or moving all activities inside. Go inside if you have symptoms."
+    es: "Grupos sensibles: Consideren reprogramar o trasladar adentro todas las actividades. Vayan adentro si tienen síntomas."
+    ar: "الفئات الحساسة: فكّروا في تأجيل جميع الأنشطة أو نقلها إلى الداخل. وادخلوا إذا ظهرت عليكم أعراض."
+    ur: "حساس گروہ: تمام سرگرمیاں کسی اور وقت کرنے یا اندر منتقل کرنے پر غور کریں۔ علامات ہوں تو اندر چلے جائیں۔"
+  pm_unhealthy:
+    source: tad
+    en: Keep outdoor activities shorter and less intense. Go inside if you have symptoms.
+    es: Haga actividades al aire libre más cortas y menos intensas. Vaya adentro si tiene síntomas.
+    ar: اجعل الأنشطة الخارجية أقصر وأقل شدة. وادخل إذا ظهرت عليك أعراض.
+    ur: باہر کی سرگرمیاں مختصر اور ہلکی رکھیں۔ علامات ہوں تو اندر چلے جائیں۔
+  pm_very_sensitive:
+    source: tad
+    en: "Sensitive groups: Avoid all physical activity outdoors. Reschedule to a time when air quality is better or move activities indoors."
+    es: "Grupos sensibles: Evitar todas las actividades físicas al aire libre. Trasladar las actividades al interior o reprogramarlas para cuando la calidad del aire sea mejor." # official
+    ar: "الفئات الحساسة: تجنّبوا كل نشاط بدني في الخارج. أجّلوه إلى وقت تكون فيه جودة الهواء أفضل أو انقلوه إلى الداخل."
+    ur: "حساس گروہ: باہر ہر قسم کی جسمانی سرگرمی سے گریز کریں۔ اسے بہتر ہوا کے وقت تک مؤخر کریں یا اندر کریں۔"
+  pm_very:
+    source: tad
+    en: Limit outdoor physical activity. Go indoors if you have symptoms.
+    es: Limite la actividad física al aire libre. Vaya adentro si tiene síntomas.
+    ar: قلّل النشاط البدني في الخارج. وادخل إذا ظهرت عليك أعراض.
+    ur: باہر جسمانی سرگرمی محدود رکھیں۔ علامات ہوں تو اندر چلے جائیں۔
+  pm_hazardous_sensitive:
+    source: tad
+    en: "Sensitive groups: Stay indoors and keep activity levels light. Follow tips for keeping particle levels low indoors."
+    es: "Grupos sensibles: Permanecer adentro y mantener un nivel de actividad bajo. Seguir las sugerencias para mantener bajos los niveles de partículas en ambientes cerrados." # official
+    ar: "الفئات الحساسة: ابقوا في الداخل واجعلوا نشاطكم خفيفًا. واتبعوا نصائح خفض الجسيمات داخل المنزل."
+    ur: "حساس گروہ: اندر رہیں اور سرگرمی ہلکی رکھیں۔ گھر کے اندر ذرات کم رکھنے کے مشوروں پر عمل کریں۔"
+  pm_hazardous:
+    source: tad
+    en: "Everyone: Avoid all physical activity outdoors."
+    es: "Todos: Evitar todas las actividades físicas al aire libre." # official
+    ar: "الجميع: تجنّبوا كل نشاط بدني في الخارج."
+    ur: "سب لوگ: باہر ہر قسم کی جسمانی سرگرمی سے گریز کریں۔"
+
+  asthma:
+    source: tad
+    en: "People with asthma: Follow your asthma action plan and keep quick relief medicine handy."
+    es: "Las personas asmáticas deben seguir sus planes de acción y tener a mano medicamentos de acción rápida." # official
+    ar: "المصابون بالربو: اتبعوا خطة التعامل مع الربو واحتفظوا بدواء الإسعاف السريع في متناول اليد."
+    ur: "دمے کے مریض: اپنے دمے کے منصوبے پر عمل کریں اور فوری آرام کی دوا پاس رکھیں۔"
+  heart:
+    source: tad
+    en: "People with heart disease: Symptoms such as palpitations, shortness of breath, or unusual fatigue may indicate a serious problem. If you have any of these, contact your health care provider."
+    es: "Si padece de una cardiopatía: Síntomas como palpitaciones, dificultad para respirar o fatiga inusual pueden indicar un problema grave. Si sufre cualquiera de estos síntomas, comuníquese con su proveedor médico." # official
+    ar: "مرضى القلب: قد تدل أعراض مثل الخفقان أو ضيق التنفس أو التعب غير المعتاد على مشكلة خطيرة. إذا ظهر عليكم أي منها فاتصلوا بالطبيب."
+    ur: "دل کے مریض: دھڑکن تیز ہونا، سانس پھولنا یا غیر معمولی تھکن کسی سنگین مسئلے کی علامت ہو سکتی ہے۔ ایسی کوئی علامت ہو تو اپنے معالج سے رابطہ کریں۔"
+  heat:
+    source: tad
+    en: If you don't have an air conditioner, staying indoors with the windows closed may be dangerous in extremely hot weather.
+    es: Si no tiene aire acondicionado, permanecer adentro con las ventanas cerradas puede ser peligroso cuando hace calor extremo.
+    ar: إذا لم يكن لديك مكيّف هواء، فقد يكون البقاء في الداخل والنوافذ مغلقة خطرًا في الطقس شديد الحرارة.
+    ur: اگر آپ کے پاس ایئر کنڈیشنر نہیں تو شدید گرمی میں کھڑکیاں بند کر کے اندر رہنا خطرناک ہو سکتا ہے۔
+
+  no2_moderate:
+    source: tad
+    en: "Unusually sensitive people: Consider limiting prolonged exertion especially near busy roads."
+    es: "Personas excepcionalmente sensibles: Consideren limitar el esfuerzo prolongado, sobre todo cerca de calles con mucho tráfico."
+    ar: "الأشخاص ذوو الحساسية غير العادية: فكّروا في تقليل المجهود الطويل، وخاصة قرب الطرق المزدحمة."
+    ur: "غیر معمولی حساس افراد: طویل مشقت کم کرنے پر غور کریں، خاص طور پر مصروف سڑکوں کے قریب۔"
+  no2_usg:
+    source: tad
+    en: "Sensitive groups: Limit prolonged exertion outdoors, especially near busy roads."
+    es: "Grupos sensibles: Limiten el esfuerzo prolongado al aire libre, sobre todo cerca de calles con mucho tráfico."
+    ar: "الفئات الحساسة: قلّلوا المجهود الطويل في الخارج، وخاصة قرب الطرق المزدحمة."
+    ur: "حساس گروہ: باہر طویل مشقت محدود رکھیں، خاص طور پر مصروف سڑکوں کے قریب۔"
+  no2_unhealthy_sensitive:
+    source: tad
+    en: "Sensitive groups: Avoid prolonged outdoor exertion near roadways."
+    es: "Grupos sensibles: Eviten el esfuerzo prolongado al aire libre cerca de las carreteras."
+    ar: "الفئات الحساسة: تجنّبوا المجهود الطويل في الخارج قرب الطرق."
+    ur: "حساس گروہ: سڑکوں کے قریب باہر طویل مشقت سے گریز کریں۔"
+  no2_unhealthy:
+    source: tad
+    en: Limit prolonged outdoor exertion especially near busy roads.
+    es: Limite el esfuerzo prolongado al aire libre, sobre todo cerca de calles con mucho tráfico.
+    ar: قلّل المجهود الطويل في الخارج، وخاصة قرب الطرق المزدحمة.
+    ur: باہر طویل مشقت محدود رکھیں، خاص طور پر مصروف سڑکوں کے قریب۔
+  no2_very_sensitive:
+    source: tad
+    en: "Sensitive groups: Avoid all outdoor exertion."
+    es: "Grupos sensibles: Eviten todo esfuerzo al aire libre."
+    ar: "الفئات الحساسة: تجنّبوا كل مجهود في الخارج."
+    ur: "حساس گروہ: باہر ہر قسم کی مشقت سے گریز کریں۔"
+  no2_very:
+    source: tad
+    en: Avoid prolonged outdoor exertion especially near busy roads.
+    es: Evite el esfuerzo prolongado al aire libre, sobre todo cerca de calles con mucho tráfico.
+    ar: تجنّب المجهود الطويل في الخارج، وخاصة قرب الطرق المزدحمة.
+    ur: باہر طویل مشقت سے گریز کریں، خاص طور پر مصروف سڑکوں کے قریب۔
+  no2_hazardous_sensitive:
+    source: tad
+    en: "Sensitive groups: Remain indoors."
+    es: "Grupos sensibles: Permanezcan adentro."
+    ar: "الفئات الحساسة: ابقوا في الداخل."
+    ur: "حساس گروہ: اندر رہیں۔"
+  no2_hazardous:
+    source: tad
+    en: Avoid all outdoor exertion.
+    es: Evite todo esfuerzo al aire libre.
+    ar: تجنّب كل مجهود في الخارج.
+    ur: باہر ہر قسم کی مشقت سے گریز کریں۔
+
+  co_usg:
+    source: tad
+    en: "People with heart disease: Limit heavy exertion outdoors and avoid sources of CO, such as heavy traffic."
+    es: "Personas con cardiopatías: Limiten el esfuerzo intenso al aire libre y eviten las fuentes de CO, como el tráfico denso."
+    ar: "مرضى القلب: قلّلوا المجهود الشديد في الخارج وتجنّبوا مصادر أول أكسيد الكربون مثل حركة المرور الكثيفة."
+    ur: "دل کے مریض: باہر سخت مشقت محدود رکھیں اور کاربن مونو آکسائیڈ کے ذرائع، جیسے بھاری ٹریفک، سے بچیں۔"
+  co_unhealthy:
+    source: tad
+    en: "People with heart disease: Limit moderate outdoor exertion and avoid sources of CO, such as heavy traffic."
+    es: "Personas con cardiopatías: Limiten el esfuerzo moderado al aire libre y eviten las fuentes de CO, como el tráfico denso."
+    ar: "مرضى القلب: قلّلوا المجهود المتوسط في الخارج وتجنّبوا مصادر أول أكسيد الكربون مثل حركة المرور الكثيفة."
+    ur: "دل کے مریض: باہر درمیانی مشقت محدود رکھیں اور کاربن مونو آکسائیڈ کے ذرائع، جیسے بھاری ٹریفک، سے بچیں۔"
+  co_very:
+    source: tad
+    en: "People with heart disease: Avoid outdoor exertion and sources of CO, such as heavy traffic."
+    es: "Personas con cardiopatías: Eviten el esfuerzo al aire libre y las fuentes de CO, como el tráfico denso."
+    ar: "مرضى القلب: تجنّبوا المجهود في الخارج ومصادر أول أكسيد الكربون مثل حركة المرور الكثيفة."
+    ur: "دل کے مریض: باہر مشقت اور کاربن مونو آکسائیڈ کے ذرائع، جیسے بھاری ٹریفک، سے گریز کریں۔"
+  co_hazardous:
+    source: tad
+    en: Limit heavy outdoor exertion.
+    es: Limite el esfuerzo intenso al aire libre.
+    ar: قلّل المجهود الشديد في الخارج.
+    ur: باہر سخت مشقت محدود رکھیں۔
+
+  school_good:
+    source: schools
+    en: Great day to be active outside!
+    es: ¡Es un día excelente para realizar actividades al aire libre! # official
+    ar: يوم رائع للنشاط في الهواء الطلق!
+    ur: باہر سرگرم رہنے کے لیے بہترین دن!
+  school_moderate:
+    source: schools
+    en: Good day to be active outside!
+    es: ¡Es un buen día para realizar actividades al aire libre! # official
+    ar: يوم جيد للنشاط في الهواء الطلق!
+    ur: باہر سرگرم رہنے کے لیے اچھا دن!
+  school_moderate_sensitive:
+    source: schools
+    en: Students who are unusually sensitive to air pollution could have symptoms.
+    es: Los alumnos que son excepcionalmente sensibles a la contaminación atmosférica podrían presentar síntomas. # official
+    ar: قد تظهر أعراض على الطلاب ذوي الحساسية غير العادية لتلوث الهواء.
+    ur: جو طلبہ فضائی آلودگی کے لیے غیر معمولی حساس ہیں ان میں علامات ظاہر ہو سکتی ہیں۔
+  school_usg:
+    source: schools
+    en: It's OK to be active outside, especially for short activities such as recess and physical education (PE).
+    es: Es aceptable realizar actividades al aire libre, en especial actividades breves como el recreo y la educación física. # official
+    ar: لا بأس بالنشاط في الخارج، وخاصة الأنشطة القصيرة مثل الاستراحة وحصة الرياضة.
+    ur: باہر سرگرم رہنا ٹھیک ہے، خاص طور پر وقفے اور پی ٹی جیسی مختصر سرگرمیوں کے لیے۔
+  school_usg_long:
+    source: schools
+    en: For longer activities such as athletic practice, take more breaks and do less intense activities.
+    es: Para actividades más prolongadas como prácticas deportivas, descansar más a menudo y realizar actividades menos intensas. # official
+    ar: في الأنشطة الأطول مثل التدريب الرياضي، خذوا فترات راحة أكثر واختاروا أنشطة أقل شدة.
+    ur: کھیلوں کی مشق جیسی لمبی سرگرمیوں میں زیادہ وقفے لیں اور ہلکی سرگرمیاں کریں۔
+  school_watch:
+    source: schools
+    en: Watch for symptoms and take action as needed.
+    es: Prestar atención a la aparición de síntomas y tomar medidas según sea necesario. # official
+    ar: انتبهوا لظهور الأعراض وتصرّفوا عند الحاجة.
+    ur: علامات پر نظر رکھیں اور ضرورت پڑنے پر قدم اٹھائیں۔
+  school_asthma:
+    source: schools
+    en: Students with asthma should follow their asthma action plans and keep their quick-relief medicine handy.
+    es: Los alumnos asmáticos deben seguir sus planes de acción para el asma y tener a mano medicamentos de acción rápida. # official
+    ar: على الطلاب المصابين بالربو اتباع خطة التعامل مع الربو والاحتفاظ بدواء الإسعاف السريع في متناول اليد.
+    ur: دمے کے شکار طلبہ اپنے دمے کے منصوبے پر عمل کریں اور فوری آرام کی دوا پاس رکھیں۔
+  school_unhealthy:
+    source: schools
+    en: For all outdoor activities, take more breaks and do less intense activities.
+    es: Para todas las actividades al aire libre descansar más a menudo y realizar actividades menos intensas. # official
+    ar: في جميع الأنشطة الخارجية، خذوا فترات راحة أكثر واختاروا أنشطة أقل شدة.
+    ur: باہر کی تمام سرگرمیوں میں زیادہ وقفے لیں اور ہلکی سرگرمیاں کریں۔
+  school_unhealthy_move:
+    source: schools
+    en: Consider moving longer or more intense activities indoors or rescheduling them to another day or time.
+    es: Tener en cuenta la posibilidad de realizar las actividades más prolongadas o más intensas adentro o reprogramarlas a otro día o a otra hora. # official
+    ar: فكّروا في نقل الأنشطة الأطول أو الأشد إلى الداخل أو تأجيلها إلى يوم أو وقت آخر.
+    ur: لمبی یا سخت سرگرمیاں اندر منتقل کرنے یا کسی اور دن یا وقت کرنے پر غور کریں۔
+  school_very:
+    source: schools
+    en: Move all activities indoors or reschedule them to another day.
+    es: Trasladar todas las actividades adentro o reprogramarlas a otro día. # official
+    ar: انقلوا جميع الأنشطة إلى الداخل أو أجّلوها إلى يوم آخر.
+    ur: تمام سرگرمیاں اندر منتقل کریں یا کسی اور دن کریں۔
+
+# Which statements each group gets. Outdoor workers follow "sensitive" for particles, because EPA's
+# particle guide lists them as a sensitive group. For gases they follow "everyone".
+pollutants:
+  pm25:
+    good: {everyone: [great_day], sensitive: [great_day]}
+    moderate: {everyone: [good_day], sensitive: [pm_moderate, pm_symptoms]}
+    usg: {everyone: [less_likely], sensitive: [pm_usg, pm_usg_breaks, asthma, heart]}
+    unhealthy: {everyone: [pm_unhealthy], sensitive: [pm_unhealthy_sensitive, asthma, heart]}
+    very_unhealthy: {everyone: [pm_very, heat], sensitive: [pm_very_sensitive, asthma, heart, heat]}
+    hazardous:
+      everyone: [pm_hazardous, heat]
+      sensitive: [pm_hazardous_sensitive, asthma, heart, heat]
+  no2:
+    good: {everyone: [great_day], sensitive: [great_day]}
+    moderate: {everyone: [acceptable], sensitive: [no2_moderate]}
+    usg: {everyone: [less_likely], sensitive: [no2_usg, asthma]}
+    unhealthy: {everyone: [no2_unhealthy], sensitive: [no2_unhealthy_sensitive, asthma]}
+    very_unhealthy: {everyone: [no2_very], sensitive: [no2_very_sensitive, asthma]}
+    hazardous: {everyone: [no2_hazardous, heat], sensitive: [no2_hazardous_sensitive, asthma, heat]}
+  co:
+    good: {everyone: [great_day], sensitive: [great_day]}
+    moderate: {everyone: [great_day], sensitive: [great_day]}
+    usg: {everyone: [less_likely], sensitive: [co_usg]}
+    unhealthy: {everyone: [some_public], sensitive: [co_unhealthy]}
+    very_unhealthy: {everyone: [everyone_risk], sensitive: [co_very]}
+    hazardous: {everyone: [co_hazardous], sensitive: [co_very]}
+
+# EPA's school guide goes by category, whatever the pollutant. It stops at "very unhealthy".
+schools:
+  good: [school_good]
+  moderate: [school_moderate, school_moderate_sensitive]
+  usg: [school_usg, school_usg_long, school_watch, school_asthma]
+  unhealthy: [school_unhealthy, school_unhealthy_move, school_watch, school_asthma]
+  very_unhealthy: [school_very]
+  hazardous: [school_very]
