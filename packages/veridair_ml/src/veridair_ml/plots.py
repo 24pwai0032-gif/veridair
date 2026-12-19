@@ -11,6 +11,7 @@ import pandas as pd
 from matplotlib import font_manager
 from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.dates import DateFormatter
 from matplotlib.figure import Figure
 
 from .evaluate import ClassificationReport
@@ -188,4 +189,74 @@ def monthly_lines(
     axes[0].set_ylabel(ylabel)
     handles, labels = axes[0].get_legend_handles_labels()
     figure.legend(handles, labels, loc="outside lower center", ncols=len(columns), frameon=False)
+    return figure
+
+
+@_styled
+def before_after(test: pd.DataFrame, unit: str) -> Figure:
+    """Reference against the one-signal fit and against the calibrated value."""
+    figure, axes = _figure(2, width=8.4, height=4.2)
+    top = float(test[["reference", "value", "baseline"]].max().max()) * 1.03
+    for ax, (column, title) in zip(
+        axes,
+        (("baseline", "One-signal linear fit"), ("value", "Veridair calibration")),
+        strict=True,
+    ):
+        error = float(((test[column] - test["reference"]) ** 2).mean() ** 0.5)
+        ax.plot([0, top], [0, top], color=AXIS, lw=1.2, zorder=1)
+        ax.scatter(test["reference"], test[column], s=9, color=BLUE, alpha=0.25, lw=0, zorder=2)
+        ax.set_title(f"{title}  (RMSE {error:.3g})")
+        ax.set_xlabel(f"Reference, {unit}")
+        ax.set(xlim=(0, top), ylim=(0, top), aspect="equal")
+    axes[0].set_ylabel(f"Estimate, {unit}")
+    return figure
+
+
+@_styled
+def importance(panels: dict[str, pd.Series], xlabel: str) -> Figure:
+    figure, axes = _figure(len(panels), width=4.6 * len(panels), height=3.4)
+    for ax, (title, values) in zip(axes, panels.items(), strict=True):
+        ordered = values.sort_values()
+        ax.barh(list(ordered.index), ordered.to_numpy(dtype=float), height=0.55, color=BLUE)
+        ax.set_title(title)
+        ax.set_xlabel(xlabel)
+        ax.grid(visible=True, axis="x")
+        ax.grid(visible=False, axis="y")
+    return figure
+
+
+@_styled
+def lines_with_limit(
+    panels: dict[str, tuple[pd.DataFrame, float]], limit_name: str, ylabel: str = ""
+) -> Figure:
+    """Monthly lines, one colour per column, with a horizontal limit in each panel."""
+    figure, axes = _figure(len(panels), width=9.5)
+    for ax, (title, (table, limit)) in zip(axes, panels.items(), strict=True):
+        positions = range(len(table))
+        for column, color in zip(table.columns, (BLUE, ORANGE), strict=False):
+            ax.plot(positions, table[column], color=color, label=column, marker="o", ms=5)
+        ax.axhline(limit, color=INK_2, lw=1.2, label=limit_name)
+        ax.set_xticks(positions, pd.PeriodIndex(table.index, freq="M").strftime("%b"))
+        ax.set_title(title)
+        ax.set_ylim(bottom=0)
+    axes[0].set_ylabel(ylabel)
+    handles, labels = axes[0].get_legend_handles_labels()
+    figure.legend(handles, labels, loc="outside lower center", ncols=3, frameon=False)
+    return figure
+
+
+@_styled
+def interval_band(frame: pd.DataFrame, unit: str, title: str) -> Figure:
+    """Calibrated value with its interval, and the reference as points. Gaps stay empty."""
+    frame = frame.asfreq("h")
+    figure, (ax,) = _figure(1, width=9.5, height=3.4)
+    ax.fill_between(
+        frame.index, frame["lo"], frame["hi"], color=BLUE, alpha=0.16, lw=0, label="90% interval"
+    )
+    ax.plot(frame.index, frame["value"], color=BLUE, label="Calibrated")
+    ax.plot(frame.index, frame["reference"], "o", ms=3.5, color=INK, label="Reference")
+    ax.set_title(title)
+    ax.set_ylabel(unit)
+    ax.xaxis.set_major_formatter(DateFormatter("%d %b"))  # type: ignore[no-untyped-call]
+    ax.legend(loc="upper left", ncols=3)
     return figure

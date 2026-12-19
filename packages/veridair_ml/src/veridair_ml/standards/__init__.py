@@ -8,11 +8,13 @@ from .engine import (
     load_standard,
     map_categories,
 )
+from .targets import check_targets
 from .units import convert
 
 __all__ = [
     "Standard",
     "categorize",
+    "check_targets",
     "convert",
     "exceeds",
     "list_standards",

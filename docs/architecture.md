@@ -245,8 +245,8 @@ flowchart TB
 |---|---|
 | Cleaning, standards, K-NN and LightGBM classification | Built and tested |
 | Database schema, accounts, tenancy, rate limits | Built |
-| Calibration, drift, uncertainty | Next, Phase 2 |
-| Sensors, ingestion, jobs, live events | Phase 3 |
+| Calibration, drift, uncertainty | Built and tested |
+| Sensors, ingestion, jobs, live events | Next, Phase 3 |
 | Web app | Phase 4 |
 | Agents and reports | Phase 5 |
 | Public deployment | Phase 6 |

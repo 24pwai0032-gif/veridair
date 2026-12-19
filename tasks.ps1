@@ -26,6 +26,6 @@ switch ($Task) {
         Invoke-Step "$uv run mypy packages/veridair_ml/src apps/api/veridair_api"
     }
     'format' { Invoke-Step "$uv run ruff check . --fix"; Invoke-Step "$uv run ruff format ." }
-    'notebook' { Invoke-Step "$uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_course_core_knn.ipynb" }
+    'notebook' { Invoke-Step "$uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_course_core_knn.ipynb notebooks/02_calibration.ipynb notebooks/03_drift_uncertainty.ipynb" }
     'openapi' { Invoke-Step "$uv run python scripts/export_openapi.py" }
 }

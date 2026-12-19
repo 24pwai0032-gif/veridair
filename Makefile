@@ -16,6 +16,6 @@ lint:
 format:
 	$(UV) ruff check . --fix && $(UV) ruff format .
 notebook:
-	$(UV) jupyter nbconvert --to notebook --execute --inplace notebooks/01_course_core_knn.ipynb
+	$(UV) jupyter nbconvert --to notebook --execute --inplace notebooks/01_course_core_knn.ipynb notebooks/02_calibration.ipynb notebooks/03_drift_uncertainty.ipynb
 openapi:
 	$(UV) python scripts/export_openapi.py

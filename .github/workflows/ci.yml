@@ -40,9 +40,12 @@ jobs:
       - run: uv sync --frozen
       - run: uv run pytest packages --cov=veridair_ml --cov-fail-under=80
 
-  notebook:
+  notebooks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      matrix:
+        notebook: [01_course_core_knn, 02_calibration, 03_drift_uncertainty]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -50,8 +53,8 @@ jobs:
       - uses: actions/cache@v4
         with: { path: data/raw, key: uci-360-v1 }
       - run: uv sync --frozen
-      - name: Run the graded notebook in under 3 minutes
-        run: timeout 180 uv run jupyter nbconvert --to notebook --execute --output-dir /tmp notebooks/01_course_core_knn.ipynb
+      - name: Run in under 3 minutes
+        run: timeout 180 uv run jupyter nbconvert --to notebook --execute --output-dir /tmp notebooks/${{ matrix.notebook }}.ipynb
 
   api:
     runs-on: ubuntu-latest

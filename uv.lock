@@ -2635,7 +2635,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "veridair-api" },
-    { name = "veridair-ml" },
+    { name = "veridair-ml", extra = ["drift", "plots", "tracking"] },
 ]
 
 [package.dev-dependencies]
@@ -2659,7 +2659,7 @@ notebook = [
 [package.metadata]
 requires-dist = [
     { name = "veridair-api", editable = "apps/api" },
-    { name = "veridair-ml", editable = "packages/veridair_ml" },
+    { name = "veridair-ml", extras = ["drift", "tracking", "plots"], editable = "packages/veridair_ml" },
 ]
 
 [package.metadata.requires-dev]

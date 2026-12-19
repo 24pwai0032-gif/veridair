@@ -32,3 +32,20 @@ def test_experiment_and_every_figure(hourly: pd.DataFrame) -> None:
     ]
     for figure in figures:
         figure.canvas.draw()
+
+
+def test_calibration_figures() -> None:
+    from veridair_ml import plots
+
+    index = pd.date_range("2024-01-01", periods=72, freq="h")
+    frame = pd.DataFrame(
+        {"reference": 5.0, "value": 5.5, "baseline": 7.0, "lo": 4.0, "hi": 7.0}, index
+    )
+    months = pd.DataFrame({"A": [1.0, 2.0], "B": [2.0, 1.0]}, index=["2024-01", "2024-02"])
+    for figure in (
+        plots.before_after(frame, "ppb"),
+        plots.importance({"A": pd.Series({"x": 1.0, "y": 2.0})}, "ppb"),
+        plots.lines_with_limit({"A": (months, 1.5)}, "Limit"),
+        plots.interval_band(frame, "ppb", "One week"),
+    ):
+        figure.canvas.draw()

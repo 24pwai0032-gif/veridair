@@ -10,9 +10,11 @@ Veridair is a trust layer for low-cost air-quality sensor networks. It calibrate
 
 | Path | Contents |
 |---|---|
-| `packages/veridair_ml` | Cleaning, standards, classification and evaluation, all tested |
+| `packages/veridair_ml` | Cleaning, standards, classification, calibration, drift and uncertainty, all tested |
 | `apps/api` | FastAPI service, database models and migrations |
 | `notebooks/01_course_core_knn.ipynb` | Course project I26: air-quality category prediction with K-NN |
+| `notebooks/02_calibration.ipynb` | Calibrating CO and NO₂ sensors, with uncertainty |
+| `notebooks/03_drift_uncertainty.ipynb` | How calibrations go stale, and what recalibration fixes |
 | `docs/architecture.md` | Diagrams of the system |
 | `docs/api.md` | API reference |
 | `docs/adr` | Why the main decisions were made |
