@@ -215,11 +215,6 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        {workspace?.data_notice && (
-          <p className="bg-surface-2 flex items-center gap-2 border-b px-4 py-2 text-xs md:px-6">
-            <Icon name="info" size={14} className="text-info" /> {workspace.data_notice}
-          </p>
-        )}
         <main
           id="main"
           tabIndex={-1}
@@ -227,6 +222,12 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           {children}
         </main>
+        {/* At the bottom, so its arrival doesn't push the page down. */}
+        {workspace?.data_notice && (
+          <p className="bg-surface-2 sticky bottom-14 z-10 flex items-center gap-2 border-t px-4 py-2 text-xs md:bottom-0 md:px-6">
+            <Icon name="info" size={14} className="text-info shrink-0" /> {workspace.data_notice}
+          </p>
+        )}
       </div>
 
       <div className="bg-surface fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] md:hidden">

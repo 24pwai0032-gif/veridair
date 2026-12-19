@@ -129,14 +129,16 @@ jobs:
         run: |
           node demo/offline.mjs record
           node demo/shots.mjs shots
-      - uses: actions/upload-artifact@v4
+      - if: success() || failure()
+        uses: actions/upload-artifact@v4
         with:
           name: demo
           path: |
             apps/web/demo/recording.json.gz
             apps/web/shots
           retention-days: 7
-      - run: npx playwright test
+      - if: success() || failure()
+        run: npx playwright test
         working-directory: apps/web
       - name: Performance budgets
         if: success() || failure()

@@ -211,7 +211,6 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
 type QueryState<T> = {
   data: T | undefined;
   error: Error | null;
-  isPending: boolean;
   refetch: () => unknown;
 };
 

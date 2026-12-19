@@ -30,6 +30,13 @@ export function Overview() {
   const { chosen, indexCode } = useStandard();
   const overview = useQuery(q.overview(standard));
   const sensors = useQuery(q.sensors(indexCode));
+  const sites = useQuery(q.sites());
+  // One skeleton until every part is ready, so nothing on the page moves as it loads.
+  const network = {
+    data: sites.data && chosen ? sensors.data : undefined,
+    error: sensors.error ?? sites.error,
+    refetch: () => Promise.all([sensors.refetch(), sites.refetch()]),
+  };
 
   return (
     <div className="grid gap-5">
@@ -37,7 +44,7 @@ export function Overview() {
       <Loaded query={overview} skeleton={<Figures />}>
         {(data) => <Figures data={data} standard={chosen?.name} />}
       </Loaded>
-      <Loaded query={sensors} skeleton={<Skeleton className="h-96" />}>
+      <Loaded query={network} skeleton={<Skeleton className="h-[470px]" />}>
         {(list) =>
           list.length === 0 ? (
             <Panel>
@@ -109,7 +116,7 @@ function Figure({
     <div className="bg-surface min-w-0 p-4">
       <dt className="text-muted text-xs">{label}</dt>
       <dd className={cx("num mt-1 text-2xl leading-10 font-medium", tone)}>{value}</dd>
-      <dd className="text-muted text-xs">{note}</dd>
+      <dd className="text-muted truncate text-xs">{note}</dd>
     </div>
   );
 }

@@ -50,9 +50,10 @@ async function record() {
   const save = async (path, params = {}) => {
     const query = new URLSearchParams(params);
     const response = await fetch(`${origin}${path}?${query}`, { headers });
-    if (!response.ok) throw new Error(`${path}?${query}: ${response.status}`);
+    // A sensor that was never calibrated has no error to chart, so a 404 is an answer too.
+    if (!response.ok && response.status !== 404) throw new Error(`${path}: ${response.status}`);
     const body = await response.json();
-    answers[keyOf(path, query)] = body;
+    answers[keyOf(path, query)] = response.ok ? body : { missing: body };
     return body;
   };
   const now = Math.ceil(Date.now() / 300_000) * 300_000;
@@ -127,6 +128,7 @@ async function serve() {
       return reply(503, { detail: "This is a recording, so nothing can be changed here." });
     const answer = answers[keyOf(url.pathname, url.searchParams)];
     if (answer === undefined) return reply(404, { detail: "This wasn't recorded." });
+    if (answer.missing) return reply(404, answer.missing);
     reply(200, shift(answer, days));
   }).listen(port, "127.0.0.1", () => console.log(`Recorded demo on http://localhost:${port}`));
 }
