@@ -70,7 +70,7 @@ jobs:
           - { group: rest, tests: apps/api/tests --ignore=apps/api/tests/test_platform.py --ignore=apps/api/tests/test_seed.py }
     services:
       db:
-        image: timescale/timescaledb-ha:pg16
+        image: timescale/timescaledb:latest-pg16
         env: { POSTGRES_USER: veridair, POSTGRES_PASSWORD: veridair, POSTGRES_DB: veridair }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U veridair -h 127.0.0.1" --health-interval 3s --health-retries 40
@@ -121,6 +121,8 @@ jobs:
           docker compose build api web & build=$!
           (cd apps/web && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium) & browser=$!
           wait $build && wait $browser
+          docker builder prune --all --force | tail -1  # the runner's disk is small
+          df -h / | tail -1
       - run: docker compose up --detach --wait --wait-timeout 180 web worker
       - name: Load the demo network
         run: docker compose exec -T -e DEMO_PASSWORD api python -m veridair_api.seed
