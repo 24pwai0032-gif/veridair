@@ -145,7 +145,9 @@ class SensorOut(SensorIn):
     online: bool
     drifting: bool
     latest: LatestReading | None = None
-    category: str | None = Field(None, description="Category in the requested standard")
+    category: str | None = Field(
+        None, description="Current category. Empty when the newest reading is over a day old"
+    )
     calibration_id: UUID | None = None
 
 

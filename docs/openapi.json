@@ -5908,7 +5908,7 @@
               }
             ],
             "title": "Category",
-            "description": "Category in the requested standard"
+            "description": "Current category. Empty when the newest reading is over a day old"
           },
           "calibration_id": {
             "anyOf": [

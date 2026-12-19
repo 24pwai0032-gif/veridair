@@ -64,6 +64,18 @@ def flag_outliers(series: pd.Series, window: int = 24 * 7, n_mads: float = 5.0) 
     return ((series - median).abs() > n_mads * mad) & (mad > 0)
 
 
+def isolated_spikes(flags: pd.Series) -> pd.Series:
+    """Outliers that last one hour, with no outlier in the hour before or after.
+
+    A pollution episode builds and fades over hours, so a lone jump is almost always a fault in
+    the sensor. ``flags`` must be hourly without gaps in its index.
+    """
+    outlier = flags == Flag.OUTLIER
+    before = outlier.shift(1, fill_value=False)
+    after = outlier.shift(-1, fill_value=False)
+    return outlier & ~before & ~after
+
+
 def clean(
     frame: pd.DataFrame,
     *,

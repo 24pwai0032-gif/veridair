@@ -199,6 +199,7 @@ async def apply_active(
 ) -> int:
     """Calibrate readings that arrived after ``since``, with each sensor's active model."""
     total = 0
+    since -= timedelta(hours=2)  # the next hour decides whether the last outlier was a lone spike
     active = await db.scalars(
         select(Calibration).where(
             Calibration.workspace_id == workspace_id, Calibration.status == "active"

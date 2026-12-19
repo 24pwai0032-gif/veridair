@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import bindparam, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from veridair_ml.standards import Standard, categorize, convert, load_standard
@@ -19,6 +19,7 @@ from . import readings
 from .exceedance import current_value
 
 ONLINE_WITHIN = timedelta(hours=3)
+CURRENT_WITHIN = timedelta(hours=24)
 
 _LIST = text("""
     SELECT s.id, s.site_id, s.name, s.pollutant, s.unit, s.vendor, s.model, s.is_reference,
@@ -84,8 +85,8 @@ async def list_sensors(
     rows = (
         await db.execute(_LIST, {"workspace": workspace_id, "sensor": sensor_id, "site": site_id})
     ).all()
-    categories = await _categories(db, rows, get_standard(standard))
     now = datetime.now(UTC)
+    categories = await _categories(db, rows, get_standard(standard), now)
     out = []
     for r in rows:
         latest = None
@@ -117,27 +118,30 @@ async def list_sensors(
     return out
 
 
-async def _categories(db: AsyncSession, rows: Sequence[Any], standard: Standard) -> dict[UUID, str]:
-    """Current category per sensor, over the averaging period the standard asks for."""
+async def _categories(
+    db: AsyncSession, rows: Sequence[Any], standard: Standard, now: datetime
+) -> dict[UUID, str]:
+    """Category now, over the averaging period the standard asks for.
+
+    A sensor that has been silent for a day has no current category.
+    """
     if standard.kind != "index":
         return {}
-    wanted = [
-        r
-        for r in rows
-        if r.pollutant in standard.pollutants and (r.cal_ts is not None or r.unit != "raw")
-    ]
-    groups = {True: [r for r in wanted if r.cal_ts is not None]}
-    groups[False] = [r for r in wanted if r.cal_ts is None and r.ts is not None]
+    since = now - 2 * CURRENT_WITHIN - timedelta(hours=1)
     out = {}
-    for calibrated, members in groups.items():
+    for calibrated, load in ((True, readings.hourly_calibrated), (False, readings.hourly)):
+        members = [
+            r
+            for r in rows
+            if r.pollutant in standard.pollutants
+            and (r.cal_ts is not None) == calibrated
+            and (calibrated or r.unit != "raw")
+            and (newest := r.cal_ts if calibrated else r.ts) is not None
+            and now - newest <= CURRENT_WITHIN
+        ]
         if not members:
             continue
-        newest = {r.id: (r.cal_ts if calibrated else r.ts) for r in members}
-        load = _RECENT_CALIBRATED if calibrated else _RECENT
-        recent = (
-            await db.execute(load, {"ids": [r.id for r in members], "since": min(newest.values())})
-        ).all()
-        frame = readings._indexed(recent, ["value"])
+        frame = await load(db, [r.id for r in members], since, None)
         for r in members:
             bands = standard.pollutants[r.pollutant]
             mean = current_value(readings.one(frame, r.id)["value"], bands.averaging)
@@ -149,14 +153,3 @@ async def _categories(db: AsyncSession, rows: Sequence[Any], standard: Standard)
             if isinstance(category, str):
                 out[r.id] = category
     return out
-
-
-_RECENT = text("""
-    SELECT sensor_id, time_bucket('1 hour', ts) AS ts, avg(value) AS value FROM readings
-    WHERE sensor_id IN :ids AND ts > cast(:since AS timestamptz) - INTERVAL '25 hours'
-    GROUP BY 1, 2
-""").bindparams(bindparam("ids", expanding=True))
-_RECENT_CALIBRATED = text("""
-    SELECT sensor_id, ts, value FROM calibrated_readings
-    WHERE sensor_id IN :ids AND ts > cast(:since AS timestamptz) - INTERVAL '25 hours'
-""").bindparams(bindparam("ids", expanding=True))

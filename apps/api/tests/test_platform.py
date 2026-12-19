@@ -21,7 +21,7 @@ from veridair_ml import simulate
 
 NewClient = Callable[[], Awaitable[AsyncClient]]
 RunJobs = Callable[[], Awaitable[None]]
-DAYS, SEED = 120, 11
+DAYS, SEED = 120, 10
 NOW = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
 
 
@@ -122,7 +122,7 @@ async def test_calibration_beats_the_raw_sensor(network: Network) -> None:
     (calibration,) = (await network.client.get(path)).json()
     card = calibration["model_card"]
     assert calibration["status"] == "active"
-    assert card["metrics"]["rmse"] < card["baseline_metrics"]["rmse"]
+    assert card["metrics"]["rmse"] < card["baseline_metrics"]["rmse"] < 6  # spikes left out
     assert 0.75 <= card["uncertainty"]["coverage"] <= 1  # two autocorrelated weeks, target 90%
     assert 100 < len(card["scatter"]) <= 400
     sensor = network.sensors["Campus PM-01"]
@@ -215,6 +215,8 @@ async def test_compliance_says_what_each_count_rests_on(network: Network) -> Non
     dirty, clean = rows[("Industrial estate", "pm25")], rows[("Riverside park", "pm25")]
     assert dirty["exceedance_days"] > clean["exceedance_days"]
     assert dirty["limit"] == 15
+    # One-hour spikes of forty times the normal level must not turn into bad days.
+    assert all(d["mean"] < 150 for d in body["days"])
     assert len(body["days"]) == sum(r["days_with_data"] for r in rows.values())
 
 

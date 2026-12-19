@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from veridair_ml.cleaning import Flag, clean, fill_short_gaps, flag_outliers
+from veridair_ml.cleaning import Flag, clean, fill_short_gaps, flag_outliers, isolated_spikes
 
 
 def _series(values: list[float]) -> pd.Series:
@@ -64,3 +64,10 @@ def test_bad_index_is_rejected() -> None:
     twice = pd.DatetimeIndex(["2024-01-01", "2024-01-01"])
     with pytest.raises(ValueError, match="Duplicate"):
         clean(pd.DataFrame({"s1": [1.0, 2.0]}, index=twice))
+
+
+def test_only_lone_outliers_count_as_spikes() -> None:
+    flags = pd.Series([0, 2, 0, 0, 2, 2, 2, 0, 2], index=pd.date_range("2024", periods=9, freq="h"))
+    assert isolated_spikes(flags).tolist() == [
+        False, True, False, False, False, False, False, False, True
+    ]  # fmt: skip

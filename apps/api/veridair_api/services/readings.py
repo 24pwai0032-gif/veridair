@@ -12,6 +12,8 @@ import pandas as pd
 from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from veridair_ml.cleaning import isolated_spikes
+
 from ..schemas import Resolution, SeriesPoint
 from .downsample import lttb
 
@@ -94,18 +96,28 @@ async def series(
 async def hourly(
     db: AsyncSession, sensor_ids: Sequence[UUID], start: datetime | None, end: datetime | None
 ) -> pd.DataFrame:
-    """Hourly value, temp_c and rh_pct with a (sensor_id, ts) index, in UTC."""
+    """Hourly value, temp_c and rh_pct with a (sensor_id, ts) index, in UTC.
+
+    A low-cost sensor's lone spikes come back empty. One fault can outweigh weeks of normal hours
+    in a model's error, or push a clean day over a limit. The chart still shows them.
+    """
     query = text("""
-        SELECT sensor_id, time_bucket('1 hour', ts) AS ts, avg(value) AS value,
-               avg(temp_c) AS temp_c, avg(rh_pct) AS rh_pct
-        FROM readings
-        WHERE sensor_id IN :ids
-          AND (cast(:start AS timestamptz) IS NULL OR ts >= :start)
-          AND (cast(:end AS timestamptz) IS NULL OR ts < :end)
-        GROUP BY 1, 2 ORDER BY 1, 2
+        SELECT r.sensor_id, time_bucket('1 hour', r.ts) AS ts, avg(r.value) AS value,
+               avg(r.temp_c) AS temp_c, avg(r.rh_pct) AS rh_pct,
+               CASE WHEN s.is_reference THEN 0 ELSE max(r.quality_flag) END AS flag
+        FROM readings r JOIN sensors s ON s.id = r.sensor_id
+        WHERE r.sensor_id IN :ids
+          AND (cast(:start AS timestamptz) IS NULL OR r.ts >= :start)
+          AND (cast(:end AS timestamptz) IS NULL OR r.ts < :end)
+        GROUP BY 1, 2, s.is_reference ORDER BY 1, 2
     """).bindparams(bindparam("ids", expanding=True))
     rows = (await db.execute(query, {"ids": list(sensor_ids), "start": start, "end": end})).all()
-    return _indexed(rows, ["value", "temp_c", "rh_pct"])
+    frame = _indexed(rows, ["value", "temp_c", "rh_pct", "flag"])
+    for sensor_id in frame.index.unique(level=0):
+        flags = one(frame, sensor_id)["flag"].asfreq("h")
+        spikes = flags.index[isolated_spikes(flags)]
+        frame.loc[(sensor_id, spikes), "value"] = np.nan
+    return frame.drop(columns="flag")
 
 
 async def hourly_calibrated(

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import Field
 from sqlalchemy import select
 
@@ -154,7 +154,7 @@ async def get_days(
     return await reporting.daily_categories(db, sensor, network.get_standard(standard), start, end)
 
 
-@router.get("/sensors/{sensor_id}/series")
+@router.get("/sensors/{sensor_id}/series", response_model=SeriesOut)
 async def get_series(
     sensor_id: UUID,
     ctx: Ctx,
@@ -164,14 +164,14 @@ async def get_series(
     end: To = None,
     resolution: Literal["auto", "raw", "1h", "1d"] = "auto",
     calibrated: bool = False,
-) -> SeriesOut:
+) -> Response:
     """Readings for a chart, at most 2,000 points"""
     sensor = await network.get_sensor(db, ctx.workspace_id, sensor_id)
     start, end = period(start, end)
     chosen = readings.pick_resolution(start, end) if resolution == "auto" else resolution
     key = f"series:{sensor_id}:{chosen}:{calibrated}:{start.timestamp()}:{end.timestamp()}"
     if cached := await redis.get(key):
-        return SeriesOut.model_validate_json(cached)
+        return Response(cached, media_type="application/json")
     unit = sensor.unit
     if calibrated:
         active = await db.scalar(
@@ -191,5 +191,7 @@ async def get_series(
         downsampled=downsampled,
         points=points,
     )
-    await redis.set(key, out.model_dump_json(), ex=CACHE_SECONDS)
-    return out
+    # Sent as it is cached. Letting FastAPI validate 2,000 points again takes longer than the query.
+    body = out.model_dump_json()
+    await redis.set(key, body, ex=CACHE_SECONDS)
+    return Response(body, media_type="application/json")
