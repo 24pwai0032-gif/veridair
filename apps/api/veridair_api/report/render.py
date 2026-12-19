@@ -32,12 +32,14 @@ def words(language: Language) -> dict[str, Any]:
     return chosen
 
 
+def isolate(language: Language, value: object) -> str:
+    return f"\u2068{value}\u2069" if language in RIGHT_TO_LEFT else str(value)
+
+
 def fill(language: Language, template: str, **values: object) -> str:
     """Put values into a sentence. In a right-to-left one, each value keeps its own direction:
     without that, 2026-11-01 comes out as 01-11-2026."""
-    if language not in RIGHT_TO_LEFT:
-        return template.format(**values)
-    return template.format(**{k: f"\u2068{v}\u2069" for k, v in values.items()})
+    return template.format(**{k: isolate(language, v) for k, v in values.items()})
 
 
 def _names(names: list[str]) -> str:
@@ -110,7 +112,10 @@ def _ceiling(value: float) -> float:
 
 
 def chart(facts: Facts, label: str) -> Markup:
-    """Daily averages against the limit, as SVG. Days over it are filled, the others hollow."""
+    """Daily averages against the limit, as SVG. Days over it are filled, the others hollow.
+
+    Colours are attributes, because WeasyPrint doesn't apply a page's CSS inside an SVG.
+    """
     if len(facts.chart) < 2:
         return Markup("")
     limit = facts.limits[0].limit
@@ -128,7 +133,7 @@ def chart(facts: Facts, label: str) -> Markup:
     parts = []
     for tick in (0, top / 2, top):
         parts.append(
-            f'<line x1="{left}" x2="{width}" y1="{y(tick)}" y2="{y(tick)}" class="grid"/>'
+            f'<line x1="{left}" x2="{width}" y1="{y(tick)}" y2="{y(tick)}" stroke="#e3e8ec"/>'
             f'<text x="{left - 6}" y="{y(tick) + 3}" text-anchor="end">{_plain(tick)}</text>'
         )
     # A gap in the data stays a gap in the line.
@@ -137,16 +142,20 @@ def chart(facts: Facts, label: str) -> Markup:
         joined = previous is not None and (day - previous).days == 1
         path += f"{'L' if joined else 'M'}{x(day)} {y(value)}"
         previous = day
-    parts.append(f'<path d="{path}" class="line"/>')
-    parts.append(f'<line x1="{left}" x2="{width}" y1="{y(limit)}" y2="{y(limit)}" class="limit"/>')
+    parts.append(f'<path d="{path}" fill="none" stroke="#0b8468" stroke-width="1.5"/>')
+    parts.append(
+        f'<line x1="{left}" x2="{width}" y1="{y(limit)}" y2="{y(limit)}" '
+        'stroke="#c4320a" stroke-width="1.2" stroke-dasharray="5 3"/>'
+    )
     for day, value in facts.chart:
-        over = "over" if value > limit else "under"
-        parts.append(f'<circle cx="{x(day)}" cy="{y(value)}" r="2.6" class="{over}"/>')
+        look = 'fill="#c4320a"' if value > limit else 'fill="#fff" stroke="#0b8468"'
+        parts.append(f'<circle cx="{x(day)}" cy="{y(value)}" r="2.8" {look}/>')
     for day, anchor in ((days[0], "start"), (days[-1], "end")):
         parts.append(f'<text x="{x(day)}" y="{height + 16}" text-anchor="{anchor}">{day}</text>')
     title = Markup("<title>{}</title>").format(label)
     return Markup(
-        f'<svg viewBox="0 0 {width + 4} {height + 20}" role="img">{title}{"".join(parts)}</svg>'
+        f'<svg viewBox="0 0 {width + 4} {height + 20}" role="img" font-size="10" fill="#56616d" '
+        f'font-family="Inter, Noto Sans, sans-serif">{title}{"".join(parts)}</svg>'
     )
 
 
@@ -161,6 +170,7 @@ def to_html(
         number=_number,
         plain=_plain,
         share=_share,
+        own=partial(isolate, language),
         unit=lambda u: UNITS.get(u, u),
         gas=POLLUTANTS.__getitem__,
     )
@@ -200,5 +210,5 @@ def to_pdf(html: str) -> bytes:
     # Imported here because it needs the Pango library, which a Windows laptop rarely has.
     from weasyprint import HTML  # type: ignore[import-untyped, unused-ignore]
 
-    pdf: bytes = HTML(string=html, url_fetcher=_refuse).write_pdf(pdf_ua=True)
+    pdf: bytes = HTML(string=html, url_fetcher=_refuse).write_pdf(pdf_variant="pdf/ua-1")
     return pdf

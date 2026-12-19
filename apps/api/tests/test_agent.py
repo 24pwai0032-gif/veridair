@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 
 import asyncpg
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 
 from veridair_agents.llm import (
@@ -58,13 +59,13 @@ class FakeModel:
 
 
 @pytest.fixture
-def model(app: Any) -> Iterator[FakeModel]:
+def model(application: FastAPI) -> Iterator[FakeModel]:
     from veridair_api.routers.agent import get_llm
 
     fake = FakeModel()
-    app.dependency_overrides[get_llm] = lambda: fake
+    application.dependency_overrides[get_llm] = lambda: fake
     yield fake
-    del app.dependency_overrides[get_llm]
+    del application.dependency_overrides[get_llm]
 
 
 async def ask(client: AsyncClient, message: str, **body: Any) -> list[dict[str, Any]]:
@@ -211,7 +212,7 @@ async def test_closing_the_page_stops_the_model_and_keeps_a_record(
 async def test_advice_is_public_and_sourced(anonymous: AsyncClient) -> None:
     ask_for = {"category": "unhealthy", "pollutant": "pm25"}
     english = (await anonymous.get("/public/advice", params=ask_for)).json()
-    assert 2 <= len(english["lines"]) <= 4
+    assert "outdoor" in english["lines"][0]
     assert english["sources"][0]["url"].startswith("https://")
     assert not english["unofficial_translation"]
     urdu = (await anonymous.get("/public/advice", params={**ask_for, "language": "ur"})).json()

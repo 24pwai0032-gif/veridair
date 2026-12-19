@@ -135,7 +135,7 @@ async def test_the_facts_add_up(client: AsyncClient, run_jobs: RunJobs, database
     assert all(r.days_over <= r.days_measured <= 30 for r in facts.limits)
     assert {d.month for d, _ in facts.chart} == {11}
     response = await client.get(
-        "/compliance", params={"start": "2026-11-01T00:00:00Z", "end": "2026-12-01T00:00:00Z"}
+        "/compliance", params={"from": "2026-11-01T00:00:00Z", "to": "2026-12-01T00:00:00Z"}
     )
     rows = response.json()["rows"]
     assert facts.days_over == sum(r["exceedance_days"] for r in rows)

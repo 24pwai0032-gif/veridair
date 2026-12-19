@@ -105,10 +105,13 @@ def test_the_wording_is_honest_about_uncalibrated_sensors() -> None:
     assert actions(EMPTY, "en") == ["Nothing needs action now."]
 
 
-def test_the_chart_leaves_gaps_open() -> None:
-    path = re.search(r'<path d="([^"]+)"', to_html(FACTS, "en"))
+def test_the_chart_leaves_gaps_open_and_carries_its_own_colours() -> None:
+    svg = re.search(r"<svg.*</svg>", to_html(FACTS, "en"))
+    assert svg
+    path = re.search(r'<path d="([^"]+)" fill="none"', svg[0])
     assert path
     assert path[1].count("M") == 2
+    assert "class=" not in svg[0]  # WeasyPrint wouldn't find the styles
 
 
 def test_values_keep_their_direction_in_right_to_left_text() -> None:
@@ -118,7 +121,7 @@ def test_values_keep_their_direction_in_right_to_left_text() -> None:
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_the_pdf_prints(language: Language) -> None:
+def test_the_pdf_prints(language: Language, caplog: pytest.LogCaptureFixture) -> None:
     try:
         import weasyprint  # noqa: F401
     except OSError as error:
@@ -127,6 +130,8 @@ def test_the_pdf_prints(language: Language) -> None:
         pytest.skip(f"Pango is missing: {error}")
     pdf = to_pdf(to_html(FACTS, language, today=date(2026, 12, 1)))
     assert pdf.startswith(b"%PDF-")
+    assert b"pdfuaid" in pdf  # tagged, so a screen reader can follow it
+    assert [r.message for r in caplog.records if r.levelname == "ERROR"] == []
     if folder := os.environ.get("REPORT_SAMPLES"):
         Path(folder).mkdir(parents=True, exist_ok=True)
         (Path(folder) / f"report-{language}.pdf").write_bytes(pdf)
