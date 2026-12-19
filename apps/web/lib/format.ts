@@ -41,5 +41,16 @@ export const dateTime = (iso: string) =>
     minute: "2-digit",
   });
 
+/** "US EPA AQI (2024 PM2.5 update)" without the part in brackets, for tight places. */
+export const shortName = (standard: string) => standard.replace(/ \(.*\)$/, "");
+
+/** The next round number, for the end of an axis. */
+export function roundUp(value: number): number {
+  if (!(value > 0)) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((s) => s * power >= value) ?? 10;
+  return Number((step * power).toPrecision(3));
+}
+
 export const plural = (count: number, one: string, many = `${one}s`) =>
   `${count.toLocaleString("en")} ${count === 1 ? one : many}`;

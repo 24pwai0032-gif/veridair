@@ -14,7 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from . import __version__, errors
-from .routers import air, auth, data, models, network, workspace
+from .routers import agent, air, auth, data, models, network, reports, workspace
 from .schemas import Health, Problem
 from .services.storage import LocalStore
 from .settings import get_settings
@@ -25,6 +25,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     engine = create_async_engine(settings.database_url, pool_size=5, pool_pre_ping=True)
     app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+    read_only = create_async_engine(settings.database_ro_url) if settings.database_ro_url else None
+    app.state.read_only = read_only
     app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
     app.state.queue = ArqRedis.from_url(settings.redis_url)
     app.state.store = LocalStore(settings.object_store_path)
@@ -33,6 +35,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         await app.state.queue.aclose()
         await app.state.redis.aclose()
+        if read_only is not None:
+            await read_only.dispose()
         await engine.dispose()
 
 
@@ -85,7 +89,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     errors.install(app)
-    for module in (auth, workspace, network, data, models, air):
+    for module in (auth, workspace, network, data, models, air, agent, reports):
         app.include_router(module.router, prefix="/v1")
     app.include_router(health_router, prefix="/v1")
     return app

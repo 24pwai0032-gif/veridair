@@ -5,7 +5,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CategoryLabel, Reading, SensorState, Sparkline, useStandard } from "@/components/ui/air";
+import {
+  averageName,
+  CategoryLabel,
+  Reading,
+  SensorState,
+  Sparkline,
+  useStandard,
+} from "@/components/ui/air";
 import {
   ButtonLink,
   Empty,
@@ -16,7 +23,7 @@ import {
   cx,
 } from "@/components/ui/primitives";
 import type { Schemas } from "@/lib/api/client";
-import { ago, plural, POLLUTANTS } from "@/lib/format";
+import { ago, number, plural, POLLUTANTS, shortName, unitLabel } from "@/lib/format";
 import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 
@@ -42,7 +49,7 @@ export function Overview() {
     <div className="grid gap-5">
       <PageHeader title="Overview" />
       <Loaded query={overview} skeleton={<Figures />}>
-        {(data) => <Figures data={data} standard={chosen?.name} />}
+        {(data) => <Figures data={data} standard={chosen && shortName(chosen.name)} />}
       </Loaded>
       <Loaded query={network} skeleton={<Skeleton className="h-[470px]" />}>
         {(list) =>
@@ -181,15 +188,21 @@ function Figures({ data, standard }: { data?: Schemas["OverviewOut"]; standard?:
           data ? (
             <>
               <Count value={data.exceedance_days} />
-              <span className="text-muted ml-2 text-base font-normal">
-                {data.exceedance_days_low}–{data.exceedance_days_high}
-              </span>
+              {data.exceedance_days_low !== data.exceedance_days_high && (
+                <span className="text-muted ml-2 text-base font-normal">
+                  {data.exceedance_days_low}–{data.exceedance_days_high}
+                </span>
+              )}
             </>
           ) : (
             wait
           )
         }
-        note={`All sites, last 30 days${standard ? `, ${standard}` : ""}`}
+        note={
+          data?.exceedance_days_uncalibrated
+            ? `${data.exceedance_days_uncalibrated} from uncalibrated sensors`
+            : `All sites, last 30 days${standard ? `, ${standard}` : ""}`
+        }
       />
     </dl>
   );
@@ -234,11 +247,10 @@ function SiteMap({ sensors }: { sensors: Sensor[] }) {
   );
   return (
     <>
-      <NetworkMap
-        points={points}
-        onSelect={(id) => id && router.push(href(`/sensors/${id}`))}
-        className="h-72 md:h-[380px]"
-      />
+      {/* The height is set here, so the page doesn't move when the map's code arrives. */}
+      <div className="h-72 md:h-[380px]">
+        <NetworkMap points={points} onSelect={(id) => id && router.push(href(`/sensors/${id}`))} />
+      </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2.5 text-xs">
         {[...categories.values()].slice(0, 6).map((c) => (
           <li key={c.code}>
@@ -312,14 +324,25 @@ function Sites({ sensors }: { sensors: Sensor[] }) {
                 <span className="block truncate font-medium">{site.name}</span>
                 <span className="text-muted block text-xs">{plural(here.length, "sensor")}</span>
               </span>
-              <span className="truncate text-right md:text-left">
+              <span className="justify-self-end md:justify-self-start">
                 <CategoryLabel code={worst?.category} />
               </span>
               <span className="min-w-0">
                 {worst && (
                   <>
-                    <span className="text-muted block text-xs">{POLLUTANTS[worst.pollutant]}</span>
-                    <Reading sensor={worst} />
+                    <span className="text-muted block text-xs">
+                      {POLLUTANTS[worst.pollutant]}
+                      {worst.category_value != null &&
+                        `, ${averageName(worst.category_hours).toLowerCase()}`}
+                    </span>
+                    {worst.category_value != null ? (
+                      <span className="whitespace-nowrap">
+                        <span className="num">{number(worst.category_value)}</span>{" "}
+                        <span className="text-muted text-xs">{unitLabel(worst.unit)}</span>
+                      </span>
+                    ) : (
+                      <Reading sensor={worst} />
+                    )}
                   </>
                 )}
               </span>

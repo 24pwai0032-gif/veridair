@@ -15,6 +15,7 @@ from uuid import uuid4
 import asyncpg
 import pytest
 from asgi_lifespan import LifespanManager
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from redis.asyncio import Redis
 
@@ -25,6 +26,11 @@ BASE_URL = os.environ.get(
 TEST_URL = BASE_URL.rsplit("/", 1)[0] + "/veridair_test"
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["ENVIRONMENT"] = "test"
+os.environ["QUESTIONS_PER_MINUTE"] = "100"
+os.environ.setdefault(
+    "DATABASE_RO_URL",
+    TEST_URL.replace("//veridair:veridair@", "//veridair_ro:veridair_ro@"),
+)
 os.environ.setdefault("REDIS_URL", "redis://localhost:6380/15")
 
 NewClient = Callable[[], Awaitable[AsyncClient]]
@@ -47,13 +53,19 @@ async def database() -> str:
 
 
 @pytest.fixture(scope="session")
-async def app(database: str) -> AsyncIterator[object]:
+def application(database: str) -> FastAPI:
     from veridair_api.main import create_app
 
+    return create_app()
+
+
+@pytest.fixture(scope="session")
+async def app(application: FastAPI) -> AsyncIterator[object]:
+    """The running app. Use ``application`` to replace one of its dependencies."""
     redis = Redis.from_url(os.environ["REDIS_URL"])
     await redis.flushdb()
     await redis.aclose()
-    async with LifespanManager(create_app(), startup_timeout=30) as manager:
+    async with LifespanManager(application, startup_timeout=30) as manager:
         yield manager.app
 
 

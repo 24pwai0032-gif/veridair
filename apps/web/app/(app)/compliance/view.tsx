@@ -4,9 +4,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useDayLook } from "@/components/sensor/day-strip";
 import { CategoryMark, RangeBar, useStandard } from "@/components/ui/air";
-import { Badge, cx, Empty, Loaded, PageHeader, Panel, Skeleton } from "@/components/ui/primitives";
-import { number, plural, POLLUTANTS, unitLabel } from "@/lib/format";
-import { q, type Compliance } from "@/lib/queries";
+import {
+  Badge,
+  ButtonLink,
+  cx,
+  Empty,
+  Loaded,
+  PageHeader,
+  Panel,
+  Skeleton,
+} from "@/components/ui/primitives";
+import { number, plural, POLLUTANTS, shortName, unitLabel } from "@/lib/format";
+import { q, type Compliance, type Standard } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 
 type Row = Compliance["rows"][number];
@@ -19,8 +28,11 @@ const BASIS = {
 } as const;
 const AVERAGING: Record<string, string> = { "1h": "hourly", "8h": "8-hour", "24h": "daily" };
 
+const question = (standard: Standard) =>
+  `How many days were over the ${shortName(standard.name)} limit at each site, and how sure is each count?`;
+
 export function CompliancePage() {
-  const { range, standard } = useScope();
+  const { range, standard, href } = useScope();
   const { chosen } = useStandard();
   const compliance = useQuery(q.compliance(standard, range));
   return (
@@ -28,7 +40,16 @@ export function CompliancePage() {
       <PageHeader
         title="Compliance"
         lead="Days over the limit at each site, with the lowest and highest count the sensors’ error ranges allow."
-      />
+      >
+        {chosen && (
+          <ButtonLink
+            icon="agent"
+            href={href(`/agent?ask=${encodeURIComponent(question(chosen))}`)}
+          >
+            Explain
+          </ButtonLink>
+        )}
+      </PageHeader>
       {chosen && (
         <p className="text-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <a
@@ -109,17 +130,23 @@ function Limits({ rows }: { rows: Row[] }) {
                     )}
                   </td>
                   <td className="w-56 px-4">
-                    <span className="num text-xs">
-                      {r.exceedance_days_low === r.exceedance_days_high
-                        ? "No doubt"
-                        : `${r.exceedance_days_low} to ${r.exceedance_days_high}`}
-                    </span>
-                    <RangeBar
-                      low={r.exceedance_days_low}
-                      value={r.exceedance_days}
-                      high={r.exceedance_days_high}
-                      of={r.days_with_data}
-                    />
+                    {r.basis === "uncalibrated" ? (
+                      <span className="text-muted text-xs">Unknown</span>
+                    ) : (
+                      <>
+                        <span className="num text-xs">
+                          {r.exceedance_days_low === r.exceedance_days_high
+                            ? `Exactly ${r.exceedance_days}`
+                            : `${r.exceedance_days_low} to ${r.exceedance_days_high}`}
+                        </span>
+                        <RangeBar
+                          low={r.exceedance_days_low}
+                          value={r.exceedance_days}
+                          high={r.exceedance_days_high}
+                          of={r.days_with_data}
+                        />
+                      </>
+                    )}
                   </td>
                   <td className="num px-4">{r.days_with_data}</td>
                   <td className="px-4">
@@ -135,7 +162,8 @@ function Limits({ rows }: { rows: Row[] }) {
       </div>
       {rows.some((r) => r.basis === "uncalibrated") && (
         <p className="text-muted border-t px-4 py-2.5 text-xs">
-          Uncalibrated sensors have no error range, so their counts look more certain than they are.
+          An uncalibrated sensor has no error range, so its count could be far off in either
+          direction.
         </p>
       )}
     </Panel>
@@ -168,9 +196,9 @@ function Calendar({ data }: { data: Compliance }) {
           side of the limit
         </li>
       </ul>
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="flex flex-wrap gap-x-10 gap-y-6">
         {rows.map((r) => (
-          <section key={`${r.site_id}${r.pollutant}`} className="min-w-0">
+          <section key={`${r.site_id}${r.pollutant}`} className="max-w-full min-w-36">
             <h3 className="mb-1.5 text-xs font-medium">
               {r.site_name} <span className="text-muted">{POLLUTANTS[r.pollutant]}</span>
             </h3>

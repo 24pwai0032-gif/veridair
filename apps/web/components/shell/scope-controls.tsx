@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, Dialog, Field, Input } from "@/components/ui/primitives";
+import { shortName } from "@/lib/format";
 import { q } from "@/lib/queries";
 import { PRESETS, useScope } from "@/lib/scope";
 
@@ -42,7 +43,7 @@ export function ScopeControls() {
         {choices.length === 0 && <option value={standard}>Loading standards…</option>}
         {choices.map((s) => (
           <option key={s.code} value={s.code}>
-            {s.name}
+            {shortName(s.name)}
             {s.verified ? "" : " (unverified)"}
           </option>
         ))}

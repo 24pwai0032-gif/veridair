@@ -25,7 +25,7 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run python scripts/export_openapi.py --check
-      - run: uv run mypy packages/veridair_ml/src apps/api/veridair_api
+      - run: uv run mypy packages/veridair_ml/src apps/agents/src apps/api/veridair_api
 
   ml:
     runs-on: ubuntu-latest
@@ -38,6 +38,7 @@ jobs:
         with: { path: data/raw, key: uci-360-v1 }
       - run: uv sync --frozen
       - run: uv run pytest packages --cov=veridair_ml --cov-fail-under=80
+      - run: uv run pytest apps/agents --cov=veridair_agents --cov-fail-under=80
 
   notebooks:
     if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
@@ -67,10 +68,18 @@ jobs:
         include:
           - { group: platform, tests: apps/api/tests/test_platform.py }
           - { group: seed, tests: apps/api/tests/test_seed.py }
-          - { group: rest, tests: apps/api/tests --ignore=apps/api/tests/test_platform.py --ignore=apps/api/tests/test_seed.py }
+          - { group: agents, tests: apps/api/tests/test_agent.py apps/api/tests/test_report.py apps/api/tests/test_reports_api.py }
+          - group: rest
+            tests: >-
+              apps/api/tests
+              --ignore=apps/api/tests/test_platform.py
+              --ignore=apps/api/tests/test_seed.py
+              --ignore=apps/api/tests/test_agent.py
+              --ignore=apps/api/tests/test_report.py
+              --ignore=apps/api/tests/test_reports_api.py
     services:
       db:
-        image: timescale/timescaledb:latest-pg16
+        image: timescale/timescaledb:2.32.3-pg16
         env: { POSTGRES_USER: veridair, POSTGRES_PASSWORD: veridair, POSTGRES_DB: veridair }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U veridair -h 127.0.0.1" --health-interval 3s --health-retries 40
@@ -89,7 +98,17 @@ jobs:
       - uses: actions/cache@v4
         with: { path: data/raw, key: uci-360-v1 }
       - run: uv sync --frozen
+      - name: Install what the PDF reports need
+        if: matrix.group == 'agents' || matrix.group == 'seed'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 \
+            libharfbuzz-subset0 fonts-inter fonts-jetbrains-mono fonts-noto-core
       - run: uv run pytest ${{ matrix.tests }} --durations=8 -rP
+        env: { REPORT_SAMPLES: "${{ github.workspace }}/report-samples" }
+      - if: matrix.group == 'agents' && (success() || failure())
+        uses: actions/upload-artifact@v4
+        with: { name: report-samples, path: report-samples, retention-days: 7 }
 
   web:
     runs-on: ubuntu-latest
@@ -112,6 +131,7 @@ jobs:
     timeout-minutes: 20
     env:
       DEMO_PASSWORD: demo-password-for-ci
+      QUESTIONS_PER_MINUTE: "100"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -126,6 +146,8 @@ jobs:
       - run: docker compose up --detach --wait --wait-timeout 180 web worker
       - name: Load the demo network
         run: docker compose exec -T -e DEMO_PASSWORD api python -m veridair_api.seed
+      - name: Ask the agent the 20 golden questions
+        run: docker compose exec -T -e DEMO_PASSWORD api python -m veridair_api.evals
       - name: Save the demo's answers and a screenshot of every page
         working-directory: apps/web
         run: |
@@ -140,14 +162,39 @@ jobs:
             apps/web/shots
           retention-days: 7
       - if: success() || failure()
-        run: npx playwright test
+        run: npm run e2e
         working-directory: apps/web
-      - name: Performance budgets
+      - name: Speed, with nothing else running
         if: success() || failure()
         working-directory: apps/web
-        run: node demo/budgets.mjs
+        run: |
+          npm run speed
+          node demo/budgets.mjs
+      - name: Memory in use
+        run: docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}'
+      - name: Back up, then restore onto the public server's setup with HTTPS
+        env:
+          DOMAIN: localhost
+          DB_PASSWORD: for-ci-only
+          DB_RO_PASSWORD: for-ci-only-too
+          INSECURE: "1"
+          COUNTS: >-
+            SELECT (SELECT count(*) FROM readings), (SELECT count(*) FROM calibrated_readings),
+            (SELECT count(*) FROM readings_1d), (SELECT count(*) FROM reports)
+        run: |
+          docker compose exec -T db psql -U veridair -qtAc "$COUNTS" | tee before.txt
+          infra/backup.sh backup
+          docker compose down --volumes
+          export COMPOSE_FILE=docker-compose.yml:infra/compose.prod.yml
+          infra/restore.sh backup
+          docker compose up --detach --wait --wait-timeout 180 caddy worker
+          docker compose ps --format 'table {{.Service}}\t{{.Ports}}'
+          docker compose exec -T db psql -U veridair -qtAc "$COUNTS" | diff before.txt -
+          docker compose exec -T db psql -U veridair -qtAc "SELECT rolconfig FROM pg_roles WHERE rolname = 'veridair_ro'" | grep 'read_only=on.*timeout=3s'
+          for port in 8000 3000 5433 6380; do ! nc -z localhost $port || { echo "Port $port is open"; exit 1; }; done
+          infra/smoke.sh https://localhost
       - if: failure()
-        run: docker compose ps -a && docker compose logs --tail 80
+        run: docker ps -a; docker compose logs --tail 80; docker logs --tail 40 veridair-caddy-1
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: playwright-report, path: apps/web/playwright-report, retention-days: 7 }

@@ -196,6 +196,9 @@ async def overview(
         exceedance_days=sum(r.exceedance_days for r in rows),
         exceedance_days_low=sum(r.exceedance_days_low for r in rows),
         exceedance_days_high=sum(r.exceedance_days_high for r in rows),
+        exceedance_days_uncalibrated=sum(
+            r.exceedance_days for r in rows if r.basis == "uncalibrated"
+        ),
     )
 
 

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, parseEvents, unwrap } from "./api/client";
+import { asMessages, begin, blocks, reduce, type ChatEvent } from "./chat";
+import { cutOff } from "./cut-off";
 import { explainDrift } from "./drift";
-import { ago, number, plural } from "./format";
+import { ago, number, plural, roundUp, shortName } from "./format";
+import { months, periodName } from "./reports";
 import { safePath } from "./safe-path";
 import { resolveRange } from "./scope";
 import { linePath } from "./svg";
@@ -79,7 +82,9 @@ describe("explainDrift", () => {
   const explain = (details: object) =>
     explainDrift({ kind: "error_drift", details } as Parameters<typeof explainDrift>[0]);
   it("blames the sensor only when it is off in one direction", () => {
-    expect(explain({ bias: -5, reference_mean: 20 })).toContain("25% too low");
+    expect(explain({ bias: -5, reference_mean: 20 })).toContain(
+      "When this was raised, it read about 25% too low",
+    );
     expect(explain({ bias: 5, reference_mean: 20 })).toContain("25% too high");
     expect(explain({ bias: -1, reference_mean: 20 })).toContain("not in one direction");
     expect(explain({ bias: null, reference_mean: null })).toContain("well above");
@@ -110,4 +115,88 @@ it("linePath breaks where a value is missing", () => {
   expect(linePath([1, 2, null, 4, undefined, 6], same, same)).toBe(
     "M0.0 1.0L1.0 2.0M3.0 4.0M5.0 6.0",
   );
+});
+
+describe("cutOff", () => {
+  const series = (...values: [number | null, number?][]) => ({
+    points: values.map(([value, flag = 0], i) => ({ t: `h${i}`, value, flag })),
+  });
+  it("cuts a lone fault far above the rest", () => {
+    const cut = cutOff(series([40], [1900, 2], [60], [50]), []);
+    expect(cut).toEqual({ top: 80, tall: new Set(["h1"]) });
+  });
+  it("keeps a pollution episode, which lasts for hours", () => {
+    expect(cutOff(series([40], [900, 2], [950, 2], [50]), [])).toBeNull();
+  });
+  it("leaves room for the other lines and their ranges", () => {
+    const calibrated = { points: [{ t: "h0", value: 300, lo: 250, hi: 350, flag: 0 }] };
+    expect(cutOff(series([40], [420, 2], [50]), [calibrated])).toBeNull();
+    expect(cutOff(undefined, [])).toBeNull();
+  });
+});
+
+describe("short labels and axes", () => {
+  it("drops the bracketed part of a standard's name", () => {
+    expect(shortName("US EPA AQI (2024 PM2.5 update)")).toBe("US EPA AQI");
+  });
+  it("ends an axis on a round number", () => {
+    expect([0, 0.07, 14.2, 66, 101, 999].map(roundUp)).toEqual([1, 0.08, 15, 80, 120, 1000]);
+  });
+});
+
+describe("an answer as it arrives", () => {
+  const step = {
+    id: "1",
+    name: "list_sensors",
+    arguments: {},
+    ok: true,
+    summary: "Listed 2",
+    ms: 5,
+  };
+  const events: ChatEvent[] = [
+    { type: "tool_start", id: "1", name: "list_sensors", arguments: {} },
+    { type: "tool_end", ...step },
+    { type: "text", text: "You have " },
+    { type: "text", text: "2 sensors." },
+    { type: "withheld", numbers: ["250"] },
+  ];
+  const live = events.reduce(reduce, begin("How many?", []));
+
+  it("adds up steps, text and withheld sentences", () => {
+    expect(live).toMatchObject({ text: "You have 2 sensors.", withheld: 1, state: "running" });
+    expect(live.steps).toEqual([{ type: "tool_end", ...step }]);
+    expect(reduce(live, { type: "done" }).state).toBe("done");
+  });
+  it("stays on screen when it was stopped", () => {
+    const kept = asMessages(
+      reduce(live, { type: "tool_start", id: "2", name: "x", arguments: {} }),
+    );
+    expect(kept.map((m) => m.role)).toEqual(["user", "assistant"]);
+    expect(kept[1]!.steps).toHaveLength(1);
+    expect(asMessages({ ...live, before: kept })).toHaveLength(4);
+  });
+  it("turns dashes into a list and nothing else into markup", () => {
+    expect(blocks("Two drifted:\n- A, -3\n- B\n\n<b>Check</b> them.")).toEqual([
+      { kind: "text", text: "Two drifted:" },
+      { kind: "list", items: ["A, -3", "B"] },
+      { kind: "text", text: "<b>Check</b> them." },
+    ]);
+  });
+});
+
+describe("report periods", () => {
+  const now = new Date("2026-03-10T08:00:00Z");
+  it("offers whole months, and this one up to today", () => {
+    const [current, last] = months(now);
+    expect(current).toEqual({
+      start: "2026-03-01",
+      end: "2026-03-10",
+      label: "March 2026, so far",
+    });
+    expect(last).toEqual({ start: "2026-02-01", end: "2026-02-28", label: "February 2026" });
+  });
+  it("names a whole month and spells out anything else", () => {
+    expect(periodName("2026-02-01", "2026-02-28")).toBe("February 2026");
+    expect(periodName("2026-02-01", "2026-02-27")).toBe("2026-02-01 to 2026-02-27");
+  });
 });

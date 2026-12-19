@@ -9,6 +9,8 @@ const PATHS = {
   calibration: "M4 20 20 4M4 20v-5M4 20h5M15 8l2 2M11 12l2 2M7 16l2 2",
   drift: "M3 17c4 0 4-9 8-9s3 4 5 4 2-7 5-7M3 21h18",
   compliance: "M5 4h14v16H5zM8.5 12l2.5 2.5 4.5-5",
+  agent: "M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5",
+  report: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
   lab: "M9 3h6M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3M7.5 14h9",
   settings:
     "M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",

@@ -16,13 +16,15 @@ x-api: &api
     LLM_PROVIDER: ${LLM_PROVIDER:-fake}
     LLM_MODEL: ${LLM_MODEL:-}
     LLM_API_KEY: ${LLM_API_KEY:-}
+    QUESTIONS_PER_MINUTE: ${QUESTIONS_PER_MINUTE:-10}
     MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-}
     MLFLOW_HTTP_REQUEST_MAX_RETRIES: "2"
   volumes: [objects:/data/objects]
 
 services:
   db:
-    image: timescale/timescaledb:latest-pg16
+    # An exact version, because a backup only restores into the version it came from.
+    image: timescale/timescaledb:2.32.3-pg16
     environment:
       POSTGRES_USER: veridair
       POSTGRES_PASSWORD: veridair

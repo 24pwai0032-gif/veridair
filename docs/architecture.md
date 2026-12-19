@@ -191,6 +191,34 @@ sequenceDiagram
   G-->>U: Streamed answer
 ```
 
+## Make a report
+
+```mermaid
+sequenceDiagram
+  actor U as Operator
+  participant A as API
+  participant K as Worker
+  participant D as PostgreSQL
+  participant L as LLM provider
+  participant S as Object store
+
+  U->>A: POST /v1/reports with a period and language
+  A->>K: Queue the report job
+  Note over K: Also runs by itself on the 1st of each month
+  K->>D: Gather limits, drift, calibration, completeness
+  opt A language model is set up
+    K->>L: Figures only
+    L-->>K: Summary
+    K->>K: Check each number, or use the fixed wording
+  end
+  K->>S: Save the PDF
+  K->>D: Save the report row
+  K-->>U: Done, through Redis and the API
+  U->>A: GET /v1/reports/{id}/download
+  A->>S: Read the PDF
+  A-->>U: PDF
+```
+
 ## Life of a job
 
 ```mermaid
@@ -219,25 +247,28 @@ stateDiagram-v2
 
 ## Deployment
 
+Everything runs on one server with Docker. [ADR-008](adr/008-one-server.md) gives the reasons, and [deploy.md](deploy.md) the steps.
+
 ```mermaid
 flowchart TB
-  user([Browser]) -->|HTTPS| web
-  subgraph host[Container host]
+  user([Browser]) -->|HTTPS| caddy
+  subgraph server[One server]
+    caddy[Caddy<br/>HTTPS, the only open ports]
     web[web]
     api[api]
     worker[worker]
-    migrate[migrate<br/>runs once per release]
-  end
-  subgraph data[Managed data services]
+    migrate[migrate<br/>runs before each start]
     pg[(PostgreSQL with TimescaleDB)]
     redis[(Redis)]
-    store[(Object storage)]
+    store[(Volume<br/>uploads, models, reports)]
   end
-  github[GitHub Actions] -->|tested images| host
-  web --> api
-  api --> data
-  worker --> data
+  github[GitHub Actions<br/>tests this same setup] -.-> server
+  caddy --> web
+  caddy -->|/v1| api
+  api --> pg & redis & store
+  worker --> pg & redis & store
   migrate --> pg
+  pg & store -->|infra/backup.sh| backup[(Backup<br/>on another machine)]
 ```
 
 ## What's built
@@ -248,6 +279,6 @@ flowchart TB
 | Database schema, accounts, tenancy, rate limits | Built |
 | Calibration, drift, uncertainty | Built and tested |
 | Sensors, CSV and OpenAQ ingestion, jobs, live progress, compliance | Built and tested |
-| Web app | Next, Phase 4 |
-| Agents and reports | Phase 5 |
-| Public deployment | Phase 6 |
+| Web app | Built and tested |
+| Analyst agent, health advice, PDF reports | Built; tested with a scripted model, not yet with a real one |
+| Public server setup, HTTPS, backups | Built; tested in CI, not yet on a real server |

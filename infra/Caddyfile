@@ -1,0 +1,9 @@
+{$DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	# Live answers and job progress must not wait in a compression buffer.
+	@still not path /v1/agent/chat /v1/jobs/*
+	encode @still zstd gzip
+	reverse_proxy /v1/* api:8000
+	reverse_proxy /docs api:8000
+	reverse_proxy web:3000
+}

@@ -37,7 +37,7 @@ switch ($Task) {
     'lint' {
         Invoke-Step "$uv run ruff check ."
         Invoke-Step "$uv run ruff format --check ."
-        Invoke-Step "$uv run mypy packages/veridair_ml/src apps/api/veridair_api"
+        Invoke-Step "$uv run mypy packages/veridair_ml/src apps/agents/src apps/api/veridair_api"
         Invoke-Step 'npm --prefix apps/web run lint'
     }
     'format' { Invoke-Step "$uv run ruff check . --fix"; Invoke-Step "$uv run ruff format ." }

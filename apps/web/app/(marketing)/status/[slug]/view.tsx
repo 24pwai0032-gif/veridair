@@ -9,6 +9,7 @@ import { Empty, Loaded, Skeleton } from "@/components/ui/primitives";
 import { ago, POLLUTANTS } from "@/lib/format";
 import { q } from "@/lib/queries";
 import type { Schemas } from "@/lib/api/client";
+import { AdvicePanel } from "./advice";
 
 const NetworkMap = dynamic(() => import("@/components/map/network-map"), {
   ssr: false,
@@ -63,14 +64,16 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
   const credits = [...new Set(data.sites.map((s) => s.attribution).filter(Boolean))];
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
         <p className="text-muted">{data.workspace}</p>
         <h1 className="mt-1 text-xl font-semibold md:text-2xl">
           {worst ? (
-            <span className="flex flex-wrap items-center gap-x-3">
-              <CategoryMark category={categories.get(worst.category!)} size={22} />
-              {categories.get(worst.category!)?.label ?? "Checking"}
+            <span className="flex flex-wrap items-baseline gap-x-3">
+              <span className="flex items-baseline gap-3">
+                <CategoryMark category={categories.get(worst.category!)} size={22} />
+                {categories.get(worst.category!)?.label ?? "Checking"}
+              </span>
               <span className="text-muted text-base font-normal">
                 at {worst.name}, the worst site now
               </span>
@@ -86,7 +89,9 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
         )}
       </div>
       <div className="bg-surface grid overflow-hidden rounded-md border lg:grid-cols-[1fr_360px]">
-        <NetworkMap points={points} className="h-72 lg:h-[440px]" />
+        <div className="h-72 lg:h-[440px]">
+          <NetworkMap points={points} theme="light" />
+        </div>
         <ul className="divide-y border-t lg:border-t-0 lg:border-l">
           {data.sites.map((site) => (
             <li key={site.name} className="px-4 py-3">
@@ -111,6 +116,9 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
           )}
         </ul>
       </div>
+      {worst?.category && worst.pollutant && (
+        <AdvicePanel category={worst.category} pollutant={worst.pollutant} />
+      )}
       <p className="text-muted text-xs">
         Categories follow the{" "}
         {standard && (

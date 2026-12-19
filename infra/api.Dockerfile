@@ -5,15 +5,19 @@ WORKDIR /app
 # Dependencies first, so a code change doesn't reinstall them.
 COPY pyproject.toml uv.lock ./
 COPY packages/veridair_ml/pyproject.toml packages/veridair_ml/
+COPY apps/agents/pyproject.toml apps/agents/
 COPY apps/api/pyproject.toml apps/api/
 RUN uv sync --frozen --no-default-groups --no-install-workspace
 COPY packages/veridair_ml packages/veridair_ml
+COPY apps/agents apps/agents
 COPY apps/api apps/api
 RUN uv sync --frozen --no-default-groups --no-editable
 
 FROM python:3.12-slim
-# LightGBM needs the OpenMP runtime.
+# LightGBM needs the OpenMP runtime. PDF reports need Pango, and fonts for all four languages.
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
+        fonts-inter fonts-jetbrains-mono fonts-noto-core \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 1000 veridair \
     && install -d -o veridair /data/objects

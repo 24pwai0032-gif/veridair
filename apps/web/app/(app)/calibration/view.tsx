@@ -70,7 +70,10 @@ function Studio({ sensors, all }: { sensors: Sensor[]; all: Sensor[] }) {
   const canEdit = useCanEdit();
   const client = useQueryClient();
   const wanted = params.get("sensor");
-  const sensor = sensors.find((s) => s.id === wanted) ?? sensors[0]!;
+  // Start with a sensor that stands beside a reference, because only that gives a fair result.
+  const beside = (s: Sensor) =>
+    all.some((r) => r.is_reference && r.site_id === s.site_id && r.pollutant === s.pollutant);
+  const sensor = sensors.find((s) => s.id === wanted) ?? sensors.find(beside) ?? sensors[0]!;
   const references = all
     .filter((s) => s.is_reference && s.pollutant === sensor.pollutant)
     .sort((a, b) => Number(b.site_id === sensor.site_id) - Number(a.site_id === sensor.site_id));

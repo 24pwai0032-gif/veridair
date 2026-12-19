@@ -63,3 +63,21 @@ async def test_seed_and_the_course_classifier(
     # Notebook 01 gives 0.566 and 0.664 with one more weather column, absolute humidity.
     assert scores["K-NN"] == pytest.approx(0.566, abs=0.04)
     assert scores["LightGBM"] > scores["K-NN"]
+
+
+async def test_the_agent_answers_the_golden_questions(
+    anonymous: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from veridair_api import evals, seed
+
+    password = "a long enough password"
+    login = {"email": seed.EMAIL, "password": password}
+    monkeypatch.setitem(os.environ, "DEMO_PASSWORD", password)
+    await seed.main(research=False, read_only=True)
+    me = (await anonymous.post("/auth/login", json=login)).json()
+    demo = {"X-Workspace-Id": next(w["id"] for w in me["workspaces"] if w["slug"] == seed.DEMO)}
+    sensor = (await anonymous.get("/sensors", headers=demo)).json()[0]["id"]
+    rename = anonymous.patch(f"/sensors/{sensor}", json={"name": "Mine"}, headers=demo)
+    assert (await rename).status_code == 403
+    assert len((await anonymous.get("/reports", headers=demo)).json()) == 1
+    assert evals.report(await evals.run(anonymous, password)) >= evals.PASS_MARK

@@ -1,0 +1,170 @@
+# Report wording. The English is the original. The Spanish, Arabic and Urdu were written for this
+# project and have not been checked by a native speaker, and the report says so.
+en:
+  title: Air quality report
+  period: "{start} to {end}"
+  made: "Made on {day}"
+  summary: Summary
+  figures: [Sensors, Days over the WHO limit, Data received, Drifting now]
+  model_note: "Written by a language model from the figures in this report, and checked against them."
+  lines:
+    over: "Days over the WHO daily limit, added up over all sites: {days}."
+    worst: "Most affected site: {site} ({pollutant}), {days} of {measured} days."
+    none_over: "No measured day was over the WHO daily limit."
+    uncalibrated_days: "Of these days, {days} come from sensors without a calibration, so they could be far off."
+    drifting: "Drifting now: {names}."
+    no_drift: "No sensor is drifting now."
+    no_data: "There is not enough data in this period to compare with the limit."
+  limits: Days over the WHO limit
+  limits_head: [Site, Daily limit, Days over, Could be between, Days measured, Measured by]
+  limits_note: "A day counts once at least 18 of its 24 hours were measured. The range follows from the error range of calibrated sensors."
+  chart: "Daily average at {site}, {pollutant}, {unit}"
+  limit_label: WHO limit
+  between: "{low} and {high}"
+  unknown: Unknown
+  basis: {reference: Reference, calibrated: Calibrated sensor, uncalibrated: Uncalibrated sensor}
+  received: Data received
+  received_head: [Sensor, Site, Hours received]
+  calibration: Calibration
+  calibration_head: [Sensor, Typical error, With a simple line fit, Range held the true value, Tested until]
+  no_calibration: No sensor has a calibration yet.
+  drift: Drift
+  drift_head: [Sensor, Day, Reads, Likely cause]
+  no_events: No drift was found in this period.
+  low: "{share} too low"
+  high: "{share} too high"
+  cause: {sensor: The sensor, episode: Unusual pollution or weather, unknown: Not known}
+  actions: What to do next
+  action:
+    drifting: "Check these sensors and calibrate them again: {names}."
+    gaps: "Find out why data is missing: {names}."
+    uncalibrated: "Place these beside a reference for four weeks and calibrate them: {names}."
+    nothing: "Nothing needs action now."
+  source: "Limits: {standard}, {url}"
+  translation: ""
+es:
+  title: Informe de calidad del aire
+  period: "Del {start} al {end}"
+  made: "Elaborado el {day}"
+  summary: Resumen
+  figures: [Sensores, Días sobre el límite de la OMS, Datos recibidos, Con deriva ahora]
+  model_note: "Escrito por un modelo de lenguaje a partir de las cifras de este informe y comprobado con ellas."
+  lines:
+    over: "Días sobre el límite diario de la OMS, sumando todos los sitios: {days}."
+    worst: "Sitio más afectado: {site} ({pollutant}), {days} de {measured} días."
+    none_over: "Ningún día medido superó el límite diario de la OMS."
+    uncalibrated_days: "De estos días, {days} provienen de sensores sin calibración, así que podrían estar muy equivocados."
+    drifting: "Con deriva ahora: {names}."
+    no_drift: "Ningún sensor tiene deriva ahora."
+    no_data: "No hay datos suficientes en este período para comparar con el límite."
+  limits: Días sobre el límite de la OMS
+  limits_head: [Sitio, Límite diario, Días por encima, Podría estar entre, Días medidos, Medido con]
+  limits_note: "Un día cuenta cuando se midieron al menos 18 de sus 24 horas. El intervalo procede del margen de error de los sensores calibrados."
+  chart: "Promedio diario en {site}, {pollutant}, {unit}"
+  limit_label: Límite de la OMS
+  between: "{low} y {high}"
+  unknown: Desconocido
+  basis: {reference: Referencia, calibrated: Sensor calibrado, uncalibrated: Sensor sin calibrar}
+  received: Datos recibidos
+  received_head: [Sensor, Sitio, Horas recibidas]
+  calibration: Calibración
+  calibration_head: [Sensor, Error típico, Con un ajuste lineal simple, El intervalo contuvo el valor real, Probado hasta]
+  no_calibration: Ningún sensor tiene calibración todavía.
+  drift: Deriva
+  drift_head: [Sensor, Día, Lectura, Causa probable]
+  no_events: No se encontró deriva en este período.
+  low: "{share} por debajo"
+  high: "{share} por encima"
+  cause: {sensor: El sensor, episode: Contaminación o tiempo inusual, unknown: No se conoce}
+  actions: Qué hacer ahora
+  action:
+    drifting: "Revise estos sensores y calíbrelos de nuevo: {names}."
+    gaps: "Averigüe por qué faltan datos: {names}."
+    uncalibrated: "Coloque estos sensores junto a una referencia durante cuatro semanas y calíbrelos: {names}."
+    nothing: "No hace falta hacer nada ahora."
+  source: "Límites: {standard}, {url}"
+  translation: "Traducción no oficial. La versión en inglés es la original."
+ar:
+  title: تقرير جودة الهواء
+  period: "من {start} إلى {end}"
+  made: "أُعدّ في {day}"
+  summary: الملخص
+  figures: [أجهزة الاستشعار, أيام تجاوزت حد منظمة الصحة العالمية, البيانات المستلمة, أجهزة منحرفة الآن]
+  model_note: "كتبه نموذج لغوي اعتمادًا على أرقام هذا التقرير، وتمت مطابقته معها."
+  lines:
+    over: "مجموع الأيام التي تجاوزت الحد اليومي لمنظمة الصحة العالمية في كل المواقع: {days}."
+    worst: "الموقع الأكثر تأثرًا: {site} ({pollutant})، {days} من أصل {measured} من الأيام."
+    none_over: "لم يتجاوز أي يوم مقيس الحد اليومي لمنظمة الصحة العالمية."
+    uncalibrated_days: "من هذه الأيام {days} مصدرها أجهزة غير معايرة، لذلك قد تكون بعيدة عن الواقع."
+    drifting: "أجهزة منحرفة الآن: {names}."
+    no_drift: "لا يوجد جهاز منحرف الآن."
+    no_data: "لا توجد بيانات كافية في هذه الفترة للمقارنة بالحد."
+  limits: الأيام التي تجاوزت حد منظمة الصحة العالمية
+  limits_head: [الموقع, الحد اليومي, أيام التجاوز, قد يكون بين, الأيام المقيسة, مصدر القياس]
+  limits_note: "يُحتسب اليوم إذا قيست 18 ساعة على الأقل من ساعاته الـ24. ويأتي المدى من هامش الخطأ في الأجهزة المعايرة."
+  chart: "المتوسط اليومي في {site}، {pollutant}، {unit}"
+  limit_label: حد منظمة الصحة العالمية
+  between: "{low} و{high}"
+  unknown: غير معروف
+  basis: {reference: جهاز مرجعي, calibrated: جهاز معاير, uncalibrated: جهاز غير معاير}
+  received: البيانات المستلمة
+  received_head: [الجهاز, الموقع, الساعات المستلمة]
+  calibration: المعايرة
+  calibration_head: [الجهاز, الخطأ المعتاد, مع خط مستقيم بسيط, نسبة احتواء المدى للقيمة الحقيقية, اختُبر حتى]
+  no_calibration: لا يوجد جهاز معاير بعد.
+  drift: الانحراف
+  drift_head: [الجهاز, اليوم, القراءة, السبب المرجح]
+  no_events: لم يُعثر على انحراف في هذه الفترة.
+  low: "أقل بنسبة {share}"
+  high: "أعلى بنسبة {share}"
+  cause: {sensor: الجهاز نفسه, episode: تلوث أو طقس غير معتاد, unknown: غير معروف}
+  actions: ما يجب فعله الآن
+  action:
+    drifting: "افحص هذه الأجهزة وأعد معايرتها: {names}."
+    gaps: "ابحث عن سبب نقص البيانات: {names}."
+    uncalibrated: "ضع هذه الأجهزة بجانب جهاز مرجعي أربعة أسابيع ثم عايرها: {names}."
+    nothing: "لا شيء يحتاج إلى إجراء الآن."
+  source: "الحدود: {standard}، {url}"
+  translation: "ترجمة غير رسمية. النسخة الإنجليزية هي الأصل."
+ur:
+  title: ہوا کے معیار کی رپورٹ
+  period: "{start} سے {end} تک"
+  made: "تیار کردہ: {day}"
+  summary: خلاصہ
+  figures: [سینسر, ڈبلیو ایچ او کی حد سے اوپر دن, موصول شدہ ڈیٹا, اس وقت خراب ریڈنگ]
+  model_note: "یہ خلاصہ ایک لینگویج ماڈل نے اسی رپورٹ کے اعداد سے لکھا، اور اسے انہی سے جانچا گیا۔"
+  lines:
+    over: "تمام مقامات پر ڈبلیو ایچ او کی یومیہ حد سے اوپر دنوں کا مجموعہ: {days}۔"
+    worst: "سب سے زیادہ متاثر مقام: {site} ({pollutant})، {measured} میں سے {days} دن۔"
+    none_over: "کوئی بھی ناپا گیا دن ڈبلیو ایچ او کی یومیہ حد سے اوپر نہیں تھا۔"
+    uncalibrated_days: "ان میں سے {days} دن ایسے سینسروں کے ہیں جن کی کیلیبریشن نہیں ہوئی، اس لیے یہ حقیقت سے کافی مختلف ہو سکتے ہیں۔"
+    drifting: "اس وقت غلط ریڈنگ دینے والے سینسر: {names}۔"
+    no_drift: "اس وقت کوئی سینسر غلط ریڈنگ نہیں دے رہا۔"
+    no_data: "اس مدت میں حد سے موازنہ کرنے کے لیے کافی ڈیٹا نہیں ہے۔"
+  limits: ڈبلیو ایچ او کی حد سے اوپر دن
+  limits_head: [مقام, یومیہ حد, حد سے اوپر دن, ممکنہ حد, ناپے گئے دن, پیمائش کا ذریعہ]
+  limits_note: "کوئی دن تب شمار ہوتا ہے جب اس کے 24 میں سے کم از کم 18 گھنٹے ناپے گئے ہوں۔ ممکنہ حد کیلیبریٹڈ سینسروں کی غلطی کی گنجائش سے نکلتی ہے۔"
+  chart: "{site} پر یومیہ اوسط، {pollutant}، {unit}"
+  limit_label: ڈبلیو ایچ او کی حد
+  between: "{low} سے {high}"
+  unknown: معلوم نہیں
+  basis: {reference: معیاری آلہ, calibrated: کیلیبریٹڈ سینسر, uncalibrated: بغیر کیلیبریشن سینسر}
+  received: موصول شدہ ڈیٹا
+  received_head: [سینسر, مقام, موصول شدہ گھنٹے]
+  calibration: کیلیبریشن
+  calibration_head: [سینسر, عام غلطی, سادہ خطی طریقے سے, رینج میں اصل قیمت, آزمائش کی آخری تاریخ]
+  no_calibration: ابھی کسی سینسر کی کیلیبریشن نہیں ہوئی۔
+  drift: ریڈنگ میں بگاڑ
+  drift_head: [سینسر, دن, ریڈنگ, ممکنہ وجہ]
+  no_events: اس مدت میں کوئی بگاڑ نہیں ملا۔
+  low: "{share} کم"
+  high: "{share} زیادہ"
+  cause: {sensor: خود سینسر, episode: غیر معمولی آلودگی یا موسم, unknown: معلوم نہیں}
+  actions: اب کیا کرنا ہے
+  action:
+    drifting: "ان سینسروں کو جانچیں اور دوبارہ کیلیبریٹ کریں: {names}۔"
+    gaps: "معلوم کریں کہ ڈیٹا کیوں نہیں آ رہا: {names}۔"
+    uncalibrated: "ان سینسروں کو چار ہفتے معیاری آلے کے ساتھ رکھیں اور کیلیبریٹ کریں: {names}۔"
+    nothing: "ابھی کسی کارروائی کی ضرورت نہیں۔"
+  source: "حدود: {standard}، {url}"
+  translation: "غیر سرکاری ترجمہ۔ اصل متن انگریزی میں ہے۔"

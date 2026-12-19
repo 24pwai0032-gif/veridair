@@ -5,13 +5,14 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 from functools import wraps
 from typing import Any
 from uuid import UUID
 
 from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -19,8 +20,12 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from .db.models import Calibration, Dataset
+from veridair_agents.llm import LLMClient, LLMError, create_client
+
+from . import report
+from .db.models import Calibration, Dataset, Report
 from .jobs import Reporter
+from .schemas import Language
 from .services import ingest, modelling
 from .services.modelling import JobError
 from .services.sources import SourceError
@@ -136,6 +141,78 @@ async def train_classifier(
     return {"run_id": str(run.id)}, f"K-NN macro-F1 on the test period: {score:.2f}"
 
 
+def _writer(settings: Settings) -> LLMClient | None:
+    """A language model for the report's summary, when one is set up."""
+    if settings.llm_provider == "fake":
+        return None
+    try:
+        return create_client(settings.llm_provider, settings.llm_model, settings.llm_api_key)
+    except LLMError as error:
+        log.warning("Reports use the fixed summary: %s", error)
+        return None
+
+
+@job
+async def build_report(
+    work: Work,
+    *,
+    job_id: UUID,
+    workspace_id: UUID,
+    period_start: date,
+    period_end: date,
+    language: Language,
+) -> tuple[dict[str, Any], str]:
+    await work.report.update("Write", 0.2)
+    made = await report.build(
+        work.db,
+        work.store,
+        workspace_id,
+        period_start,
+        period_end,
+        language,
+        _writer(work.settings),
+    )
+    return {"report_id": str(made.id)}, "The report is ready"
+
+
+async def monthly_reports(ctx: dict[str, Any], today: date | None = None) -> None:
+    """Last month's report for every workspace that has readings and doesn't have one yet."""
+    end = (today or datetime.now(UTC).date()).replace(day=1) - timedelta(days=1)
+    start = end.replace(day=1)
+    async with ctx["sessions"]() as db:
+        waiting = await db.scalars(
+            text("""
+                SELECT w.id FROM workspaces w
+                WHERE EXISTS (SELECT 1 FROM sensors s JOIN readings_1h a ON a.sensor_id = s.id
+                              WHERE s.workspace_id = w.id AND a.bucket >= :start
+                                AND a.bucket < :after)
+                  AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.workspace_id = w.id
+                                    AND r.period_start = :first AND r.period_end = :last)
+            """),
+            {
+                "start": datetime.combine(start, time(), UTC),
+                "after": datetime.combine(end, time(), UTC) + timedelta(days=1),
+                "first": start,
+                "last": end,
+            },
+        )
+        for workspace_id in waiting.all():
+            try:
+                language = await db.scalar(
+                    select(Report.language)
+                    .where(Report.workspace_id == workspace_id)
+                    .order_by(Report.created_at.desc())
+                    .limit(1)
+                )
+                writer = _writer(ctx["settings"])
+                await report.build(
+                    db, ctx["store"], workspace_id, start, end, language or "en", writer
+                )
+            except Exception:
+                await db.rollback()
+                log.exception("The monthly report failed for workspace %s", workspace_id)
+
+
 async def check_all_drift(ctx: dict[str, Any]) -> None:
     async with ctx["sessions"]() as db:
         active = (await db.scalars(select(Calibration).where(Calibration.status == "active"))).all()
@@ -186,10 +263,17 @@ async def shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions = [ingest_dataset, ingest_openaq, calibrate_sensor, train_classifier]  # noqa: RUF012
+    functions = [  # noqa: RUF012
+        ingest_dataset,
+        ingest_openaq,
+        calibrate_sensor,
+        train_classifier,
+        build_report,
+    ]
     cron_jobs = [  # noqa: RUF012
         cron(refresh_openaq, minute=12),
         cron(check_all_drift, hour=3, minute=30),
+        cron(monthly_reports, day=1, hour=4, minute=15),
     ]
     on_startup = startup
     on_shutdown = shutdown

@@ -7,7 +7,15 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 from zoneinfo import available_timezones
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    RootModel,
+    StringConstraints,
+)
 
 from veridair_ml.calibrate import ModelCard
 from veridair_ml.evaluate import ClassificationReport
@@ -148,6 +156,10 @@ class SensorOut(SensorIn):
     category: str | None = Field(
         None, description="Current category. Empty when the newest reading is over a day old"
     )
+    category_value: float | None = Field(
+        None, description="The average that the category is based on, in the sensor's unit"
+    )
+    category_hours: int | None = Field(None, description="How many hours that average covers")
     calibration_id: UUID | None = None
 
 
@@ -319,7 +331,10 @@ class ComplianceRow(Schema):
     basis: Literal["reference", "calibrated", "uncalibrated"]
     days_with_data: int
     exceedance_days: int
-    exceedance_days_low: int
+    exceedance_days_low: int = Field(
+        description="Fewest days it could be. The same as the count when the basis is "
+        "'uncalibrated', because such a sensor has no error range"
+    )
     exceedance_days_high: int
     allowed_per_year: int | None
 
@@ -392,25 +407,129 @@ class ClassifierRunOut(Schema):
 
 
 class ChatIn(Schema):
-    message: str = Field(min_length=1, max_length=4000)
+    message: str = Field(min_length=1, max_length=2000)
     thread_id: UUID | None = None
 
 
-class AdviceIn(Schema):
-    category: str
-    pollutant: Pollutant
-    persona: Persona = "general"
-    language: Language = "en"
+class Table(Schema):
+    kind: Literal["table"]
+    head: list[str]
+    rows: list[list[Any]]
+    more: int = Field(description="Rows that were left out")
+
+
+class LineChart(Schema):
+    kind: Literal["line_chart"]
+    title: str
+    unit: str
+    points: list[tuple[datetime, float | None, float | None, float | None]] = Field(
+        description="Time, value, and the low and high end of its range"
+    )
+
+
+Display = Annotated[Table | LineChart, Field(discriminator="kind")]
+
+
+class ToolStep(Schema):
+    """One look at the data on the way to an answer."""
+
+    id: str
+    name: str
+    arguments: dict[str, Any] = {}
+    ok: bool
+    summary: str
+    ms: int
+    display: Display | None = None
+
+
+class MessageOut(Schema):
+    id: UUID
+    role: Literal["user", "assistant"]
+    text: str
+    steps: list[ToolStep] = []
+    withheld: int = Field(0, description="Sentences left out because a number had no source")
+    created_at: datetime
+
+
+class ThreadOut(Schema):
+    id: UUID
+    title: str
+    created_at: datetime
+
+
+class ThreadDetail(ThreadOut):
+    messages: list[MessageOut]
+
+
+class ThreadEvent(Schema):
+    type: Literal["thread"] = "thread"
+    thread: ThreadOut
+
+
+class ToolStartEvent(Schema):
+    type: Literal["tool_start"] = "tool_start"
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+class ToolEndEvent(ToolStep):
+    type: Literal["tool_end"] = "tool_end"
+
+
+class TextEvent(Schema):
+    type: Literal["text"] = "text"
+    text: str
+
+
+class WithheldEvent(Schema):
+    type: Literal["withheld"] = "withheld"
+    numbers: list[str]
+
+
+class ErrorEvent(Schema):
+    type: Literal["error"] = "error"
+    message: str
+
+
+class DoneEvent(Schema):
+    type: Literal["done"] = "done"
+
+
+class ChatEvent(
+    RootModel[
+        Annotated[
+            ThreadEvent
+            | ToolStartEvent
+            | ToolEndEvent
+            | TextEvent
+            | WithheldEvent
+            | ErrorEvent
+            | DoneEvent,
+            Field(discriminator="type"),
+        ]
+    ]
+):
+    """One server-sent event of an answer."""
+
+
+# --- advice and reports ---------------------------------------------------------------------
+
+
+class SourceLink(Schema):
+    title: str
+    url: str
 
 
 class AdviceOut(Schema):
     lines: list[str] = Field(min_length=1, max_length=4)
-    sources: list[str]
+    sources: list[SourceLink]
+    unofficial_translation: bool
 
 
 class ReportIn(Schema):
     period_start: date
-    period_end: date
+    period_end: date = Field(description="Last day, included")
     language: Language = "en"
 
 
@@ -447,3 +566,6 @@ class OverviewOut(Schema):
     exceedance_days: int
     exceedance_days_low: int
     exceedance_days_high: int
+    exceedance_days_uncalibrated: int = Field(
+        description="How many of the days come from sensors without an error range"
+    )

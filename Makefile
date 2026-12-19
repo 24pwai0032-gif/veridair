@@ -20,7 +20,7 @@ test:
 e2e:
 	npm --prefix apps/web run e2e
 lint:
-	$(UV) ruff check . && $(UV) ruff format --check . && $(UV) mypy packages/veridair_ml/src apps/api/veridair_api
+	$(UV) ruff check . && $(UV) ruff format --check . && $(UV) mypy packages/veridair_ml/src apps/agents/src apps/api/veridair_api
 	npm --prefix apps/web run lint
 format:
 	$(UV) ruff check . --fix && $(UV) ruff format .

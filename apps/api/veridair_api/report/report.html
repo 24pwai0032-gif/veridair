@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="{{ language }}" dir="{{ 'rtl' if rtl else 'ltr' }}">
+<head>
+<meta charset="utf-8">
+<title>{{ t.title }}: {{ f.network }}</title>
+<style>
+  @page {
+    size: A4; margin: 16mm 16mm 18mm;
+    @bottom-left { content: "Veridair"; font: 8pt Inter, "Noto Sans", sans-serif; color: #56616d; }
+    @bottom-right { content: counter(page) "\200E  / \200E" counter(pages); font: 8pt Inter, "Noto Sans", sans-serif; color: #56616d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #11161d; font: 9.5pt/1.5 Inter, "Noto Sans", "Noto Sans Arabic", sans-serif; }
+  :lang(ar) body { font-size: 10pt; line-height: 1.7; }
+  /* Inter first, so that digits and Latin names stay upright and light. */
+  :lang(ur) body { font-family: Inter, "Noto Nastaliq Urdu", "Noto Sans", sans-serif; line-height: 2.1; }
+  h1 { font-size: 21pt; line-height: 1.25; margin: 14pt 0 2pt; letter-spacing: -0.01em; }
+  h2 { font-size: 12pt; line-height: 1.4; margin: 20pt 0 6pt; break-after: avoid; }
+  :lang(ur) h1, :lang(ur) h2 { line-height: 2; letter-spacing: 0; }
+  p, ul { margin: 0 0 6pt; } ul { padding-inline-start: 14pt; } li { margin-bottom: 3pt; }
+  /* Nastaliq letters hang past the margin, so keep them clear of the bullet. */
+  :lang(ur) li { padding-inline-start: 12pt; }
+  table + .note { break-before: avoid; margin-top: 4pt; }
+  .brand { font-weight: 600; } .muted, .note { color: #56616d; } .note { font-size: 8pt; }
+  .num { font-family: "JetBrains Mono", "Noto Sans Mono", monospace; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+  .notice { border: 0.75pt solid #d9dfe5; background: #eef2f5; border-radius: 4pt; padding: 5pt 8pt; margin: 8pt 0 0; }
+  dl { display: flex; margin: 12pt 0 14pt; border: 0.75pt solid #d9dfe5; border-radius: 6pt; }
+  dl div { flex: 1; padding: 8pt 10pt; border-inline-start: 0.75pt solid #d9dfe5; }
+  dl div:first-child { border-inline-start: 0; }
+  dt { font-size: 8pt; color: #56616d; } dd { margin: 0; font-size: 17pt; font-weight: 500; line-height: 1.5; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  thead { display: table-header-group; } tr { break-inside: avoid; }
+  th { text-align: start; font-weight: 500; color: #56616d; border-bottom: 0.75pt solid #b9c2cb; padding: 3pt 8pt 3pt 0; }
+  td { border-bottom: 0.5pt solid #e3e8ec; padding: 4pt 8pt 4pt 0; vertical-align: top; }
+  [dir="rtl"] th, [dir="rtl"] td { padding: 4pt 0 4pt 8pt; }
+  .bar { display: inline-block; width: 90pt; height: 5pt; background: #e8edf1; border-radius: 2pt; vertical-align: middle; }
+  .bar span { display: block; height: 5pt; background: #0b8468; border-radius: 2pt; } .bar .short { background: #b54708; }
+  figure { margin: 0 0 10pt; break-inside: avoid; } figcaption { font-size: 8.5pt; margin-bottom: 4pt; }
+  svg { width: 100%; direction: ltr; }
+  .key { font-size: 8pt; color: #56616d; } .key i { display: inline-block; width: 14pt; border-top: 1.2pt dashed #c4320a; vertical-align: middle; margin-inline: 0 4pt; }
+  footer { margin-top: 18pt; border-top: 0.75pt solid #d9dfe5; padding-top: 6pt; }
+</style>
+</head>
+<body>
+<p class="brand">Veridair</p>
+<h1>{{ t.title }}</h1>
+<p class="muted">{{ f.network|own }}. {{ fill(t.period, start=f.start, end=f.end) }}. {{ fill(t.made, day=today) }}</p>
+{% if f.notice %}<p class="notice" lang="en" dir="ltr">{{ f.notice }}</p>{% endif %}
+
+<h2>{{ t.summary }}</h2>
+<dl>
+  <div><dt>{{ t.figures[0] }}</dt><dd><span class="num">{{ f.sensors }}</span></dd></div>
+  <div><dt>{{ t.figures[1] }}</dt><dd><span class="num">{{ f.days_over if f.limits else '–' }}</span></dd></div>
+  <div><dt>{{ t.figures[2] }}</dt><dd><span class="num">{{ f.completeness|share if f.completeness is not none else '–' }}</span></dd></div>
+  <div><dt>{{ t.figures[3] }}</dt><dd><span class="num">{{ f.drifting_now|length }}</span></dd></div>
+</dl>
+{% if by_model %}
+{% for line in summary %}<p>{{ line }}</p>{% endfor %}
+<p class="note">{{ t.model_note }}</p>
+{% else %}
+<ul>{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2>{{ t.actions }}</h2>
+<ul>{% for line in actions %}<li>{{ line }}</li>{% endfor %}</ul>
+
+<h2>{{ t.limits }}</h2>
+{% if chart %}<figure>
+  <figcaption>{{ chart_label }} <span class="key"><i></i>{{ t.limit_label }}</span></figcaption>
+  {{ chart }}
+</figure>{% endif %}
+{% if f.limits %}
+<table>
+  <thead><tr>{% for h in t.limits_head %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in f.limits %}
+    <tr>
+      <td>{{ r.site|own }}, {{ r.pollutant|gas|own }}</td>
+      <td><span class="num">{{ r.limit|plain }} {{ r.unit|unit }}</span></td>
+      <td><span class="num">{{ r.days_over }}</span></td>
+      <td>{% if r.fewest is none %}{{ t.unknown }}{% elif r.fewest == r.most %}<span class="num">{{ r.most }}</span>{% else %}{{ fill(t.between, low=r.fewest, high=r.most) }}{% endif %}</td>
+      <td><span class="num">{{ r.days_measured }}</span></td>
+      <td>{{ t.basis[r.basis] }}</td>
+    </tr>{% endfor %}
+  </tbody>
+</table>
+<p class="note">{{ t.limits_note }}</p>
+{% else %}<p>{{ t.lines.no_data }}</p>{% endif %}
+
+<h2>{{ t.drift }}</h2>
+{% if f.drifted %}
+<table>
+  <thead><tr>{% for h in t.drift_head %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in f.drifted %}
+    <tr>
+      <td>{{ r.sensor|own }}</td><td><span class="num">{{ r.day }}</span></td>
+      <td>{% if r.bias_share is none %}{{ t.unknown }}{% else %}{{ fill(t.low if r.bias_share < 0 else t.high, share=r.bias_share|abs|share) }}{% endif %}</td>
+      <td>{{ t.cause[r.cause] }}</td>
+    </tr>{% endfor %}
+  </tbody>
+</table>
+{% else %}<p>{{ t.no_events }}</p>{% endif %}
+
+<h2>{{ t.calibration }}</h2>
+{% if f.calibrated %}
+<table>
+  <thead><tr>{% for h in t.calibration_head %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in f.calibrated %}
+    <tr>
+      <td>{{ r.sensor|own }}</td>
+      <td><span class="num">{{ r.typical_error|number }} {{ r.unit|unit }}</span></td>
+      <td><span class="num">{{ r.simple_fit_error|number }} {{ r.unit|unit }}</span></td>
+      <td><span class="num">{{ r.range_held|share }}</span></td><td><span class="num">{{ r.tested_to }}</span></td>
+    </tr>{% endfor %}
+  </tbody>
+</table>
+{% else %}<p>{{ t.no_calibration }}</p>{% endif %}
+
+<h2>{{ t.received }}</h2>
+<table>
+  <thead><tr>{% for h in t.received_head %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in f.received %}
+    <tr>
+      <td>{{ r.sensor|own }}</td><td>{{ r.site|own }}</td>
+      <td><span class="bar"><span{% if r.share < 0.75 %} class="short"{% endif %} style="width: {{ (r.share * 100)|round(1) }}%"></span></span> <span class="num">{{ r.share|share }}</span></td>
+    </tr>{% endfor %}
+  </tbody>
+</table>
+
+<footer class="note">
+  <p>{{ fill(t.source, standard=f.standard, url=f.standard_url) }}</p>
+  {% if t.translation %}<p>{{ t.translation }}</p>{% endif %}
+</footer>
+</body>
+</html>

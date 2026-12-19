@@ -61,7 +61,9 @@ export function CategoryLabel({ code }: { code: string | null | undefined }) {
   return (
     <span className="inline-flex items-center gap-2">
       <CategoryMark category={category} />
-      {category?.label ?? <span className="text-muted">No current category</span>}
+      <span className={category ? "" : "text-muted"}>
+        {category?.label ?? "No current category"}
+      </span>
     </span>
   );
 }
@@ -88,6 +90,24 @@ export function Reading({
     </span>
   );
 }
+
+/** The category now, with the average it is based on. That can be far from the latest reading. */
+export function CategoryNow({ sensor }: { sensor: Sensor }) {
+  return (
+    <span className="inline-block">
+      <CategoryLabel code={sensor.category} />
+      {sensor.category_value != null && (
+        <span className="text-muted block text-xs">
+          {averageName(sensor.category_hours)}{" "}
+          <span className="num">{number(sensor.category_value)}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+export const averageName = (hours: number | null | undefined) =>
+  !hours || hours === 1 ? "Latest hour" : `${hours}-hour average`;
 
 export function SensorState({ sensor }: { sensor: Sensor }) {
   if (sensor.status === "paused") return <Badge icon="pause">Paused</Badge>;

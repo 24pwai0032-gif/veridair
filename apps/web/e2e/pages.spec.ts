@@ -8,6 +8,8 @@ const PAGES: [path: string, heading: string | RegExp][] = [
   ["/calibration", "Calibration"],
   ["/drift", "Drift"],
   ["/compliance", "Compliance"],
+  ["/agent", "Agent"],
+  ["/reports", "Reports"],
   ["/classifier", "Classifier lab"],
   ["/network", "Network"],
   ["/settings", "Settings"],
@@ -77,17 +79,36 @@ test("the date range and standard stay in the link", async ({ page }) => {
   await expect(page).toHaveURL(/standard=who_aqg_2021/);
 });
 
-test("the app answers within 200 ms of a key or click", async ({ page }) => {
+type Watched = Window & { slowest?: number; notes?: string[] };
+type Script = PerformanceEntry & { invoker: string; sourceURL: string };
+
+// Run on its own (npm run speed): other tests on the same machine would slow it down. It starts once
+// the map has been drawn, because loading has its own budget (demo/budgets.mjs).
+test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async ({ page }) => {
   await page.goto("/overview");
   await settled(page, /./);
+  await page.locator("[data-drawn]").waitFor({ timeout: 15_000 });
   await page.evaluate(() => {
-    const seen = ((window as { slowest?: number }).slowest = 0);
+    const w = window as Watched;
+    w.slowest = 0;
+    w.notes = [];
+    const ms = Math.round;
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) {
-        const w = window as { slowest?: number };
-        w.slowest = Math.max(w.slowest ?? seen, entry.duration);
+      for (const e of list.getEntries() as PerformanceEventTiming[]) {
+        w.slowest = Math.max(w.slowest!, e.duration);
+        const [waited, worked] = [
+          e.processingStart - e.startTime,
+          e.processingEnd - e.processingStart,
+        ];
+        if (e.duration >= 120 && (e as { interactionId?: number }).interactionId)
+          w.notes!.push(`${e.name}: ${e.duration} ms, waited ${ms(waited)}, worked ${ms(worked)}`);
       }
     }).observe({ type: "event", durationThreshold: 16 } as PerformanceObserverInit);
+    new PerformanceObserver((list) => {
+      for (const frame of list.getEntries() as (PerformanceEntry & { scripts: Script[] })[])
+        for (const s of frame.scripts.filter((x) => x.duration > 50))
+          w.notes!.push(`script ${ms(s.duration)} ms: ${s.invoker} ${s.sourceURL}`);
+    }).observe({ type: "long-animation-frame" });
   });
   await page.keyboard.press("Control+k");
   await page.keyboard.type("sens");
@@ -98,8 +119,11 @@ test("the app answers within 200 ms of a key or click", async ({ page }) => {
     .click();
   await page.getByRole("link", { name: "Sensors", exact: true }).click();
   await settled(page, "Sensors");
-  const slowest = await page.evaluate(() => (window as { slowest?: number }).slowest ?? 0);
-  console.log(`Slowest interaction: ${slowest} ms`);
+  const { slowest, notes } = await page.evaluate(() => {
+    const { slowest = 0, notes = [] } = window as Watched;
+    return { slowest, notes };
+  });
+  console.log([`Slowest interaction: ${slowest} ms`, ...notes].join("\n  "));
   expect(slowest).toBeLessThan(200);
 });
 
