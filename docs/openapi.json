@@ -7195,6 +7195,30 @@
             "title": "Category",
             "description": "Current category. Empty when the newest reading is over a day old"
           },
+          "category_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Value",
+            "description": "The average that the category is based on, in the sensor's unit"
+          },
+          "category_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Hours",
+            "description": "How many hours that average covers"
+          },
           "calibration_id": {
             "anyOf": [
               {

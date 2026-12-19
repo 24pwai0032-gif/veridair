@@ -10,7 +10,7 @@ import pandas as pd
 from veridair_ml.standards import Standard, categorize, convert
 
 MIN_HOURS_PER_DAY: Final = 18  # 75% of the day, EPA's completeness rule
-_WINDOW_HOURS: Final = {"1h": 1, "8h": 8, "24h": 24}
+WINDOW_HOURS: Final = {"1h": 1, "8h": 8, "24h": 24}
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ def daily_exceedances(
     values = values.apply(lambda c: pd.Series(convert(c, pollutant, unit, rule.unit), c.index))
     values = values.asfreq("h").tz_convert(timezone)
 
-    hours = _WINDOW_HOURS[rule.averaging]
+    hours = WINDOW_HOURS[rule.averaging]
     if hours == 24:
         daily = values.resample("D").mean()
     else:
@@ -82,7 +82,7 @@ def daily_exceedances(
 
 def current_value(hourly: pd.Series, averaging: str) -> float | None:
     """Trailing mean over the standard's averaging period, ending at the newest hour."""
-    hours = _WINDOW_HOURS.get(averaging)
+    hours = WINDOW_HOURS.get(averaging)
     if hours is None or hourly.empty:
         return None
     window = hourly[hourly.index > hourly.index.max() - pd.Timedelta(hours=hours)].dropna()

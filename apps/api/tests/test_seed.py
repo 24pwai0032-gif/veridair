@@ -72,7 +72,12 @@ async def test_the_agent_answers_the_golden_questions(
 
     password = "a long enough password"
     login = {"email": seed.EMAIL, "password": password}
-    if (await anonymous.post("/auth/login", json=login)).status_code != 200:
-        monkeypatch.setitem(os.environ, "DEMO_PASSWORD", password)
-        await seed.main(research=False)
+    monkeypatch.setitem(os.environ, "DEMO_PASSWORD", password)
+    await seed.main(research=False, read_only=True)
+    me = (await anonymous.post("/auth/login", json=login)).json()
+    demo = {"X-Workspace-Id": next(w["id"] for w in me["workspaces"] if w["slug"] == seed.DEMO)}
+    sensor = (await anonymous.get("/sensors", headers=demo)).json()[0]["id"]
+    rename = anonymous.patch(f"/sensors/{sensor}", json={"name": "Mine"}, headers=demo)
+    assert (await rename).status_code == 403
+    assert len((await anonymous.get("/reports", headers=demo)).json()) == 1
     assert evals.report(await evals.run(anonymous, password)) >= evals.PASS_MARK

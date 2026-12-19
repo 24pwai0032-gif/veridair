@@ -79,7 +79,7 @@ jobs:
               --ignore=apps/api/tests/test_reports_api.py
     services:
       db:
-        image: timescale/timescaledb:latest-pg16
+        image: timescale/timescaledb:2.32.3-pg16
         env: { POSTGRES_USER: veridair, POSTGRES_PASSWORD: veridair, POSTGRES_DB: veridair }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U veridair -h 127.0.0.1" --health-interval 3s --health-retries 40
@@ -170,8 +170,31 @@ jobs:
         run: |
           npm run speed
           node demo/budgets.mjs
+      - name: Memory in use
+        run: docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}'
+      - name: Back up, then restore onto the public server's setup with HTTPS
+        env:
+          DOMAIN: localhost
+          DB_PASSWORD: for-ci-only
+          DB_RO_PASSWORD: for-ci-only-too
+          INSECURE: "1"
+          COUNTS: >-
+            SELECT (SELECT count(*) FROM readings), (SELECT count(*) FROM calibrated_readings),
+            (SELECT count(*) FROM readings_1d), (SELECT count(*) FROM reports)
+        run: |
+          docker compose exec -T db psql -U veridair -qtAc "$COUNTS" | tee before.txt
+          infra/backup.sh backup
+          docker compose down --volumes
+          export COMPOSE_FILE=docker-compose.yml:infra/compose.prod.yml
+          infra/restore.sh backup
+          docker compose up --detach --wait --wait-timeout 180 caddy worker
+          docker compose ps --format 'table {{.Service}}\t{{.Ports}}'
+          docker compose exec -T db psql -U veridair -qtAc "$COUNTS" | diff before.txt -
+          docker compose exec -T db psql -U veridair -qtAc "SELECT rolconfig FROM pg_roles WHERE rolname = 'veridair_ro'" | grep 'read_only=on.*timeout=3s'
+          for port in 8000 3000 5433 6380; do ! nc -z localhost $port || { echo "Port $port is open"; exit 1; }; done
+          infra/smoke.sh https://localhost
       - if: failure()
-        run: docker compose ps -a && docker compose logs --tail 80
+        run: docker ps -a; docker compose logs --tail 80; docker logs --tail 40 veridair-caddy-1
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: playwright-report, path: apps/web/playwright-report, retention-days: 7 }

@@ -1,4 +1,4 @@
-"""Run after every migration: set the read-only role's password and publish the standards."""
+"""Run after every migration: set up the read-only role's login and publish the standards."""
 
 from __future__ import annotations
 
@@ -25,6 +25,11 @@ async def main() -> None:
                 {"p": password},
             )
             await connection.exec_driver_sql(str(statement))
+            # The migration sets these too, but a backup doesn't include a role's settings.
+            await connection.exec_driver_sql(
+                "ALTER ROLE veridair_ro SET default_transaction_read_only = on"
+            )
+            await connection.exec_driver_sql("ALTER ROLE veridair_ro SET statement_timeout = '3s'")
         for code in list_standards():
             standard = load_standard(code)
             await connection.execute(

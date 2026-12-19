@@ -5,7 +5,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CategoryLabel, Reading, SensorState, Sparkline, useStandard } from "@/components/ui/air";
+import {
+  averageName,
+  CategoryLabel,
+  Reading,
+  SensorState,
+  Sparkline,
+  useStandard,
+} from "@/components/ui/air";
 import {
   ButtonLink,
   Empty,
@@ -16,7 +23,7 @@ import {
   cx,
 } from "@/components/ui/primitives";
 import type { Schemas } from "@/lib/api/client";
-import { ago, plural, POLLUTANTS, shortName } from "@/lib/format";
+import { ago, number, plural, POLLUTANTS, shortName, unitLabel } from "@/lib/format";
 import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 
@@ -193,7 +200,7 @@ function Figures({ data, standard }: { data?: Schemas["OverviewOut"]; standard?:
         }
         note={
           data?.exceedance_days_uncalibrated
-            ? `Last 30 days. ${data.exceedance_days_uncalibrated} of them from uncalibrated sensors`
+            ? `${data.exceedance_days_uncalibrated} from uncalibrated sensors`
             : `All sites, last 30 days${standard ? `, ${standard}` : ""}`
         }
       />
@@ -323,8 +330,19 @@ function Sites({ sensors }: { sensors: Sensor[] }) {
               <span className="min-w-0">
                 {worst && (
                   <>
-                    <span className="text-muted block text-xs">{POLLUTANTS[worst.pollutant]}</span>
-                    <Reading sensor={worst} />
+                    <span className="text-muted block text-xs">
+                      {POLLUTANTS[worst.pollutant]}
+                      {worst.category_value != null &&
+                        `, ${averageName(worst.category_hours).toLowerCase()}`}
+                    </span>
+                    {worst.category_value != null ? (
+                      <span className="whitespace-nowrap">
+                        <span className="num">{number(worst.category_value)}</span>{" "}
+                        <span className="text-muted text-xs">{unitLabel(worst.unit)}</span>
+                      </span>
+                    ) : (
+                      <Reading sensor={worst} />
+                    )}
                   </>
                 )}
               </span>

@@ -1740,6 +1740,16 @@ export interface components {
              * @description Current category. Empty when the newest reading is over a day old
              */
             category?: string | null;
+            /**
+             * Category Value
+             * @description The average that the category is based on, in the sensor's unit
+             */
+            category_value?: number | null;
+            /**
+             * Category Hours
+             * @description How many hours that average covers
+             */
+            category_hours?: number | null;
             /** Calibration Id */
             calibration_id?: string | null;
         };

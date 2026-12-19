@@ -156,6 +156,10 @@ class SensorOut(SensorIn):
     category: str | None = Field(
         None, description="Current category. Empty when the newest reading is over a day old"
     )
+    category_value: float | None = Field(
+        None, description="The average that the category is based on, in the sensor's unit"
+    )
+    category_hours: int | None = Field(None, description="How many hours that average covers")
     calibration_id: UUID | None = None
 
 

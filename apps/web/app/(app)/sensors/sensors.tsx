@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
-import { CategoryLabel, Reading, SensorState, useStandard } from "@/components/ui/air";
+import { CategoryNow, Reading, SensorState, useStandard } from "@/components/ui/air";
 import {
   Button,
   ButtonLink,
@@ -162,7 +162,7 @@ function List({ sensors }: { sensors: Sensor[] }) {
                   <Reading sensor={s} />
                 </span>
                 <span className="hidden md:block">
-                  <CategoryLabel code={s.category} />
+                  <CategoryNow sensor={s} />
                 </span>
                 <SensorState sensor={s} />
                 <span className="text-muted hidden text-xs md:block">

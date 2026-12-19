@@ -6,7 +6,7 @@ import { SeriesChart } from "@/components/charts/series-chart";
 import { CalibrationCard } from "@/components/sensor/calibration-card";
 import { DayStrip } from "@/components/sensor/day-strip";
 import { DriftList } from "@/components/sensor/drift-list";
-import { CategoryLabel, Reading, SensorState, useStandard } from "@/components/ui/air";
+import { CategoryNow, Reading, SensorState, useStandard } from "@/components/ui/air";
 import {
   ButtonLink,
   Empty,
@@ -65,7 +65,7 @@ function Detail({ sensor }: { sensor: Sensor }) {
 
       <div className="bg-surface flex flex-wrap items-center gap-x-10 gap-y-2 rounded-md border px-4 py-3">
         <Reading sensor={sensor} large />
-        <CategoryLabel code={sensor.category} />
+        <CategoryNow sensor={sensor} />
         <SensorState sensor={sensor} />
         {sensor.latest && (
           <span className="text-muted text-xs sm:ml-auto">Updated {ago(sensor.latest.ts)}</span>

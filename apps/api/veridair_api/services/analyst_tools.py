@@ -214,6 +214,8 @@ class AnalystTools:
                 "online": s.online,
                 "drifting": s.drifting,
                 "category_now": s.category,
+                "category_average": _number(s.category_value),
+                "category_average_hours": s.category_hours,
                 "latest": s.latest
                 and {
                     "time_utc": _stamp(s.latest.ts),

@@ -18,6 +18,8 @@
   h2 { font-size: 12pt; line-height: 1.4; margin: 20pt 0 6pt; break-after: avoid; }
   :lang(ur) h1, :lang(ur) h2 { line-height: 2; letter-spacing: 0; }
   p, ul { margin: 0 0 6pt; } ul { padding-inline-start: 14pt; } li { margin-bottom: 3pt; }
+  /* Nastaliq letters hang past the margin, so keep them clear of the bullet. */
+  :lang(ur) li { padding-inline-start: 12pt; }
   table + .note { break-before: avoid; margin-top: 4pt; }
   .brand { font-weight: 600; } .muted, .note { color: #56616d; } .note { font-size: 8pt; }
   .num { font-family: "JetBrains Mono", "Noto Sans Mono", monospace; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }

@@ -129,6 +129,17 @@ async def test_calibration_beats_the_raw_sensor(network: Network) -> None:
     assert sensor["latest"]["calibrated"]
     assert sensor["latest"]["lo"] <= sensor["latest"]["value"] <= sensor["latest"]["hi"]
     assert sensor["category"] in {"good", "moderate", "usg", "unhealthy"}
+    # The category follows EPA's 24-hour average, so the page must show that and not the last hour.
+    assert sensor["category_hours"] == 24
+    recent = {
+        "from": (NOW - timedelta(hours=40)).isoformat(),
+        "resolution": "1h",
+        "calibrated": True,
+    }
+    response = await network.client.get(f"/sensors/{sensor['id']}/series", params=recent)
+    hourly = [p["value"] for p in response.json()["points"]][-24:]
+    measured = [value for value in hourly if value is not None]
+    assert sensor["category_value"] == pytest.approx(np.mean(measured), rel=0.001)
 
 
 async def test_a_new_calibration_replaces_the_old_one(

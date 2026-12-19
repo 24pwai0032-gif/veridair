@@ -247,25 +247,28 @@ stateDiagram-v2
 
 ## Deployment
 
+Everything runs on one server with Docker. [ADR-008](adr/008-one-server.md) gives the reasons, and [deploy.md](deploy.md) the steps.
+
 ```mermaid
 flowchart TB
-  user([Browser]) -->|HTTPS| web
-  subgraph host[Container host]
+  user([Browser]) -->|HTTPS| caddy
+  subgraph server[One server]
+    caddy[Caddy<br/>HTTPS, the only open ports]
     web[web]
     api[api]
     worker[worker]
-    migrate[migrate<br/>runs once per release]
-  end
-  subgraph data[Managed data services]
+    migrate[migrate<br/>runs before each start]
     pg[(PostgreSQL with TimescaleDB)]
     redis[(Redis)]
-    store[(Object storage)]
+    store[(Volume<br/>uploads, models, reports)]
   end
-  github[GitHub Actions] -->|tested images| host
-  web --> api
-  api --> data
-  worker --> data
+  github[GitHub Actions<br/>tests this same setup] -.-> server
+  caddy --> web
+  caddy -->|/v1| api
+  api --> pg & redis & store
+  worker --> pg & redis & store
   migrate --> pg
+  pg & store -->|infra/backup.sh| backup[(Backup<br/>on another machine)]
 ```
 
 ## What's built
@@ -278,4 +281,4 @@ flowchart TB
 | Sensors, CSV and OpenAQ ingestion, jobs, live progress, compliance | Built and tested |
 | Web app | Built and tested |
 | Analyst agent, health advice, PDF reports | Built; tested with a scripted model, not yet with a real one |
-| Public deployment | Phase 6 |
+| Public server setup, HTTPS, backups | Built; tested in CI, not yet on a real server |

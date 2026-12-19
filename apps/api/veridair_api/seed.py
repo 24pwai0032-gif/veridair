@@ -1,7 +1,8 @@
-"""Fill a local database: ``python -m veridair_api.seed`` (add ``--research`` for the UCI data).
+"""Fill a database: ``python -m veridair_api.seed``.
 
-It creates one account with a simulated demo workspace. The optional research workspace holds the
-UCI dataset, which is licensed for research only, so it is refused in production.
+It creates one account with a simulated demo workspace. ``--read-only`` lets that account look and
+ask but change nothing, for a public demo. ``--research`` adds a workspace with the UCI dataset,
+which is licensed for research only, so it is refused in production.
 """
 
 from __future__ import annotations
@@ -68,12 +69,14 @@ def uci_csv(folder: Path) -> pd.DataFrame:
     return frame
 
 
-async def _workspace(db: AsyncSession, user: User, name: str, slug: str, notice: str) -> UUID:
+async def _workspace(
+    db: AsyncSession, user: User, name: str, slug: str, notice: str, role: str = "owner"
+) -> UUID:
     await db.execute(delete(Workspace).where(Workspace.slug == slug))
     workspace = Workspace(name=name, slug=slug, data_notice=notice, public_status=slug == DEMO)
     db.add(workspace)
     await db.flush()
-    db.add(Membership(user_id=user.id, workspace_id=workspace.id, role="owner"))
+    db.add(Membership(user_id=user.id, workspace_id=workspace.id, role=role))
     await db.commit()
     return workspace.id
 
@@ -124,7 +127,7 @@ async def _compare(
     print(f"  Classifier macro-F1: {scores}")
 
 
-async def main(research: bool) -> None:
+async def main(research: bool, read_only: bool = False) -> None:
     settings = get_settings()
     if research and settings.environment == "prod":
         raise SystemExit("The UCI data is licensed for research only, so it can't be loaded here")
@@ -140,7 +143,8 @@ async def main(research: bool) -> None:
         await db.flush()
 
         print("Simulated demo network")
-        workspace = await _workspace(db, user, "Demo network", DEMO, simulate.NOTICE)
+        role = "viewer" if read_only else "owner"
+        workspace = await _workspace(db, user, "Demo network", DEMO, simulate.NOTICE, role)
         now = datetime.now(UTC)
         frame = simulate.network_csv(simulate.demo_sites(), now, DAYS, SEED)
         frame["timezone"] = "Asia/Karachi"
@@ -177,4 +181,7 @@ async def main(research: bool) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--research", action="store_true", help="also load the UCI dataset")
-    asyncio.run(main(parser.parse_args().research))
+    parser.add_argument(
+        "--read-only", action="store_true", help="the account can't change anything"
+    )
+    asyncio.run(main(**vars(parser.parse_args())))

@@ -23,7 +23,8 @@ x-api: &api
 
 services:
   db:
-    image: timescale/timescaledb:latest-pg16
+    # An exact version, because a backup only restores into the version it came from.
+    image: timescale/timescaledb:2.32.3-pg16
     environment:
       POSTGRES_USER: veridair
       POSTGRES_PASSWORD: veridair

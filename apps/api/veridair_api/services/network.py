@@ -16,7 +16,7 @@ from veridair_ml.standards import Standard, categorize, convert, load_standard
 from ..db.models import Sensor, Site
 from ..schemas import LatestReading, SensorOut
 from . import readings
-from .exceedance import current_value
+from .exceedance import WINDOW_HOURS, current_value
 
 ONLINE_WITHIN = timedelta(hours=3)
 CURRENT_WITHIN = timedelta(hours=24)
@@ -96,6 +96,7 @@ async def list_sensors(
             )
         elif r.ts is not None:
             latest = LatestReading(ts=r.ts, value=r.value, calibrated=False)
+        category, average, hours = categories.get(r.id, (None, None, None))
         out.append(
             SensorOut(
                 id=r.id,
@@ -111,7 +112,9 @@ async def list_sensors(
                 online=r.ts is not None and now - r.ts <= ONLINE_WITHIN,
                 drifting=r.drifting,
                 latest=latest,
-                category=categories.get(r.id),
+                category=category,
+                category_value=average,
+                category_hours=hours,
                 calibration_id=r.calibration_id,
             )
         )
@@ -120,15 +123,15 @@ async def list_sensors(
 
 async def _categories(
     db: AsyncSession, rows: Sequence[Any], standard: Standard, now: datetime
-) -> dict[UUID, str]:
-    """Category now, over the averaging period the standard asks for.
+) -> dict[UUID, tuple[str, float, int]]:
+    """Category now, the average behind it, and the hours the standard averages over.
 
     A sensor that has been silent for a day has no current category.
     """
     if standard.kind != "index":
         return {}
     since = now - 2 * CURRENT_WITHIN - timedelta(hours=1)
-    out = {}
+    out: dict[UUID, tuple[str, float, int]] = {}
     for calibrated, load in ((True, readings.hourly_calibrated), (False, readings.hourly)):
         members = [
             r
@@ -151,5 +154,5 @@ async def _categories(
             value = convert([mean], r.pollutant, unit, bands.unit)
             category = categorize(value, standard, r.pollutant)["category"].iloc[0]
             if isinstance(category, str):
-                out[r.id] = category
+                out[r.id] = category, mean, WINDOW_HOURS[bands.averaging]
     return out
