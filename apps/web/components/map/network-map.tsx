@@ -21,6 +21,16 @@ const STYLE = {
   light: "https://tiles.openfreemap.org/styles/positron",
 };
 
+/**
+ * Loading the library and starting a map each take a moment, longer without a graphics card. A
+ * pause between them lets a waiting click or key go first.
+ */
+const idle = () =>
+  new Promise<void>((done) => {
+    if ("requestIdleCallback" in window) requestIdleCallback(() => done(), { timeout: 2000 });
+    else setTimeout(done, 50);
+  });
+
 /** Fills its parent. Dots are real buttons, so the map works from the keyboard. */
 export default function NetworkMap({
   points,
@@ -45,7 +55,9 @@ export default function NetworkMap({
 
   useEffect(() => {
     let gone = false;
-    void import("maplibre-gl").then((maplibre) => {
+    void (async () => {
+      const maplibre = await import("maplibre-gl");
+      await idle();
       if (gone || !box.current) return;
       // Left alone, MapLibre looks for this file beside its own, where a bundler never puts it.
       maplibre.setWorkerUrl(
@@ -62,7 +74,7 @@ export default function NetworkMap({
       created.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       map.current = created;
       setReady(true);
-    });
+    })();
     return () => {
       gone = true;
       map.current?.remove();
