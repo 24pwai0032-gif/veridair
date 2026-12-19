@@ -1,0 +1,252 @@
+# Architecture
+
+Veridair turns raw readings from low-cost sensors into calibrated values with a known uncertainty, and tells operators which sensors to stop trusting. These diagrams describe the whole design. [What's built](#whats-built) lists what exists today.
+
+## Context
+
+Who uses Veridair, and which outside services it depends on.
+
+```mermaid
+flowchart LR
+  operator([Network operator])
+  officer([Compliance officer])
+  researcher([Researcher])
+  public([Public visitor])
+  veridair[[Veridair]]
+  openaq[(OpenAQ)]
+  meteo[(Open-Meteo)]
+  llm[(LLM provider)]
+
+  operator -->|uploads data, calibrates,<br/>handles drift alerts| veridair
+  officer -->|checks exceedances,<br/>downloads reports| veridair
+  researcher -->|uses the API| veridair
+  public -->|reads the status page| veridair
+  veridair -->|hourly readings| openaq
+  veridair -->|temperature, humidity| meteo
+  veridair -->|questions and tool results| llm
+```
+
+## Containers
+
+What runs, and how the parts talk to each other.
+
+```mermaid
+flowchart LR
+  web[Web app<br/>Next.js]
+  api[API<br/>FastAPI]
+  worker[Worker and scheduler<br/>arq]
+  ml[[veridair_ml<br/>Python library]]
+  pg[(PostgreSQL<br/>TimescaleDB, pgvector)]
+  redis[(Redis)]
+  files[(Object store<br/>uploads, models, reports)]
+  mlflow[MLflow]
+  ext[OpenAQ, Open-Meteo]
+  llm[LLM provider]
+
+  web -->|JSON and live events| api
+  api --> pg
+  api -->|cache, sessions, queue| redis
+  api -->|stores uploads| files
+  api -->|agent turns| llm
+  redis -->|jobs| worker
+  worker -->|progress| redis
+  worker --> pg
+  worker --> files
+  worker -->|logs runs| mlflow
+  worker --> ext
+  worker -.imports.-> ml
+  api -.imports.-> ml
+```
+
+## Inside the API
+
+Every route gets its workspace from one place, the request context. Routes never read a workspace id from the request body.
+
+```mermaid
+flowchart TB
+  request[Request] --> limit[Rate limit]
+  limit --> context[Request context<br/>user or API key, workspace, role]
+  context --> routers[Routers]
+  routers --> services[Services<br/>always take a workspace id]
+  services --> models[ORM models]
+  services --> standards[Standards engine]
+  models --> db[(PostgreSQL)]
+  routers --> queue[Job queue] --> redis[(Redis)]
+  routers --> events[Live events] --> redis
+  agent[Agent tools] --> services
+  agent --> guard[SQL guard] --> ro[(Read-only views)]
+```
+
+## Data model
+
+```mermaid
+erDiagram
+  workspaces ||--o{ memberships : has
+  users ||--o{ memberships : joins
+  workspaces ||--o{ api_keys : issues
+  workspaces ||--o{ sites : owns
+  sites ||--o{ sensors : hosts
+  sensors ||--o{ readings : records
+  sensors ||--o{ calibrations : "is corrected by"
+  calibrations ||--o{ calibrated_readings : produces
+  sensors ||--o{ drift_events : triggers
+  workspaces ||--o{ jobs : runs
+  jobs ||--o| datasets : ingests
+  jobs ||--o| classifier_runs : trains
+  workspaces ||--o{ reports : generates
+  workspaces ||--o{ agent_threads : holds
+  agent_threads ||--o{ agent_messages : contains
+
+  workspaces { uuid id PK
+    text slug UK
+    bool public_status }
+  sites { uuid id PK
+    uuid workspace_id FK
+    float lat
+    float lon
+    text license }
+  sensors { uuid id PK
+    uuid workspace_id FK
+    uuid site_id FK
+    text pollutant
+    text unit
+    bool is_reference }
+  readings { uuid sensor_id PK
+    timestamptz ts PK
+    float value
+    float raw_value
+    smallint quality_flag }
+  calibrations { uuid id PK
+    uuid sensor_id FK
+    uuid reference_sensor_id FK
+    jsonb model_card
+    text status }
+  calibrated_readings { uuid sensor_id PK
+    timestamptz ts PK
+    float value
+    float lo
+    float hi }
+  drift_events { uuid id PK
+    uuid sensor_id FK
+    text kind
+    float score
+    float threshold }
+```
+
+`readings` and `calibrated_readings` are hypertables. `readings_1h` and `readings_1d` are continuous aggregates of `readings`.
+
+## Upload and calibrate
+
+```mermaid
+sequenceDiagram
+  actor U as Operator
+  participant W as Web app
+  participant A as API
+  participant R as Redis
+  participant K as Worker
+  participant D as PostgreSQL
+
+  U->>W: Choose a CSV
+  W->>A: POST /v1/datasets
+  A->>D: Save dataset and job
+  A->>R: Queue the ingest job
+  A-->>W: 202 with job_id
+  W->>A: GET /v1/jobs/{id}/events
+  R->>K: Ingest job
+  K->>K: Parse, clean, flag
+  K->>D: Insert readings
+  K-->>R: Progress
+  R-->>A: Progress
+  A-->>W: Live progress events
+  U->>W: Calibrate
+  W->>A: POST /v1/sensors/{id}/calibrations
+  A->>R: Queue the calibration job
+  R->>K: Calibration job
+  K->>K: Prepare, train, validate, conformalize
+  K->>D: Save the model card and calibrated readings
+  K-->>W: Done, through Redis and the API
+```
+
+## Ask the analyst
+
+```mermaid
+sequenceDiagram
+  actor U as Operator
+  participant A as API
+  participant G as Analyst agent
+  participant L as LLM provider
+  participant T as Tools
+
+  U->>A: POST /v1/agent/chat
+  A->>G: Question and workspace
+  loop At most 6 tool calls
+    G->>L: Messages and tool list
+    L-->>G: Tool call
+    G->>T: Run it as this user
+    T-->>G: JSON result
+    G-->>U: "Queried drift events"
+  end
+  L-->>G: Answer
+  G->>G: Check each number against the tool results
+  G-->>U: Streamed answer
+```
+
+## Life of a job
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued: request accepted
+  queued --> running: worker picks it up
+  running --> running: progress
+  running --> succeeded
+  running --> failed: error, with a plain message
+  succeeded --> [*]
+  failed --> [*]
+```
+
+## Life of a calibration
+
+```mermaid
+stateDiagram-v2
+  [*] --> training
+  training --> active: passed validation
+  training --> failed
+  active --> superseded: a newer calibration takes over
+  superseded --> [*]
+  failed --> [*]
+```
+
+## Deployment
+
+```mermaid
+flowchart TB
+  user([Browser]) -->|HTTPS| web
+  subgraph host[Container host]
+    web[web]
+    api[api]
+    worker[worker]
+    migrate[migrate<br/>runs once per release]
+  end
+  subgraph data[Managed data services]
+    pg[(PostgreSQL with TimescaleDB)]
+    redis[(Redis)]
+    store[(Object storage)]
+  end
+  github[GitHub Actions] -->|tested images| host
+  web --> api
+  api --> data
+  worker --> data
+  migrate --> pg
+```
+
+## What's built
+
+| Part | State |
+|---|---|
+| Cleaning, standards, K-NN and LightGBM classification | Built and tested |
+| Database schema, accounts, tenancy, rate limits | Built |
+| Calibration, drift, uncertainty | Next, Phase 2 |
+| Sensors, ingestion, jobs, live events | Phase 3 |
+| Web app | Phase 4 |
+| Agents and reports | Phase 5 |
+| Public deployment | Phase 6 |
