@@ -61,7 +61,9 @@ export function CategoryLabel({ code }: { code: string | null | undefined }) {
   return (
     <span className="inline-flex items-center gap-2">
       <CategoryMark category={category} />
-      {category?.label ?? <span className="text-muted">No current category</span>}
+      <span className={category ? "" : "text-muted"}>
+        {category?.label ?? "No current category"}
+      </span>
     </span>
   );
 }

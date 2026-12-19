@@ -408,12 +408,12 @@ function EditSite({ site, onDone }: { site: Site; onDone: () => void }) {
       </div>
       <Field label="Time zone" hint="Days over the limit are counted in local time.">
         <Input name="timezone" list="timezones" defaultValue={site.timezone} required />
-        <datalist id="timezones">
-          {Intl.supportedValuesOf("timeZone").map((zone) => (
-            <option key={zone} value={zone} />
-          ))}
-        </datalist>
       </Field>
+      <datalist id="timezones">
+        {Intl.supportedValuesOf("timeZone").map((zone) => (
+          <option key={zone} value={zone} />
+        ))}
+      </datalist>
       {save.error && <Failure error={save.error} />}
       <Button
         type="submit"

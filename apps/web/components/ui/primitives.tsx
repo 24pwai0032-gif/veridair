@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import {
+  cloneElement,
   Component,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  type SelectHTMLAttributes,
   useEffect,
   useId,
   useRef,
-  type ComponentProps,
-  type ReactNode,
-  type SelectHTMLAttributes,
 } from "react";
 import { Icon, type IconName } from "./icons";
 
@@ -92,6 +94,7 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
   );
 }
 
+/** A labelled control. The hint is read after the name, not as part of it. */
 export function Field({
   label,
   hint,
@@ -99,14 +102,21 @@ export function Field({
 }: {
   label: string;
   hint?: ReactNode;
-  children: ReactNode;
+  children: ReactElement<{ id?: string; "aria-describedby"?: string }>;
 }) {
+  const id = useId();
   return (
-    <label className="grid gap-1.5">
-      <span className="text-xs font-medium">{label}</span>
-      {children}
-      {hint && <span className="text-muted text-xs">{hint}</span>}
-    </label>
+    <div className="grid min-w-0 gap-1.5">
+      <label htmlFor={id} className="text-xs font-medium">
+        {label}
+      </label>
+      {cloneElement(children, { id, "aria-describedby": hint ? `${id}-hint` : undefined })}
+      {hint && (
+        <span id={`${id}-hint`} className="text-muted text-xs">
+          {hint}
+        </span>
+      )}
+    </div>
   );
 }
 

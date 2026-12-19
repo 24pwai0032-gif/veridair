@@ -7,7 +7,7 @@ import { DriftList } from "@/components/sensor/drift-list";
 import { useStandard } from "@/components/ui/air";
 import { Empty, Loaded, PageHeader, Panel, Select, Skeleton } from "@/components/ui/primitives";
 import type { Schemas } from "@/lib/api/client";
-import { day, number, unitLabel } from "@/lib/format";
+import { day, number, roundUp, unitLabel } from "@/lib/format";
 import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 
@@ -87,7 +87,7 @@ function ErrorChart({ data, name }: { data: Schemas["ErrorSeriesOut"]; name: str
         type: "value",
         name: unit,
         min: 0,
-        max: (v: { max: number }) => Math.ceil(Math.max(v.max, data.threshold) * 1.15),
+        max: (v: { max: number }) => roundUp(Math.max(v.max, data.threshold) * 1.1),
         ...axis(c),
       },
       tooltip: {

@@ -140,12 +140,14 @@ jobs:
             apps/web/shots
           retention-days: 7
       - if: success() || failure()
-        run: npx playwright test
+        run: npm run e2e
         working-directory: apps/web
-      - name: Performance budgets
+      - name: Speed, with nothing else running
         if: success() || failure()
         working-directory: apps/web
-        run: node demo/budgets.mjs
+        run: |
+          npm run speed
+          node demo/budgets.mjs
       - if: failure()
         run: docker compose ps -a && docker compose logs --tail 80
       - if: failure()

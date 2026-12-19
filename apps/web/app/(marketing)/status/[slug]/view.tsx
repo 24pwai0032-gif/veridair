@@ -86,7 +86,9 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
         )}
       </div>
       <div className="bg-surface grid overflow-hidden rounded-md border lg:grid-cols-[1fr_360px]">
-        <NetworkMap points={points} className="h-72 lg:h-[440px]" />
+        <div className="h-72 lg:h-[440px]">
+          <NetworkMap points={points} theme="light" />
+        </div>
         <ul className="divide-y border-t lg:border-t-0 lg:border-l">
           {data.sites.map((site) => (
             <li key={site.name} className="px-4 py-3">

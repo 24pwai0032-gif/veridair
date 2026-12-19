@@ -77,7 +77,8 @@ test("the date range and standard stay in the link", async ({ page }) => {
   await expect(page).toHaveURL(/standard=who_aqg_2021/);
 });
 
-test("the app answers within 200 ms of a key or click", async ({ page }) => {
+// Run on its own (npm run speed): other tests on the same machine would slow it down.
+test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async ({ page }) => {
   await page.goto("/overview");
   await settled(page, /./);
   await page.evaluate(() => {

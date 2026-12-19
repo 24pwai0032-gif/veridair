@@ -72,7 +72,7 @@ export function Sensors() {
 }
 
 const GRID =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 md:grid-cols-[1.6fr_0.5fr_1.4fr_1.5fr_0.9fr_0.8fr_4.5rem]";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 md:grid-cols-[1.5fr_0.5fr_1.3fr_1.7fr_0.9fr_0.7fr_4.5rem]";
 
 function List({ sensors }: { sensors: Sensor[] }) {
   const [text, setText] = useState("");
@@ -112,7 +112,7 @@ function List({ sensors }: { sensors: Sensor[] }) {
           aria-label="State"
           value={state}
           onChange={(e) => setState(e.target.value as State)}
-          className="w-auto"
+          className="sm:w-44!"
         >
           {Object.entries(STATES).map(([key, { label }]) => (
             <option key={key} value={key}>
@@ -161,7 +161,7 @@ function List({ sensors }: { sensors: Sensor[] }) {
                 <span className="text-right md:text-left">
                   <Reading sensor={s} />
                 </span>
-                <span className="hidden truncate md:block">
+                <span className="hidden md:block">
                   <CategoryLabel code={s.category} />
                 </span>
                 <SensorState sensor={s} />

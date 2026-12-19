@@ -42,6 +42,7 @@ for (const view of VIEWS) {
     "console",
     (m) => m.type() === "error" && console.log(`${view.name} ${page.url()}: ${m.text()}`),
   );
+  page.on("response", (r) => r.status() >= 500 && console.log(`${r.status()} ${r.url()}`));
   for (const name of pages) {
     if (view.name === "light" && ["landing", "status"].includes(name)) continue;
     let path = { landing: "/", status: "/status/demo" }[name] ?? `/${name}`;
@@ -50,10 +51,16 @@ for (const view of VIEWS) {
       path = await page.locator('main a[href^="/sensors/"]').first().getAttribute("href");
     }
     await page.goto(path, { waitUntil: "load" });
-    await page.waitForTimeout(name === "login" || name === "landing" ? 500 : 2500);
+    await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {}); // map tiles
+    await page.waitForTimeout(800);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (wide > 0) console.log(`${view.name} ${name}: ${wide}px wider than the screen`);
-    await page.screenshot({ path: `${folder}/${name}-${view.name}.png`, fullPage: true });
+    // A window as tall as the page, because a full-page shot draws sticky parts half way down.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: view.width, height: Math.max(height, view.height) });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${folder}/${name}-${view.name}.png` });
+    await page.setViewportSize({ width: view.width, height: view.height });
   }
   await context.close();
 }

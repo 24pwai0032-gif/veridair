@@ -13,7 +13,8 @@
     "lint": "next typegen && eslint . && tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
-    "e2e": "playwright test",
+    "e2e": "playwright test --grep-invert @speed",
+    "speed": "playwright test --grep @speed --workers=1",
     "types": "openapi-typescript ../../docs/openapi.json -o lib/api/schema.d.ts"
   },
   "dependencies": {

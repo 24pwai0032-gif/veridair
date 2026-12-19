@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { cutOff } from "@/lib/cut-off";
 import { number, unitLabel } from "@/lib/format";
 import type { Series } from "@/lib/queries";
 import { axis, Chart, escapeHtml, Legend, tooltip, type LegendItem, type Palette } from "./chart";
@@ -79,13 +80,15 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
         splitLine: { show: false },
         axisLabel: { ...axis(c).axisLabel, show: labels },
       });
-      const value = (index: number, label: string) => ({
+      const value = (index: number, label: string, top?: number) => ({
         type: "value",
         gridIndex: index,
         name: label,
         scale: true,
+        ...(top && { max: top }),
         ...axis(c),
       });
+      const cut = visible.has("raw") ? cutOff(raw, split ? [] : [calibrated, reference]) : null;
       const plain = { type: "line", symbol: "none", connectNulls: false };
       const colored = (color: string, width: number, dash?: number[]) => ({
         lineStyle: { width, color, ...(dash && { type: dash }) },
@@ -119,7 +122,29 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
             itemStyle: { color: c.warning, borderColor: c.surface, borderWidth: 1 },
             data: raw.points
               .filter((p) => p.value != null && (p.flag === 1 || p.flag === 2))
+              .filter((p) => !cut?.tall.has(p.t))
               .map((p) => [Date.parse(p.t), p.value, p.flag]),
+          },
+          {
+            ...at,
+            type: "scatter",
+            name: "Flagged",
+            symbol: "triangle",
+            symbolSize: 9,
+            symbolOffset: [0, 6],
+            itemStyle: { color: c.warning },
+            label: {
+              show: true,
+              position: "right",
+              distance: 6,
+              offset: [0, 6],
+              color: c.muted,
+              fontSize: 11,
+              formatter: ({ value }: { value: number[] }) => `${number(value[3])}, outlier`,
+            },
+            data: raw.points
+              .filter((p) => cut?.tall.has(p.t))
+              .map((p) => [Date.parse(p.t), cut?.top, p.flag, p.value]),
           },
         );
       }
@@ -148,8 +173,8 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
           : [grid],
         xAxis: split ? [time(0, false), time(1, true)] : [time(0, true)],
         yAxis: split
-          ? [value(0, unit(calibrated ?? reference)), value(1, unit(raw))]
-          : [value(0, unit(main))],
+          ? [value(0, unit(calibrated ?? reference)), value(1, unit(raw), cut?.top)]
+          : [value(0, unit(main), cut?.top)],
         axisPointer: { link: [{ xAxisIndex: "all" }] },
         tooltip: { trigger: "axis", ...tooltip(c), formatter: describe },
         toolbox: {

@@ -130,7 +130,7 @@ function Setup({ sensors, onDone }: { sensors: Sensor[]; onDone: (run: string) =
     <Panel title="New comparison">
       <form
         key={target.id}
-        className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4"
+        className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1.2fr_1.5fr]"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -306,11 +306,16 @@ function Confusion({ report, name }: { report: Report; name: string }) {
 }
 
 function Neighbours({ rows, best }: { rows: ClassifierRun["result"]["tuning"]; best: number }) {
-  const curve = useMemo(() => {
-    const top = new Map<number, number>();
-    for (const r of rows) top.set(r.k, Math.max(top.get(r.k) ?? 0, r.macro_f1));
-    return [...top].sort((a, b) => a[0] - b[0]);
-  }, [rows]);
+  const [curve, unscaled] = useMemo(
+    () =>
+      [true, false].map((scaled) => {
+        const top = new Map<number, number>();
+        for (const r of rows)
+          if (r.scaled === scaled) top.set(r.k, Math.max(top.get(r.k) ?? 0, r.macro_f1));
+        return [...top].sort((a, b) => a[0] - b[0]);
+      }) as [[number, number][], [number, number][]],
+    [rows],
+  );
   const option = useMemo(
     () => (c: Palette) => ({
       grid: { left: 48, right: 16, top: 16, bottom: 44 },
@@ -326,12 +331,24 @@ function Neighbours({ rows, best }: { rows: ClassifierRun["result"]["tuning"]; b
       tooltip: {
         trigger: "axis",
         ...tooltip(c),
-        formatter: ([hit]: { value: [number, number] }[]) =>
-          hit ? `${hit.value[0]} neighbours<br/>Macro-F1 <b>${number(hit.value[1])}</b>` : "",
+        formatter: (hits: { seriesName: string; marker: string; value: [number, number] }[]) =>
+          [
+            `${hits[0]?.value[0]} neighbours`,
+            ...hits.map((h) => `${h.marker}${h.seriesName} <b>${number(h.value[1])}</b>`),
+          ].join("<br/>"),
       },
       series: [
         {
           type: "line",
+          name: "Unscaled",
+          data: unscaled,
+          symbol: "none",
+          lineStyle: { color: c.raw, width: 1.5, type: "dashed" },
+          itemStyle: { color: c.raw },
+        },
+        {
+          type: "line",
+          name: "Scaled",
           data: curve,
           symbol: "circle",
           symbolSize: (value: [number, number]) => (value[0] === best ? 12 : 8),
@@ -341,23 +358,39 @@ function Neighbours({ rows, best }: { rows: ClassifierRun["result"]["tuning"]; b
             show: true,
             color: c.text,
             fontSize: 11,
+            position: "top",
+            distance: 6,
             formatter: ({ value }: { value: [number, number] }) =>
               value[0] === best ? `Chosen: ${best}` : "",
           },
         },
       ],
     }),
-    [curve, best],
+    [curve, unscaled, best],
   );
   return (
     <Chart
       option={option}
       label="Macro-F1 on the tuning period for each number of neighbours"
-      legend={<p className="text-muted text-xs">Best macro-F1 on the tuning period, for each k</p>}
+      legend={
+        <div className="grid gap-1.5">
+          <p className="text-muted text-xs">Best macro-F1 on the tuning period, for each k</p>
+          <Legend
+            items={[
+              {
+                key: "scaled",
+                label: "Scaled signals, used here",
+                color: "var(--chart-calibrated)",
+              },
+              { key: "unscaled", label: "Unscaled", color: "var(--chart-raw)", dashed: true },
+            ]}
+          />
+        </div>
+      }
       exportName="K-NN neighbours"
       table={() => ({
-        head: ["Neighbours", "Macro-F1"],
-        rows: curve.map(([k, f]) => [k, number(f)]),
+        head: ["Neighbours", "Macro-F1, scaled", "Macro-F1, unscaled"],
+        rows: curve.map(([k, f], i) => [k, number(f), number(unscaled[i]?.[1])]),
       })}
     />
   );

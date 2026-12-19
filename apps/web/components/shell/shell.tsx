@@ -224,9 +224,12 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
         {/* At the bottom, so its arrival doesn't push the page down. */}
         {workspace?.data_notice && (
-          <p className="bg-surface-2 sticky bottom-14 z-10 flex items-center gap-2 border-t px-4 py-2 text-xs md:bottom-0 md:px-6">
+          <aside
+            aria-label="About this data"
+            className="bg-surface-2 sticky bottom-14 z-10 flex items-center gap-2 border-t px-4 py-2 text-xs md:bottom-0 md:px-6"
+          >
             <Icon name="info" size={14} className="text-info shrink-0" /> {workspace.data_notice}
-          </p>
+          </aside>
         )}
       </div>
 

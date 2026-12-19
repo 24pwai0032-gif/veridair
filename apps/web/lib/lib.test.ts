@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, parseEvents, unwrap } from "./api/client";
+import { cutOff } from "./cut-off";
 import { explainDrift } from "./drift";
-import { ago, number, plural } from "./format";
+import { ago, number, plural, roundUp, shortName } from "./format";
 import { safePath } from "./safe-path";
 import { resolveRange } from "./scope";
 import { linePath } from "./svg";
@@ -110,4 +111,31 @@ it("linePath breaks where a value is missing", () => {
   expect(linePath([1, 2, null, 4, undefined, 6], same, same)).toBe(
     "M0.0 1.0L1.0 2.0M3.0 4.0M5.0 6.0",
   );
+});
+
+describe("cutOff", () => {
+  const series = (...values: [number | null, number?][]) => ({
+    points: values.map(([value, flag = 0], i) => ({ t: `h${i}`, value, flag })),
+  });
+  it("cuts a lone fault far above the rest", () => {
+    const cut = cutOff(series([40], [1900, 2], [60], [50]), []);
+    expect(cut).toEqual({ top: 80, tall: new Set(["h1"]) });
+  });
+  it("keeps a pollution episode, which lasts for hours", () => {
+    expect(cutOff(series([40], [900, 2], [950, 2], [50]), [])).toBeNull();
+  });
+  it("leaves room for the other lines and their ranges", () => {
+    const calibrated = { points: [{ t: "h0", value: 300, lo: 250, hi: 350, flag: 0 }] };
+    expect(cutOff(series([40], [420, 2], [50]), [calibrated])).toBeNull();
+    expect(cutOff(undefined, [])).toBeNull();
+  });
+});
+
+describe("short labels and axes", () => {
+  it("drops the bracketed part of a standard's name", () => {
+    expect(shortName("US EPA AQI (2024 PM2.5 update)")).toBe("US EPA AQI");
+  });
+  it("ends an axis on a round number", () => {
+    expect([0, 0.07, 14.2, 66, 101, 999].map(roundUp)).toEqual([1, 0.08, 15, 80, 120, 1000]);
+  });
 });

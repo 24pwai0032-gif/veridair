@@ -3,7 +3,7 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as MapLibre, Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { useTheme } from "@/components/shell/theme";
+import { useTheme, type Theme } from "@/components/shell/theme";
 import { Skeleton } from "@/components/ui/primitives";
 
 export type MapPoint = {
@@ -21,21 +21,23 @@ const STYLE = {
   light: "https://tiles.openfreemap.org/styles/positron",
 };
 
-/** Dots are real buttons, so the map works from the keyboard. */
+/** Fills its parent. Dots are real buttons, so the map works from the keyboard. */
 export default function NetworkMap({
   points,
   onSelect,
-  className = "h-80",
+  theme: fixed,
 }: {
   points: MapPoint[];
   onSelect?: (id: string) => void;
-  className?: string;
+  theme?: Theme;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
   const markers = useRef<Marker[]>([]);
   const select = useRef(onSelect);
-  const theme = useTheme();
+  const chosen = useTheme();
+  const theme = fixed ?? chosen;
+  const firstTheme = useRef(theme);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     select.current = onSelect;
@@ -45,9 +47,13 @@ export default function NetworkMap({
     let gone = false;
     void import("maplibre-gl").then((maplibre) => {
       if (gone || !box.current) return;
+      // Left alone, MapLibre looks for this file beside its own, where a bundler never puts it.
+      maplibre.setWorkerUrl(
+        new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
+      );
       const created = new maplibre.Map({
         container: box.current,
-        style: STYLE[document.documentElement.dataset.theme === "light" ? "light" : "dark"],
+        style: STYLE[firstTheme.current],
         center: [0, 20],
         zoom: 1,
         attributionControl: { compact: true },
@@ -66,7 +72,9 @@ export default function NetworkMap({
   }, []);
 
   useEffect(() => {
-    if (ready) map.current?.setStyle(STYLE[theme]);
+    if (!ready || theme === firstTheme.current) return;
+    firstTheme.current = theme;
+    map.current?.setStyle(STYLE[theme]);
   }, [theme, ready]);
 
   useEffect(() => {
@@ -111,7 +119,7 @@ export default function NetworkMap({
   }, [places, ready]);
 
   return (
-    <div className={`relative ${className}`}>
+    <div className="relative h-full">
       {!ready && <Skeleton className="absolute inset-0" />}
       <div ref={box} className="size-full" />
     </div>
