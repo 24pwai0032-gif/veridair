@@ -116,7 +116,7 @@ def network_csv(
             frame["pollutant"], frame["unit"] = sensor.pollutant, sensor.unit
             frame["vendor"] = "Simulated"
             lost = rng.random(len(index)) < 0.02
-            outage = int(rng.integers(0, 0.7 * len(index)))  # never in the newest readings
+            outage = int(rng.integers(0, len(index) * 7 // 10))  # never in the newest readings
             lost[outage : outage + int(rng.integers(12, 48))] = True
             parts.append(frame[~lost])
     frame = pd.concat(parts)
