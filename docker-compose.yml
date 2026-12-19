@@ -1,0 +1,66 @@
+# `docker compose up` starts the core services. Add `--profile full` for everything.
+name: veridair
+
+x-api: &api
+  image: veridair-api
+  build:
+    context: .
+    dockerfile: infra/api.Dockerfile
+  environment: &api-env
+    DATABASE_URL: postgresql+asyncpg://veridair:veridair@db:5432/veridair
+    DATABASE_RO_URL: postgresql+asyncpg://veridair_ro:veridair_ro@db:5432/veridair
+    REDIS_URL: redis://redis:6379/0
+    OBJECT_STORE_PATH: /data/objects
+    WEB_ORIGIN: http://localhost:3000
+    OPENAQ_API_KEY: ${OPENAQ_API_KEY:-}
+    LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+    LLM_MODEL: ${LLM_MODEL:-}
+    LLM_API_KEY: ${LLM_API_KEY:-}
+  volumes: [objects:/data/objects]
+
+services:
+  db:
+    image: timescale/timescaledb-ha:pg16
+    environment:
+      POSTGRES_USER: veridair
+      POSTGRES_PASSWORD: veridair
+      POSTGRES_DB: veridair
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=40"]
+    ports: ["127.0.0.1:5433:5432"] # 5433, so a Postgres already on this machine is not in the way
+    volumes: [db:/home/postgres/pgdata]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U veridair -d veridair -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
+    ports: ["127.0.0.1:6380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    <<: *api
+    command: ["sh", "-c", "alembic upgrade head && python -m veridair_api.bootstrap"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *api
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/v1/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db:
+  objects:

@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.12.21"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - run: uv sync --frozen
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run python scripts/export_openapi.py --check
+      - run: uv run mypy packages/veridair_ml/src apps/api/veridair_api
+
+  ml:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - uses: actions/cache@v4
+        with: { path: data/raw, key: uci-360-v1 }
+      - run: uv sync --frozen
+      - run: uv run pytest packages --cov=veridair_ml --cov-fail-under=80
+
+  notebook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - uses: actions/cache@v4
+        with: { path: data/raw, key: uci-360-v1 }
+      - run: uv sync --frozen
+      - name: Run the graded notebook in under 3 minutes
+        run: timeout 180 uv run jupyter nbconvert --to notebook --execute --output-dir /tmp notebooks/01_course_core_knn.ipynb
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: timescale/timescaledb-ha:pg16
+        env: { POSTGRES_USER: veridair, POSTGRES_PASSWORD: veridair, POSTGRES_DB: veridair }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U veridair -h 127.0.0.1" --health-interval 3s --health-retries 40
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgresql+asyncpg://veridair:veridair@localhost:5432/veridair
+      DATABASE_RO_URL: postgresql+asyncpg://veridair_ro:veridair_ro@localhost:5432/veridair_test
+      REDIS_URL: redis://localhost:6379/15
+      VERIDAIR_REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}", enable-cache: true }
+      - run: uv sync --frozen
+      - run: uv run pytest apps/api
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait --wait-timeout 300 api
+      - run: curl --fail --silent http://localhost:8000/v1/health
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 80

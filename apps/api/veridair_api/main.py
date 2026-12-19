@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from . import __version__, errors
+from .routers import auth
+from .schemas import Health, Problem
+from .settings import get_settings
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    engine = create_async_engine(settings.database_url, pool_size=5, pool_pre_ping=True)
+    app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+    app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    try:
+        yield
+    finally:
+        await app.state.redis.aclose()
+        await engine.dispose()
+
+
+health_router = APIRouter(tags=["System"])
+
+
+@health_router.get("/health")
+async def health(request: Request) -> Health:
+    database = cache = False
+    with suppress(SQLAlchemyError, OSError):
+        async with request.app.state.sessions() as session:
+            await session.execute(text("SELECT 1"))
+        database = True
+    with suppress(RedisError, OSError):
+        cache = bool(await request.app.state.redis.ping())
+    return Health(
+        status="ok" if database and cache else "degraded",
+        database=database,
+        redis=cache,
+        version=__version__,
+    )
+
+
+def _operation_id(route: APIRoute) -> str:
+    return route.name
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="Veridair API",
+        version=__version__,
+        summary="Verified air data, from any sensor.",
+        lifespan=lifespan,
+        openapi_url="/v1/openapi.json",
+        docs_url="/docs",
+        redoc_url=None,
+        # Operation ids become function names in the generated TypeScript client.
+        generate_unique_id_function=_operation_id,
+        responses={
+            code: {"model": Problem, "content": {"application/problem+json": {}}}
+            for code in (401, 403, 404, 422, 429)
+        },
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.web_origin],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    errors.install(app)
+    for router in (health_router, auth.router):
+        app.include_router(router, prefix="/v1")
+    return app
+
+
+app = create_app()

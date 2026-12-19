@@ -3,7 +3,7 @@ name = "veridair"
 version = "0.1.0"
 description = "Verified air data, from any sensor."
 requires-python = ">=3.12,<3.13"
-dependencies = ["veridair-ml"]
+dependencies = ["veridair-ml", "veridair-api"]
 
 [dependency-groups]
 dev = [
@@ -13,6 +13,8 @@ dev = [
   "mypy>=1.18",
   "pandas-stubs>=2.2",
   "types-PyYAML>=6.0",
+  "pytest-asyncio>=1.0",
+  "asgi-lifespan>=2.1",
 ]
 notebook = ["ipykernel>=6.29", "nbconvert>=7.16", "nbformat>=5.10", "matplotlib>=3.9"]
 
@@ -25,16 +27,17 @@ default-groups = ["dev", "notebook"]
 constraint-dependencies = ["numba>=0.61", "llvmlite>=0.44"]
 
 [tool.uv.workspace]
-members = ["packages/veridair_ml"]
+members = ["packages/veridair_ml", "apps/api"]
 
 [tool.uv.sources]
 veridair-ml = { workspace = true }
+veridair-api = { workspace = true }
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
 extend-exclude = ["notebooks"]
-src = ["packages/veridair_ml/src", "apps/api", "apps/worker", "apps/agents"]
+src = ["packages/veridair_ml/src", "apps/api"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT"]
@@ -51,6 +54,9 @@ ignore_missing_imports = true
 follow_imports = "skip"
 
 [tool.pytest.ini_options]
-testpaths = ["packages", "apps", "tests"]
+testpaths = ["packages", "apps"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 addopts = "-q --import-mode=importlib"
 markers = ["uci: needs the UCI file (downloaded on first use)"]

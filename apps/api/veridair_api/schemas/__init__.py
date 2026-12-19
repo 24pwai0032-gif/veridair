@@ -1,0 +1,336 @@
+"""Request and response models. These are the source of truth for the OpenAPI contract."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+
+Pollutant = Literal["pm25", "no2", "co", "o3"]
+Unit = Literal["ug/m3", "mg/m3", "ppb", "ppm", "raw"]
+Role = Literal["owner", "editor", "viewer"]
+Resolution = Literal["raw", "1h", "1d"]
+Language = Literal["en", "ur", "ar", "es"]
+Persona = Literal["general", "sensitive_group", "outdoor_worker", "school"]
+Confidence = Literal["high", "medium", "low"]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class Schema(BaseModel):
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
+
+
+class Problem(Schema):
+    """RFC 7807 error."""
+
+    type: str = "about:blank"
+    title: str
+    status: int
+    detail: str | None = None
+    errors: list[dict[str, Any]] | None = None
+
+
+class Health(Schema):
+    status: Literal["ok", "degraded"]
+    database: bool
+    redis: bool
+    version: str
+
+
+# --- accounts -------------------------------------------------------------------------------
+
+
+class RegisterIn(Schema):
+    email: EmailStr
+    name: Name
+    password: str = Field(min_length=10, max_length=200)
+    workspace_name: Name
+
+
+class LoginIn(Schema):
+    email: EmailStr
+    password: str = Field(max_length=200)
+
+
+class WorkspaceOut(Schema):
+    id: UUID
+    name: str
+    slug: str
+    role: Role
+    public_status: bool
+
+
+class MeOut(Schema):
+    id: UUID
+    email: EmailStr
+    name: str
+    workspaces: list[WorkspaceOut]
+
+
+# --- network --------------------------------------------------------------------------------
+
+
+class SiteIn(Schema):
+    name: Name
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    timezone: str = "UTC"
+    is_reference: bool = False
+    license: str | None = None
+    attribution: str | None = None
+
+
+class SiteOut(SiteIn):
+    id: UUID
+
+
+class SensorIn(Schema):
+    site_id: UUID
+    name: Name
+    pollutant: Pollutant
+    unit: Unit
+    vendor: str | None = None
+    model: str | None = None
+    is_reference: bool = False
+
+
+class LatestReading(Schema):
+    ts: datetime
+    value: float
+    calibrated: bool
+    lo: float | None = None
+    hi: float | None = None
+
+
+class SensorOut(SensorIn):
+    id: UUID
+    site_name: str
+    status: Literal["active", "paused", "retired"]
+    online: bool
+    drifting: bool
+    latest: LatestReading | None = None
+    category: str | None = Field(None, description="Category in the requested standard")
+    calibration_id: UUID | None = None
+
+
+class SeriesPoint(Schema):
+    t: datetime
+    value: float | None
+    lo: float | None = None
+    hi: float | None = None
+    flag: int = Field(0, description="0 ok, 1 interpolated, 2 outlier, 3 missing")
+
+
+class SeriesOut(Schema):
+    sensor_id: UUID
+    unit: Unit
+    resolution: Resolution
+    calibrated: bool
+    downsampled: bool
+    points: list[SeriesPoint] = Field(max_length=2000)
+
+
+# --- jobs and ingestion ---------------------------------------------------------------------
+
+
+class JobRef(Schema):
+    job_id: UUID
+
+
+class JobOut(Schema):
+    id: UUID
+    kind: str
+    status: Literal["queued", "running", "succeeded", "failed"]
+    progress: float = Field(ge=0, le=1)
+    stage: str | None = None
+    message: str | None = None
+    result: dict[str, Any] | None = None
+    created_at: datetime
+    finished_at: datetime | None = None
+
+
+class OpenAQIn(Schema):
+    location_ids: list[int] = Field(min_length=1, max_length=20)
+    days: int = Field(90, ge=1, le=365)
+
+
+# --- calibration and drift ------------------------------------------------------------------
+
+
+class CalibrationIn(Schema):
+    reference_sensor_id: UUID
+    trained_from: datetime | None = None
+    trained_to: datetime | None = None
+    confidence: float = Field(0.9, gt=0.5, lt=1)
+
+
+class CalibrationOut(Schema):
+    id: UUID
+    sensor_id: UUID
+    reference_sensor_id: UUID
+    algorithm: str
+    status: Literal["training", "active", "superseded", "failed"]
+    model_card: dict[str, Any]
+    trained_from: datetime | None
+    trained_to: datetime | None
+    created_at: datetime
+
+
+class DriftEventOut(Schema):
+    id: UUID
+    sensor_id: UUID
+    sensor_name: str
+    site_name: str
+    detected_at: datetime
+    kind: Literal["error_drift", "input_drift"]
+    score: float
+    threshold: float
+    details: dict[str, Any]
+    acknowledged_at: datetime | None = None
+
+
+# --- standards, categories and compliance ---------------------------------------------------
+
+
+class StandardOut(Schema):
+    code: str
+    name: str
+    kind: Literal["index", "guideline", "mapping"]
+    version: str
+    source_url: str
+    source_note: str
+    verified: bool
+    categories: list[dict[str, str]]
+    pollutants: list[str]
+
+
+class CategorizeIn(Schema):
+    standard: str
+    pollutant: Pollutant
+    unit: Unit
+    averaging: str
+    values: list[float | None] = Field(min_length=1, max_length=10_000)
+    half_width: float | None = Field(
+        None, ge=0, description="Half the prediction interval, in the same unit as the values"
+    )
+
+
+class CategoryResult(Schema):
+    category: str | None
+    index: float | None
+    possible: list[str] = Field(description="Every category the interval reaches")
+    confidence: Confidence | None
+
+
+class CategorizeOut(Schema):
+    standard: str
+    results: list[CategoryResult]
+
+
+class ComplianceRow(Schema):
+    site_id: UUID
+    site_name: str
+    pollutant: Pollutant
+    averaging: str
+    limit: float
+    unit: str
+    days_with_data: int
+    exceedance_days: int
+    exceedance_days_low: int
+    exceedance_days_high: int
+    allowed_per_year: int | None
+
+
+class ComplianceDay(Schema):
+    site_id: UUID
+    pollutant: Pollutant
+    day: date
+    mean: float
+    exceeds: bool
+    certain: bool
+
+
+class ComplianceOut(Schema):
+    standard: str
+    rows: list[ComplianceRow]
+    days: list[ComplianceDay]
+
+
+# --- classifier lab -------------------------------------------------------------------------
+
+
+class ClassifierTrainIn(Schema):
+    target_sensor_id: UUID
+    feature_sensor_ids: list[UUID] = Field(min_length=1, max_length=20)
+    bands: Literal["standard", "tertile"] = "standard"
+    val_start: date
+    test_start: date
+
+
+class ClassifierRunOut(Schema):
+    id: UUID
+    target_sensor_id: UUID
+    result: dict[str, Any]
+    created_at: datetime
+
+
+# --- agents, reports and the public page ----------------------------------------------------
+
+
+class ChatIn(Schema):
+    message: str = Field(min_length=1, max_length=4000)
+    thread_id: UUID | None = None
+
+
+class AdviceIn(Schema):
+    category: str
+    pollutant: Pollutant
+    persona: Persona = "general"
+    language: Language = "en"
+
+
+class AdviceOut(Schema):
+    lines: list[str] = Field(min_length=1, max_length=4)
+    sources: list[str]
+
+
+class ReportIn(Schema):
+    period_start: date
+    period_end: date
+    language: Language = "en"
+
+
+class ReportOut(Schema):
+    id: UUID
+    period_start: date
+    period_end: date
+    language: Language
+    created_at: datetime
+
+
+class PublicSite(Schema):
+    name: str
+    lat: float
+    lon: float
+    pollutant: Pollutant | None
+    category: str | None
+    updated_at: datetime | None
+    attribution: str | None
+
+
+class PublicStatusOut(Schema):
+    workspace: str
+    standard: str
+    sites: list[PublicSite]
+
+
+class OverviewOut(Schema):
+    sensors_total: int
+    sensors_online: int
+    sensors_drifting: int
+    completeness_pct: float | None
+    exceedance_days: int
+    exceedance_days_low: int
+    exceedance_days_high: int
