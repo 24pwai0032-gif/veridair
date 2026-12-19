@@ -1,0 +1,22 @@
+code: course_3band
+name: Course bands (Low / Medium / High)
+kind: mapping
+version: "1.0"
+source_url: https://document.airnow.gov/technical-assistance-document-for-the-reporting-of-daily-air-quailty.pdf
+source_note: >-
+  A project definition, not an official index. It groups the EPA categories into three classes for
+  the course classifier (SPEC section 7.2). The URL is the source of the categories it groups.
+verified: true
+verified_on: "2026-12-19"
+categories:
+  - {code: low, label: Low, color: "#00E400"}
+  - {code: medium, label: Medium, color: "#FFFF00"}
+  - {code: high, label: High, color: "#FF7E00"}
+maps:
+  us_epa_2024:
+    good: low
+    moderate: medium
+    usg: high
+    unhealthy: high
+    very_unhealthy: high
+    hazardous: high

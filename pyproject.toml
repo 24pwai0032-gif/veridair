@@ -1,0 +1,56 @@
+[project]
+name = "veridair"
+version = "0.1.0"
+description = "Verified air data, from any sensor."
+requires-python = ">=3.12,<3.13"
+dependencies = ["veridair-ml"]
+
+[dependency-groups]
+dev = [
+  "pytest>=9.0",
+  "pytest-cov>=6.0",
+  "ruff>=0.14",
+  "mypy>=1.18",
+  "pandas-stubs>=2.2",
+  "types-PyYAML>=6.0",
+]
+notebook = ["ipykernel>=6.29", "nbconvert>=7.16", "nbformat>=5.10", "matplotlib>=3.9"]
+
+[tool.uv]
+package = false
+# Reproducible resolution. It also keeps out releases too new for Windows Smart App Control to trust.
+exclude-newer = "2026-10-01T00:00:00Z"
+default-groups = ["dev", "notebook"]
+# shap needs numba; without a floor the resolver falls back to a 2021 sdist that cannot build here.
+constraint-dependencies = ["numba>=0.61", "llvmlite>=0.44"]
+
+[tool.uv.workspace]
+members = ["packages/veridair_ml"]
+
+[tool.uv.sources]
+veridair-ml = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["notebooks"]
+src = ["packages/veridair_ml/src", "apps/api", "apps/worker", "apps/agents"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "lightgbm.*", "shap.*", "mapie.*", "evidently.*", "mlflow.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "apps", "tests"]
+addopts = "-q --import-mode=importlib"
+markers = ["uci: needs the UCI file (downloaded on first use)"]

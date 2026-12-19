@@ -1,0 +1,51 @@
+code: us_epa_2024
+name: US EPA AQI (2024 PM2.5 update)
+kind: index
+version: "2024-05-06"
+source_url: https://document.airnow.gov/technical-assistance-document-for-the-reporting-of-daily-air-quailty.pdf
+source_note: >-
+  Checked against EPA-403/B-26-003 (May 2026), Table 6, its footnote 4 (the concentrations at
+  AQI 500) and Table 2 (colours). Concentrations are truncated, not rounded, before lookup.
+verified: true
+verified_on: "2026-12-19"
+categories:
+  - {code: good, label: Good, color: "#00E400"}
+  - {code: moderate, label: Moderate, color: "#FFFF00"}
+  - {code: usg, label: Unhealthy for Sensitive Groups, color: "#FF7E00"}
+  - {code: unhealthy, label: Unhealthy, color: "#FF0000"}
+  - {code: very_unhealthy, label: Very Unhealthy, color: "#8F3F97"}
+  - {code: hazardous, label: Hazardous, color: "#7E0023"}
+pollutants:
+  pm25:
+    unit: ug/m3
+    averaging: 24h
+    decimals: 1
+    breakpoints: # [c_low, c_high, i_low, i_high, category]
+      - [0.0, 9.0, 0, 50, good]
+      - [9.1, 35.4, 51, 100, moderate]
+      - [35.5, 55.4, 101, 150, usg]
+      - [55.5, 125.4, 151, 200, unhealthy]
+      - [125.5, 225.4, 201, 300, very_unhealthy]
+      - [225.5, 325.4, 301, 500, hazardous]
+  no2:
+    unit: ppb
+    averaging: 1h
+    decimals: 0
+    breakpoints:
+      - [0, 53, 0, 50, good]
+      - [54, 100, 51, 100, moderate]
+      - [101, 360, 101, 150, usg]
+      - [361, 649, 151, 200, unhealthy]
+      - [650, 1249, 201, 300, very_unhealthy]
+      - [1250, 2049, 301, 500, hazardous]
+  co:
+    unit: ppm
+    averaging: 8h
+    decimals: 1
+    breakpoints:
+      - [0.0, 4.4, 0, 50, good]
+      - [4.5, 9.4, 51, 100, moderate]
+      - [9.5, 12.4, 101, 150, usg]
+      - [12.5, 15.4, 151, 200, unhealthy]
+      - [15.5, 30.4, 201, 300, very_unhealthy]
+      - [30.5, 50.4, 301, 500, hazardous]

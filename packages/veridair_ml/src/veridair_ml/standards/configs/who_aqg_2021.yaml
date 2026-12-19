@@ -1,0 +1,22 @@
+code: who_aqg_2021
+name: WHO Air Quality Guidelines (2021)
+kind: guideline
+version: "2021"
+source_url: https://www.ncbi.nlm.nih.gov/books/NBK574591/table/ch3.tab26/
+source_note: >-
+  Table 3.26, recommended 2021 AQG levels. Health-based reference levels, not legal limits. The
+  24-hour levels are 99th percentiles, so about 3 to 4 exceedance days a year are allowed for.
+verified: true
+verified_on: "2026-12-19"
+categories:
+  - {code: within, label: Within guideline, color: "#3FB950"}
+  - {code: exceeds, label: Above guideline, color: "#F85149"}
+guidelines:
+  pm25:
+    - {averaging: 24h, unit: ug/m3, limit: 15, allowed_exceedances_per_year: 4}
+    - {averaging: annual, unit: ug/m3, limit: 5}
+  no2:
+    - {averaging: 24h, unit: ug/m3, limit: 25, allowed_exceedances_per_year: 4}
+    - {averaging: annual, unit: ug/m3, limit: 10}
+  co:
+    - {averaging: 24h, unit: mg/m3, limit: 4, allowed_exceedances_per_year: 4}
