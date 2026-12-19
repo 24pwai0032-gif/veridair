@@ -82,7 +82,9 @@ describe("explainDrift", () => {
   const explain = (details: object) =>
     explainDrift({ kind: "error_drift", details } as Parameters<typeof explainDrift>[0]);
   it("blames the sensor only when it is off in one direction", () => {
-    expect(explain({ bias: -5, reference_mean: 20 })).toContain("25% too low");
+    expect(explain({ bias: -5, reference_mean: 20 })).toContain(
+      "When this was raised, it read about 25% too low",
+    );
     expect(explain({ bias: 5, reference_mean: 20 })).toContain("25% too high");
     expect(explain({ bias: -1, reference_mean: 20 })).toContain("not in one direction");
     expect(explain({ bias: null, reference_mean: null })).toContain("well above");

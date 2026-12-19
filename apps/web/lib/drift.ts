@@ -10,5 +10,6 @@ export function explainDrift(event: Pick<DriftEvent, "kind" | "details">): strin
   const share = Math.abs(bias) / level;
   if (share < 0.1)
     return "The error is high but not in one direction, so unusual pollution or weather is more likely than a fault.";
-  return `It reads about ${percent(share)} too ${bias < 0 ? "low" : "high"}, which points to the sensor itself.`;
+  // Measured when the alert was raised. A failing sensor has often moved further since.
+  return `When this was raised, it read about ${percent(share)} too ${bias < 0 ? "low" : "high"}. That points to the sensor itself.`;
 }

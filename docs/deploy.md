@@ -63,7 +63,7 @@ Visitors can now open `/status/demo` without signing in, or sign in as `demo@exa
 | Back up everything | `infra/backup.sh backup-$(date +%F)` |
 | Stop it, keeping the data | `docker compose down` |
 
-Copy each backup folder to another machine. It holds everyone's data, so keep it private.
+`pg_dump` warns about circular foreign keys. That is normal with TimescaleDB. Copy each backup folder to another machine. It holds everyone's data, so keep it private.
 
 `DB_PASSWORD` is fixed when the database is first created. Changing it in `.env` later locks Veridair out of its own data.
 

@@ -10,7 +10,7 @@ Low-cost air-quality sensors are everywhere, but their readings are biased, they
 
 - **Calibrates** a sensor against a reference beside it, and gives every value a 90% range.
 - **Watches for drift**, and says whether the sensor or the weather is the likely cause.
-- **Checks limits** from US EPA, the EU and WHO. It shows how many days *could* be over, not only how many look over.
+- **Checks limits** from US EPA and WHO. It shows how many days *could* be over, not only how many look over. More standards can be added as settings files.
 - **Answers questions** in plain language. Every number in an answer comes from your data, and the agent shows its steps.
 - **Makes PDF reports** in English, Spanish, Arabic and Urdu.
 - **Has a public status page** with EPA's health advice.
