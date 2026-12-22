@@ -22,13 +22,15 @@ How it stays fast:
 - The sky is drawn in a web worker at a low resolution, 20 times a second. It starts after the page has loaded.
 - 3D scenes wait for the sky, because the first use of WebGL on a page is the slow one. Their shaders compile in the background. They stop drawing when they are off screen.
 - Without a graphics card, or when the visitor prefers reduced motion, the sky and the 3D views are single still pictures.
-- Without a graphics card, those pictures redraw just after a click, so the page answers the click first.
+- Without a graphics card, those pictures redraw only after a click has been shown and there was time for the next one. On a computer with two processor cores a redraw held up that next click.
 - Panels have no blur behind them. Only the bars that content scrolls under do, and those are plain without a graphics card.
 - The 3D view fades out at its edges in its own shader, because CSS masks are slow to draw.
+- Switching theme changes every colour at once. When each button and link faded by itself, the page was redrawn about twice as many times.
 
 ## Consequences
 
 - Three.js adds 130 KB (compressed) to Overview and the landing page. Other pages don't download it.
+- On GitHub's test machine, with two processor cores and no graphics card, the slowest click of a visit took 72 ms in the middle of 21 runs and 96 ms at worst (2026-12-23). The old design took 104 ms and 288 ms on the same machine.
 - axe can't judge text over a picture. When the sky's colours change, measure the contrast again. On 2026-12-23, 1,955 pieces of text on 9 pages were measured, and all met AA.
 - Round corners that cut off their content are slow to draw the first time. In dialogs an inner box scrolls instead.
 - Graphics drivers restart, for example when a laptop wakes up, and everything drawn is lost. The sky then starts again on a new canvas, because asking for the old one back from a worker sometimes crashed the page in tests.

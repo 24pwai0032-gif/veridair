@@ -76,12 +76,13 @@ async function start(canvas: OffscreenCanvas, reduced: boolean) {
       Object.assign(shown, { haze: want.haze, day: want.day });
       draw(STILL_AT);
     };
-    // Without a graphics card a drawing holds up the screen, so the click behind it shows first.
+    // Several changes that arrive together need only one drawing.
     let later: ReturnType<typeof setTimeout> | undefined;
     changed = () => {
       later ??= setTimeout(() => {
         later = undefined;
         show();
+        tell("drawn", software);
       }, 100);
     };
     show();

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { Theme } from "@/components/shell/theme";
-import { loaded, prefersStill, wake } from "@/lib/graphics";
+import { loaded, prefersStill, quiet, wake } from "@/lib/graphics";
 import { air } from "./air";
 import type { FromPainter, ToPainter } from "./painter";
 
@@ -43,6 +43,7 @@ export function Sky({ theme }: { theme: Theme }) {
       const canvas = document.createElement("canvas");
       canvas.className = "size-full opacity-0 transition-opacity duration-1000 ease-out";
       box.current?.append(canvas);
+      let software = false;
       const painter = new Worker(new URL("./painter.ts", import.meta.url), { type: "module" });
       stop = () => {
         send.current = null;
@@ -51,8 +52,9 @@ export function Sky({ theme }: { theme: Theme }) {
       };
       painter.onmessage = ({ data }: MessageEvent<FromPainter>) => {
         wake();
-        document.documentElement.toggleAttribute("data-software", data.software);
-        if (data.sky === "drawn") canvas.style.opacity = "1";
+        software = data.software;
+        document.documentElement.toggleAttribute("data-software", software);
+        if (data.sky === "drawn") Object.assign(canvas.style, { opacity: "1", visibility: "" });
         if (data.sky !== "lost") return;
         // The graphics driver restarted, which laptops often do when they wake up. Asking for the
         // same canvas back can crash the page, so start again, less eagerly each time.
@@ -66,7 +68,12 @@ export function Sky({ theme }: { theme: Theme }) {
         { ...look(), day: latest.current, canvas: offscreen, still: prefersStill() },
         [offscreen],
       );
-      send.current = (message) => painter.postMessage(message);
+      send.current = (message) => {
+        if (!software) return painter.postMessage(message);
+        // Text of the new theme is hard to read on the old sky, so the plain one shows until then.
+        if ("day" in message) canvas.style.visibility = "hidden";
+        void quiet().then(() => painter.postMessage(message));
+      };
     };
     void loaded().then(begin);
     return () => {

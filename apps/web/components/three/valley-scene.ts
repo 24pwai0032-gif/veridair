@@ -293,7 +293,7 @@ export function createValley(
     aim = Math.min(Math.max(aim + (e.clientX - from) * 0.006, front - 1.1), front + 1.1);
     turn = aim;
     from = e.clientX;
-    stage.refresh();
+    stage.refresh(true);
   };
   const up = () => (from = null);
   box.addEventListener("pointerdown", down);

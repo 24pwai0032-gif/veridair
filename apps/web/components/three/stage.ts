@@ -1,13 +1,13 @@
 import { type Camera, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import { idle, isSoftware, prefersStill } from "@/lib/graphics";
+import { idle, isSoftware, prefersStill, quiet } from "@/lib/graphics";
 
 export type Stage = {
   scene: Scene;
   camera: PerspectiveCamera;
   /** Prepare the scene in the background, then draw it. Call once, when everything is in it. */
   start: () => void;
-  /** Draw again soon. Needed only when the scene is still. */
-  refresh: () => void;
+  /** Draw again, at once or when there is time. Needed only when the scene is still. */
+  refresh: (now?: boolean) => void;
   dispose: () => void;
 };
 
@@ -49,7 +49,7 @@ export function createStage(
   let drawn = false;
   let fits = true;
   let compiling: Promise<unknown> = Promise.resolve();
-  let later: ReturnType<typeof setTimeout> | undefined;
+  let later: Promise<void> | undefined;
   const fit = () => {
     fits = true;
     renderer.setSize(size.width, size.height, false);
@@ -98,19 +98,16 @@ export function createStage(
         renderer.domElement.addEventListener("webglcontextrestored", refresh);
       })();
     },
-    refresh() {
+    refresh(now) {
       if (!drawn) return;
-      if (!software) return refresh();
-      // Without a graphics card a drawing holds up the screen, so the click that asked for it shows
-      // its own result first.
-      later ??= setTimeout(() => {
+      if (now || !software) return refresh();
+      later ??= quiet().then(() => {
         later = undefined;
-        refresh();
-      }, 100);
+        if (!gone) refresh();
+      });
     },
     dispose() {
       gone = true;
-      clearTimeout(later);
       cancelAnimationFrame(frame);
       resized.disconnect();
       seen.disconnect();

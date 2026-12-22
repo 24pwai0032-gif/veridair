@@ -33,6 +33,15 @@ export const idle = () =>
     else setTimeout(done, 50);
   });
 
+/**
+ * Once the screen shows what a click changed, with time for another click. Without a graphics card
+ * a drawing holds up both. The second frame starts only when the first is ready to show.
+ */
+export const quiet = () =>
+  new Promise<void>((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 400))),
+  );
+
 /** Called by the sky once its worker has opened WebGL, or can't. */
 export let wake = () => {};
 const awake = new Promise<void>((done) => (wake = done));

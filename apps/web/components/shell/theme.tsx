@@ -24,6 +24,9 @@ export function ThemeToggle() {
         document.documentElement.dataset.theme = other;
         localStorage.setItem("veridair.theme", other);
         window.dispatchEvent(new Event(CHANGED));
+        // All colours change at once. Dozens of small fades would redraw the page for 150 ms more.
+        for (const fade of document.getAnimations())
+          if (fade instanceof CSSTransition) fade.finish();
       }}
     />
   );
