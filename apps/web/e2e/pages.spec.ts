@@ -209,9 +209,9 @@ test("the sky comes back after the graphics driver restarts", async ({ page, bro
   await page.goto("/overview");
   const sky = page.locator('.sky canvas[style*="opacity: 1"]');
   await sky.evaluate((canvas) => (canvas.id = "first"));
-  // Laptops often do this when they wake up.
+  // Laptops often do this when they wake up. Linux can take 6 s to notice, Windows under 0.1 s.
   await (await browser.newBrowserCDPSession()).send("Browser.crashGpuProcess");
-  await expect(page.locator("#first")).toHaveCount(0);
+  await expect(page.locator("#first")).toHaveCount(0, { timeout: 20_000 });
   await sky.waitFor();
 });
 
