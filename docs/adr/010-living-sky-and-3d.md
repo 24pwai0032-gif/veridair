@@ -30,7 +30,7 @@ How it stays fast:
 ## Consequences
 
 - Three.js adds 130 KB (compressed) to Overview and the landing page. Other pages don't download it.
-- On GitHub's test machine, with two processor cores and no graphics card, the slowest click of a visit took 72 ms in the middle of 21 runs and 96 ms at worst (2026-12-23). The old design took 104 ms and 288 ms on the same machine.
+- On GitHub's test machine, with two processor cores and no graphics card, the slowest click of a visit took 56 ms in the middle of 21 runs and 96 ms at worst (2026-12-23). The old design took 120 ms and 224 ms on the same machine.
 - axe can't judge text over a picture. When the sky's colours change, measure the contrast again. On 2026-12-23, 1,955 pieces of text on 9 pages were measured, and all met AA.
 - Round corners that cut off their content are slow to draw the first time. In dialogs an inner box scrolls instead.
 - Graphics drivers restart, for example when a laptop wakes up, and everything drawn is lost. The sky then starts again on a new canvas, because asking for the old one back from a worker sometimes crashed the page in tests.
