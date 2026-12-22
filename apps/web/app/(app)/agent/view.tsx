@@ -75,14 +75,14 @@ export function AgentPage() {
         />
         {fresh && (
           <div>
-            <h2 className="text-muted text-xs font-medium">You could ask</h2>
-            <ul className="mt-2 divide-y border-y">
+            <h2 className="px-1 text-sm font-medium">You could ask</h2>
+            <ul className="glass mt-2 divide-y overflow-hidden rounded-md">
               {suggestions.map((question) => (
                 <li key={question}>
                   <button
                     type="button"
                     onClick={() => void ask(question)}
-                    className="hover:bg-surface flex min-h-11 w-full items-center justify-between gap-3 px-1 py-2 text-left"
+                    className="hover:bg-surface-2 flex min-h-12 w-full items-center justify-between gap-3 px-5 py-2 text-left"
                   >
                     {question} <Icon name="arrow" size={16} className="text-muted" />
                   </button>
@@ -152,7 +152,7 @@ function Composer({
         event.preventDefault();
         send();
       }}
-      className="bg-surface focus-within:border-link grid rounded-md border transition-colors duration-150"
+      className="glass focus-within:border-link grid rounded-md p-2 transition-colors duration-150"
     >
       <textarea
         ref={box}
@@ -201,7 +201,7 @@ function History({ current, onNew }: { current: string | null; onNew: () => void
     onError: toastError,
   });
   return (
-    <aside aria-label="Conversations" className="min-w-0 lg:sticky lg:top-20">
+    <aside aria-label="Conversations" className="glass min-w-0 rounded-md p-4 lg:sticky lg:top-24">
       <div className="flex min-h-9 items-center justify-between gap-2">
         <h2 className="text-sm font-medium">Conversations</h2>
         {current && (

@@ -1,0 +1,113 @@
+import { type Camera, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import { isSoftware, prefersStill } from "@/lib/graphics";
+
+export type Stage = {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  /** Prepare the scene in the background, then draw it. Call once, when everything is in it. */
+  start: () => void;
+  /** Draw again soon. Needed only when the scene is still. */
+  refresh: () => void;
+  dispose: () => void;
+};
+
+type Options = {
+  fov: number;
+  /** Called before each frame with the seconds passed. Still scenes always get the same moment. */
+  onFrame: (seconds: number, camera: Camera, size: { width: number; height: number }) => void;
+  onResize?: (camera: PerspectiveCamera, width: number, height: number) => void;
+  /** Called once, after the first frame. */
+  onDrawn?: () => void;
+};
+
+/** A transparent 3D canvas that draws only while it can be seen. Null when there is no WebGL. */
+export function createStage(
+  box: HTMLElement,
+  { fov, onFrame, onResize, onDrawn }: Options,
+): Stage | null {
+  let renderer: WebGLRenderer;
+  try {
+    renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+  } catch {
+    return null;
+  }
+  // Asking for errors makes the browser finish compiling at once, which holds up the page.
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
+  const software = isSoftware(renderer.getContext());
+  const still = software || prefersStill();
+  renderer.setPixelRatio(software ? 0.75 : Math.min(devicePixelRatio, 1.75));
+  renderer.domElement.setAttribute("aria-hidden", "true");
+  renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
+  box.prepend(renderer.domElement);
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(fov, 1, 0.1, 80);
+  const size = { width: 1, height: 1 };
+  let frame = 0;
+  let visible = true;
+  let gone = false;
+  let drawn = false;
+  let compiling: Promise<unknown> = Promise.resolve();
+  const draw = (now: number) => {
+    onFrame(still ? 12 : 12 + now / 1000, camera, size);
+    renderer.render(scene, camera);
+    if (!drawn) onDrawn?.();
+    drawn = true;
+  };
+  const loop = (now: number) => {
+    draw(now);
+    frame = requestAnimationFrame(loop);
+  };
+  const refresh = () => {
+    cancelAnimationFrame(frame);
+    if (visible && !document.hidden) frame = requestAnimationFrame(still ? draw : loop);
+  };
+  const resized = new ResizeObserver(() => {
+    size.width = box.clientWidth || 1;
+    size.height = box.clientHeight || 1;
+    renderer.setSize(size.width, size.height, false);
+    camera.aspect = size.width / size.height;
+    onResize?.(camera, size.width, size.height);
+    camera.updateProjectionMatrix();
+    refresh();
+  });
+  const seen = new IntersectionObserver(([entry]) => {
+    visible = entry?.isIntersecting ?? true;
+    refresh();
+  });
+
+  return {
+    scene,
+    camera,
+    start() {
+      compiling = renderer.compileAsync(scene, camera).then(() => {
+        if (gone) return;
+        resized.observe(box);
+        seen.observe(box);
+        document.addEventListener("visibilitychange", refresh);
+      });
+    },
+    refresh: () => drawn && refresh(),
+    dispose() {
+      gone = true;
+      cancelAnimationFrame(frame);
+      resized.disconnect();
+      seen.disconnect();
+      document.removeEventListener("visibilitychange", refresh);
+      scene.traverse((node) => {
+        const { geometry, material } = node as {
+          geometry?: { dispose(): void };
+          material?: { dispose(): void };
+        };
+        geometry?.dispose();
+        material?.dispose();
+      });
+      renderer.domElement.remove();
+      // Three.js keeps asking about shaders that are still compiling, so let them finish first.
+      void compiling.finally(() => {
+        renderer.dispose();
+        renderer.forceContextLoss();
+      });
+    },
+  };
+}

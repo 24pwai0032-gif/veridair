@@ -1,4 +1,5 @@
 import { DemoWeek } from "@/components/marketing/demo-week";
+import { Stream } from "@/components/three/stream";
 import { ButtonLink } from "@/components/ui/primitives";
 import demo from "@/lib/demo-week.json";
 import { number, percent } from "@/lib/format";
@@ -38,22 +39,27 @@ const STEPS = [
 export default function Landing() {
   return (
     <main className="flex-1">
-      <section className="mx-auto max-w-6xl px-5 pt-10 pb-6 md:pt-16">
-        <h1 className="max-w-[16ch] text-2xl leading-[1.1] font-semibold tracking-tight md:text-3xl">
-          Verified air data, from any sensor.
-        </h1>
-        <p className="text-muted mt-4 max-w-[58ch] text-base">
-          Low-cost air sensors react to heat and humidity, and they fade with age. Veridair corrects
-          them against a reference, says how sure each reading is, and warns you when one can’t be
-          trusted.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <ButtonLink href="/login?new=1" variant="primary" className="h-11 px-5">
-            Start with your data
-          </ButtonLink>
-          <ButtonLink href="/status/demo" className="h-11 px-5">
-            See a public status page
-          </ButtonLink>
+      <section className="relative">
+        <Stream className="pointer-events-none absolute inset-x-0 top-28 h-[340px] md:top-10 md:h-[620px]" />
+        <div className="relative mx-auto flex min-h-[740px] max-w-6xl flex-col justify-between px-5 pt-6 pb-10 md:min-h-[690px] md:pt-10">
+          <h1 className="max-w-[12ch] text-3xl leading-[1.02] font-light md:text-5xl">
+            Verified air data, from any sensor.
+          </h1>
+          <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
+            <p className="max-w-[46ch] text-base">
+              Low-cost air sensors react to heat and humidity, and they fade with age. Veridair
+              corrects them against a reference, says how sure each reading is, and warns you when
+              one can’t be trusted.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <ButtonLink href="/login?new=1" variant="primary" className="h-12 px-6">
+                Start with your data
+              </ButtonLink>
+              <ButtonLink href="/status/demo" className="h-12 px-6">
+                See a public status page
+              </ButtonLink>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -64,30 +70,27 @@ export default function Landing() {
         <DemoWeek />
       </section>
 
-      <section className="bg-surface border-y">
-        <div className="mx-auto grid max-w-6xl md:grid-cols-3 md:divide-x">
+      <section className="mx-auto max-w-6xl px-5">
+        <div className="grid gap-5 md:grid-cols-3">
           {PROMISES.map(({ title, text, figure, meaning }) => (
-            <div
-              key={title}
-              className="border-b px-5 py-10 last:border-b-0 md:border-b-0 md:px-8 md:first:pl-5"
-            >
-              <h2 className="text-lg font-semibold">{title}</h2>
-              <p className="mt-2 max-w-[44ch]">{text}</p>
-              <p className="mt-6">
-                <span className="num text-xl font-medium">{figure}</span>
-                <span className="text-muted block">{meaning}</span>
+            <div key={title} className="glass flex flex-col justify-between gap-10 rounded-md p-6">
+              <p>
+                <span className="num text-2xl font-light whitespace-nowrap">{figure}</span>
+                <span className="text-muted mt-1 block">{meaning}</span>
               </p>
+              <div>
+                <h2 className="text-lg font-medium">{title}</h2>
+                <p className="text-muted mt-2">{text}</p>
+              </div>
             </div>
           ))}
         </div>
-        <p className="text-muted mx-auto max-w-6xl px-5 pb-6 text-xs">
-          Examples from the simulated demo network.
-        </p>
+        <p className="text-muted mt-3 text-xs">Examples from the simulated demo network.</p>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-16">
-        <h2 className="text-xl font-semibold">From raw signal to public page</h2>
-        <ol className="mt-8 grid gap-y-6 md:grid-cols-5">
+        <h2 className="text-2xl font-light">From raw signal to public page</h2>
+        <ol className="glass mt-6 grid gap-y-6 rounded-md p-6 md:grid-cols-5">
           {STEPS.map(([title, text], i) => (
             <li key={title} className="relative pl-7 md:pt-7 md:pr-5 md:pl-0">
               <span
@@ -97,14 +100,14 @@ export default function Landing() {
               />
               <span
                 aria-hidden
-                className="bg-bg border-link absolute top-1.5 left-0 size-[11px] rounded-full border-2 md:top-0"
+                className="bg-solid border-link absolute top-1.5 left-0 size-[11px] rounded-full border-2 md:top-0"
               />
               <h3 className="font-medium">{title}</h3>
               <p className="text-muted mt-1 max-w-[32ch]">{text}</p>
             </li>
           ))}
         </ol>
-        <ButtonLink href="/login?new=1" variant="primary" className="mt-12 h-11 px-5">
+        <ButtonLink href="/login?new=1" variant="primary" className="mt-8 h-12 px-6">
           Create your network
         </ButtonLink>
       </section>

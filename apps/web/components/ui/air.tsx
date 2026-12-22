@@ -23,6 +23,22 @@ export function useStandard() {
   }, [all.data, standard]);
 }
 
+/** One entry per site: its worst current category, as official indexes report it. */
+export function useSites(sensors: Sensor[]) {
+  const sites = useQuery(q.sites());
+  const { categories } = useStandard();
+  return useMemo(() => {
+    const rank = (s: Sensor) => (s.category ? (categories.get(s.category)?.rank ?? -1) : -1);
+    return (sites.data ?? []).map((site) => {
+      const here = sensors.filter((s) => s.site_id === site.id && s.status !== "retired");
+      // Between equals, prefer the sensor whose value can be trusted most.
+      const trust = (s: Sensor) => (s.is_reference ? 2 : s.calibration_id ? 1 : 0);
+      const worst = [...here].sort((a, b) => rank(b) - rank(a) || trust(b) - trust(a))[0];
+      return { site, sensors: here, worst, drifting: here.some((s) => s.drifting) };
+    });
+  }, [sites.data, sensors, categories]);
+}
+
 /** Category shapes, so the meaning survives without colour: more sides filled means worse air. */
 export function CategoryMark({
   category,
@@ -80,7 +96,9 @@ export function Reading({
   if (!latest) return <span className="text-muted">No readings</span>;
   return (
     <span className="whitespace-nowrap">
-      <span className={cx("num", large && "text-2xl font-medium")}>{number(latest.value)}</span>{" "}
+      <span className={cx("num", large && "text-3xl leading-none font-light")}>
+        {number(latest.value)}
+      </span>{" "}
       <span className="text-muted text-xs">{unitLabel(unit)}</span>
       {latest.lo != null && latest.hi != null && (
         <span className="num text-muted ml-2 text-xs">

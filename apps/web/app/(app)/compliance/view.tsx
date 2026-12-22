@@ -226,6 +226,9 @@ function Weeks({ days, look }: { days: Day[]; look: ReturnType<typeof useDayLook
     const month = new Date(d.day).toLocaleDateString("en-GB", { month: "short" });
     if (!months.has(month)) months.set(month, Math.floor(place(d.day) / 7) + 1);
   }
+  // A month with only a week or two at the start has no room for its name.
+  const [one, two] = [...months];
+  if (one && two && two[1] - one[1] < 3) months.delete(one[0]);
   return (
     <div className="overflow-x-auto pb-1">
       <div

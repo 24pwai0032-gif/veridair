@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Sky } from "@/components/sky/sky";
 import { Logo } from "@/components/ui/logo";
 import { LoginForm } from "./form";
 
@@ -8,16 +9,19 @@ export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-sm content-center gap-8 p-6">
-      <Link
-        href="/"
-        className="flex items-center gap-2.5 justify-self-start text-base font-semibold"
-      >
+    <main
+      data-theme="dark"
+      className="text-text isolate grid min-h-dvh content-center justify-items-center gap-6 p-4"
+    >
+      <Sky theme="dark" />
+      <Link href="/" className="flex items-center gap-2.5 text-base font-semibold">
         <Logo size={26} /> Veridair
       </Link>
-      <Suspense>
-        <LoginForm />
-      </Suspense>
+      <div className="glass w-full max-w-sm rounded-lg p-7">
+        <Suspense>
+          <LoginForm />
+        </Suspense>
+      </div>
     </main>
   );
 }

@@ -83,7 +83,7 @@ type Watched = Window & { slowest?: number; notes?: string[] };
 type Script = PerformanceEntry & { invoker: string; sourceURL: string };
 
 // Run on its own (npm run speed): other tests on the same machine would slow it down. It starts once
-// the map has been drawn, because loading has its own budget (demo/budgets.mjs).
+// the 3D view has been drawn, because loading has its own budget (demo/budgets.mjs).
 test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async ({ page }) => {
   await page.goto("/overview");
   await settled(page, /./);
@@ -127,10 +127,35 @@ test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async
   expect(slowest).toBeLessThan(200);
 });
 
-test("nothing moves when the visitor asks for reduced motion", async ({ browser }) => {
-  const page = await browser.newPage({ reducedMotion: "reduce", storageState: SESSION });
+test("a site can be picked in the 3D view from the keyboard", async ({ page }) => {
   await page.goto("/overview");
   await settled(page, /./);
+  const other = page.locator('[data-place][aria-pressed="false"]').first();
+  const name = (await other.getAttribute("aria-label"))!.split(":")[0]!;
+  await other.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
+});
+
+test("nothing moves when the visitor asks for reduced motion", async ({ browser }) => {
+  const page = await browser.newPage({ reducedMotion: "reduce", storageState: SESSION });
+  // The sky and the 3D view are drawn by scripts, so count the frames they ask for.
+  await page.addInitScript(() => {
+    const w = window as Window & { drawn?: number };
+    const ask = requestAnimationFrame;
+    w.drawn = 0;
+    window.requestAnimationFrame = (draw) => {
+      w.drawn!++;
+      return ask(draw);
+    };
+  });
+  await page.goto("/overview");
+  await settled(page, /./);
+  await page.locator("[data-drawn]").waitFor({ timeout: 15_000 });
+  await page.waitForTimeout(1000);
+  const frames = () => page.evaluate(() => (window as Window & { drawn?: number }).drawn!);
+  const before = await frames();
+  await page.waitForTimeout(1000);
+  expect((await frames()) - before).toBeLessThanOrEqual(2);
   const moving = await page.evaluate(
     () =>
       document.getAnimations().filter((a) => Number(a.effect?.getTiming().duration) > 10).length,

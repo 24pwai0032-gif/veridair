@@ -2,7 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { air } from "@/components/sky/air";
 import { CategoryMark } from "@/components/ui/air";
 import { Icon } from "@/components/ui/icons";
 import { Empty, Loaded, Skeleton } from "@/components/ui/primitives";
@@ -18,14 +19,21 @@ const NetworkMap = dynamic(() => import("@/components/map/network-map"), {
 
 export function PublicStatus({ slug }: { slug: string }) {
   const status = useQuery(q.publicStatus(slug));
+  const standards = useQuery(q.standards());
+  // The worst site is known only once the categories are, so the page waits for both.
+  const page = {
+    data: standards.data && status.data,
+    error: status.error ?? standards.error,
+    refetch: () => Promise.all([status.refetch(), standards.refetch()]),
+  };
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 pt-6 pb-16">
       <Loaded
-        query={status}
+        query={page}
         skeleton={
           <div className="grid gap-5">
-            <Skeleton className="h-20 w-80" />
-            <Skeleton className="h-96" />
+            <Skeleton className="h-72 max-w-2xl" />
+            <Skeleton className="h-[440px]" />
           </div>
         }
       >
@@ -46,6 +54,9 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
   const worst = [...known].sort(
     (a, b) => (categories.get(b.category!)?.rank ?? 0) - (categories.get(a.category!)?.rank ?? 0),
   )[0];
+  // This page has categories but no values, so the sky follows the category.
+  const level = worst ? (categories.get(worst.category!)?.rank ?? 0) : 0;
+  useEffect(() => air.set(Math.min(0.1 + level * 0.2, 1)), [level]);
   const points = useMemo(
     () =>
       data.sites.map((s) => {
@@ -67,30 +78,28 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
         <p className="text-muted">{data.workspace}</p>
-        <h1 className="mt-1 text-xl font-semibold md:text-2xl">
+        <h1 className="mt-1 max-w-[16ch] text-3xl leading-[1.05] font-light md:text-5xl">
           {worst ? (
-            <span className="flex flex-wrap items-baseline gap-x-3">
-              <span className="flex items-baseline gap-3">
-                <CategoryMark category={categories.get(worst.category!)} size={22} />
-                {categories.get(worst.category!)?.label ?? "Checking"}
-              </span>
-              <span className="text-muted text-base font-normal">
+            <>
+              {categories.get(worst.category!)?.label ?? "Checking"}
+              <span className="mt-4 flex items-center gap-3 text-lg leading-normal font-normal tracking-normal">
+                <CategoryMark category={categories.get(worst.category!)} size={16} />
                 at {worst.name}, the worst site now
               </span>
-            </span>
+            </>
           ) : (
             "No current readings"
           )}
         </h1>
         {data.data_notice && (
-          <p className="bg-surface-2 mt-4 inline-flex items-center gap-2 rounded-sm px-3 py-2 text-xs font-medium">
+          <p className="bg-surface-2 mt-5 inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-medium">
             <Icon name="info" size={14} className="text-info" /> {data.data_notice}
           </p>
         )}
       </div>
-      <div className="bg-surface grid overflow-hidden rounded-md border lg:grid-cols-[1fr_360px]">
+      <div className="glass grid overflow-hidden rounded-md lg:grid-cols-[1fr_360px]">
         <div className="h-72 lg:h-[440px]">
-          <NetworkMap points={points} theme="light" />
+          <NetworkMap points={points} theme="dark" />
         </div>
         <ul className="divide-y border-t lg:border-t-0 lg:border-l">
           {data.sites.map((site) => (
@@ -119,7 +128,7 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
       {worst?.category && worst.pollutant && (
         <AdvicePanel category={worst.category} pollutant={worst.pollutant} />
       )}
-      <p className="text-muted text-xs">
+      <p className="text-xs">
         Categories follow the{" "}
         {standard && (
           <a href={standard.source_url} className="underline underline-offset-2">

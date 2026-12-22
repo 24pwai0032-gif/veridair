@@ -77,7 +77,7 @@ export function AdvicePanel({
   return (
     <section
       aria-labelledby="advice"
-      className="bg-surface grid grid-cols-[minmax(0,1fr)] gap-4 rounded-md border p-4 md:p-5"
+      className="glass grid grid-cols-[minmax(0,1fr)] gap-4 rounded-md p-4 md:p-5"
       lang={language}
       dir={isRtl(language) ? "rtl" : "ltr"}
     >
@@ -100,7 +100,7 @@ export function AdvicePanel({
               onClick={() => setLanguage(code as Language)}
               className={cx(
                 "h-8 rounded-[5px] px-2.5 text-xs transition-colors duration-150",
-                code === language ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text",
+                code === language ? "bg-solid text-text shadow-sm" : "text-muted hover:text-text",
               )}
             >
               {name}

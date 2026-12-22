@@ -42,7 +42,7 @@ export function Toaster() {
           key={item.id}
           type="button"
           onClick={() => dismiss(item.id)}
-          className="bg-surface-2 pointer-events-auto flex max-w-sm animate-[rise_180ms_var(--ease-out)] items-start gap-2 rounded-md border px-3 py-2.5 text-left text-sm shadow-lg"
+          className="bg-solid pointer-events-auto flex max-w-sm animate-[rise_180ms_var(--ease-out)] items-start gap-2 rounded-md border px-3 py-2.5 text-left text-sm shadow-lg"
         >
           <Icon
             name={item.tone === "danger" ? "alert" : "check"}

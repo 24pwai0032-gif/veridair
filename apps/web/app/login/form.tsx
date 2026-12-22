@@ -37,7 +37,7 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit} className="grid gap-4">
-      <h1 className="text-xl font-semibold">{creating ? "Create your account" : "Sign in"}</h1>
+      <h1 className="text-2xl font-light">{creating ? "Create your account" : "Sign in"}</h1>
       {creating && (
         <>
           <Field label="Your name">

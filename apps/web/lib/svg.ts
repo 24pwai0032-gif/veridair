@@ -12,3 +12,15 @@ export function linePath(
     })
     .join("");
 }
+
+/** A soft line through every point. It never rises above or dips below its neighbours. */
+export function smoothPath(points: [number, number][]): string {
+  return points
+    .map(([x, y], i) => {
+      if (i === 0) return `M${x.toFixed(1)} ${y.toFixed(1)}`;
+      const [px, py] = points[i - 1]!;
+      const mid = ((px + x) / 2).toFixed(1);
+      return `C${mid} ${py.toFixed(1)} ${mid} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join("");
+}

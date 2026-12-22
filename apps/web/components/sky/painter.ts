@@ -1,0 +1,93 @@
+/**
+ * Draws the sky, inside a worker. Opening WebGL can take a second on a machine without a graphics
+ * card, and every question to the driver waits its turn, so none of it belongs on the page's thread.
+ */
+import { compiled, isSoftware } from "@/lib/graphics";
+import { FRAGMENT, VERTEX } from "./shader";
+
+type Look = { haze: number; day: number; width: number; height: number; hidden: boolean };
+/** The first message brings the canvas. Later ones bring only what changed. */
+export type ToPainter = Partial<Look> & { canvas?: OffscreenCanvas; still?: boolean };
+/** Whether there is a sky to show. */
+export type FromPainter = { drawn: boolean };
+
+const FRAME_MS = 50; // clouds are slow, so 20 frames a second is plenty
+const STILL_AT = 40; // the moment shown when nothing may move
+const want: Look = { haze: 0, day: 0, width: 1, height: 1, hidden: false };
+let changed = () => {};
+
+const tell = (drawn: boolean) => postMessage({ drawn } satisfies FromPainter);
+
+addEventListener("message", ({ data }: MessageEvent<ToPainter>) => {
+  const { canvas, still = false, ...look } = data;
+  Object.assign(want, look);
+  if (canvas) void start(canvas, still);
+  else changed();
+});
+
+async function start(canvas: OffscreenCanvas, reduced: boolean) {
+  const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false });
+  if (!gl) return tell(false);
+  canvas.addEventListener("webglcontextlost", () => tell(false));
+  const program = gl.createProgram();
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, VERTEX],
+    [gl.FRAGMENT_SHADER, FRAGMENT],
+  ] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!(await compiled(gl, program))) return tell(false);
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const corner = gl.getAttribLocation(program, "p");
+  gl.enableVertexAttribArray(corner);
+  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+  const at = (name: string) => gl.getUniformLocation(program, name);
+  const [size, time, haze, day] = [at("size"), at("time"), at("haze"), at("day")];
+
+  const still = reduced || isSoftware(gl);
+  const shown = { haze: want.haze, day: want.day };
+  const draw = (seconds: number) => {
+    // Clouds have no fine detail, so a small picture stretched over the screen looks the same.
+    const width = Math.round(Math.min(still ? 320 : 560, want.width));
+    const height = Math.round((width * want.height) / want.width);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
+    }
+    gl.uniform2f(size, width, height);
+    gl.uniform1f(time, seconds);
+    gl.uniform1f(haze, shown.haze);
+    gl.uniform1f(day, shown.day);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+
+  if (still) {
+    changed = () => {
+      Object.assign(shown, { haze: want.haze, day: want.day });
+      draw(STILL_AT);
+    };
+  } else {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const step = () => {
+      shown.haze += (want.haze - shown.haze) * 0.05;
+      shown.day += (want.day - shown.day) * 0.25;
+      draw(STILL_AT + performance.now() / 1000);
+    };
+    changed = () => {
+      if (want.hidden) {
+        clearInterval(timer);
+        timer = undefined;
+      } else timer ??= setInterval(step, FRAME_MS);
+    };
+    step();
+  }
+  changed();
+  tell(true);
+}
