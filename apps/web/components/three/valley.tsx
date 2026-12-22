@@ -94,7 +94,7 @@ export function Valley({
     <div
       ref={box}
       className={cx(
-        "relative size-full touch-pan-y select-none [&>canvas]:mask-x-from-94% [&>canvas]:mask-b-from-82%",
+        "relative size-full touch-pan-y select-none",
         flat ? "flex flex-wrap content-center gap-3" : "cursor-grab active:cursor-grabbing",
       )}
     >

@@ -22,7 +22,9 @@ How it stays fast:
 - The sky is drawn in a web worker at a low resolution, 20 times a second. It starts after the page has loaded.
 - 3D scenes wait for the sky, because the first use of WebGL on a page is the slow one. Their shaders compile in the background. They stop drawing when they are off screen.
 - Without a graphics card, or when the visitor prefers reduced motion, the sky and the 3D views are single still pictures.
-- Panels have no blur behind them. Only the bars that content scrolls under do.
+- Without a graphics card, those pictures redraw just after a click, so the page answers the click first.
+- Panels have no blur behind them. Only the bars that content scrolls under do, and those are plain without a graphics card.
+- The 3D view fades out at its edges in its own shader, because CSS masks are slow to draw.
 
 ## Consequences
 

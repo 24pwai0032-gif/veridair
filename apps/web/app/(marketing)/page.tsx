@@ -40,9 +40,9 @@ export default function Landing() {
   return (
     <main className="flex-1">
       <section className="relative">
-        <Stream className="pointer-events-none absolute inset-x-0 top-28 h-[340px] md:top-10 md:h-[620px]" />
-        <div className="relative mx-auto flex min-h-[740px] max-w-6xl flex-col justify-between px-5 pt-6 pb-10 md:min-h-[690px] md:pt-10">
-          <h1 className="max-w-[12ch] text-3xl leading-[1.02] font-light md:text-5xl">
+        <Stream className="pointer-events-none absolute inset-x-0 top-28 h-[340px] md:top-40 md:h-[420px] lg:top-10 lg:h-[620px]" />
+        <div className="relative mx-auto flex min-h-[740px] max-w-6xl flex-col justify-between px-5 pt-6 pb-10 md:min-h-[800px] lg:min-h-[690px] lg:pt-10">
+          <h1 className="max-w-[12ch] text-3xl leading-[1.02] font-light md:text-4xl lg:text-5xl">
             Verified air data, from any sensor.
           </h1>
           <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">

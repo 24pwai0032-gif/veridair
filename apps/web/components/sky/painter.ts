@@ -1,6 +1,7 @@
 /**
- * Draws the sky, inside a worker. Opening WebGL can take a second on a machine without a graphics
- * card, and every question to the driver waits its turn, so none of it belongs on the page's thread.
+ * Draws the sky, inside a worker. The first WebGL context starts the graphics driver, which takes
+ * from 300 ms to over a second, and every question to the driver waits its turn. None of that
+ * belongs on the page's thread.
  */
 import { compiled, isSoftware } from "@/lib/graphics";
 import { FRAGMENT, VERTEX } from "./shader";
@@ -8,15 +9,16 @@ import { FRAGMENT, VERTEX } from "./shader";
 type Look = { haze: number; day: number; width: number; height: number; hidden: boolean };
 /** The first message brings the canvas. Later ones bring only what changed. */
 export type ToPainter = Partial<Look> & { canvas?: OffscreenCanvas; still?: boolean };
-/** Whether there is a sky to show. */
-export type FromPainter = { drawn: boolean };
+/** Whether there is a sky to show, and whether a graphics card drew it. */
+export type FromPainter = { drawn: boolean; software: boolean };
 
 const FRAME_MS = 50; // clouds are slow, so 20 frames a second is plenty
 const STILL_AT = 40; // the moment shown when nothing may move
 const want: Look = { haze: 0, day: 0, width: 1, height: 1, hidden: false };
 let changed = () => {};
 
-const tell = (drawn: boolean) => postMessage({ drawn } satisfies FromPainter);
+const tell = (drawn: boolean, software = false) =>
+  postMessage({ drawn, software } satisfies FromPainter);
 
 addEventListener("message", ({ data }: MessageEvent<ToPainter>) => {
   const { canvas, still = false, ...look } = data;
@@ -50,7 +52,8 @@ async function start(canvas: OffscreenCanvas, reduced: boolean) {
   const at = (name: string) => gl.getUniformLocation(program, name);
   const [size, time, haze, day] = [at("size"), at("time"), at("haze"), at("day")];
 
-  const still = reduced || isSoftware(gl);
+  const software = isSoftware(gl);
+  const still = reduced || software;
   const shown = { haze: want.haze, day: want.day };
   const draw = (seconds: number) => {
     // Clouds have no fine detail, so a small picture stretched over the screen looks the same.
@@ -69,10 +72,19 @@ async function start(canvas: OffscreenCanvas, reduced: boolean) {
   };
 
   if (still) {
-    changed = () => {
+    const show = () => {
       Object.assign(shown, { haze: want.haze, day: want.day });
       draw(STILL_AT);
     };
+    // Without a graphics card a drawing holds up the screen, so the click behind it shows first.
+    let later: ReturnType<typeof setTimeout> | undefined;
+    changed = () => {
+      later ??= setTimeout(() => {
+        later = undefined;
+        show();
+      }, 100);
+    };
+    show();
   } else {
     let timer: ReturnType<typeof setInterval> | undefined;
     const step = () => {
@@ -87,7 +99,7 @@ async function start(canvas: OffscreenCanvas, reduced: boolean) {
       } else timer ??= setInterval(step, FRAME_MS);
     };
     step();
+    changed();
   }
-  changed();
-  tell(true);
+  tell(true, software);
 }

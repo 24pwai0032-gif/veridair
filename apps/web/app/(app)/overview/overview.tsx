@@ -78,7 +78,8 @@ export function Overview() {
   );
 }
 
-const HERO = "relative grid min-h-[720px] content-between gap-6 md:min-h-[690px]";
+// Tall enough for the longest category name, so picking another site moves nothing below.
+const HERO = "relative grid min-h-[880px] content-between gap-6 lg:min-h-[690px] xl:min-h-[730px]";
 
 function HeroSkeleton() {
   return (
@@ -133,14 +134,14 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
   if (!shown) return <h1 className="py-6 text-3xl font-light">No sites yet</h1>;
   return (
     <section className={HERO}>
-      <div className="pointer-events-none relative z-1 max-w-[26rem] pt-4 md:pt-8 [&_a]:pointer-events-auto">
-        <h1 className="text-3xl leading-[1.05] font-light md:text-4xl">
+      <div className="pointer-events-none relative z-1 min-h-[21.5rem] max-w-[26rem] pt-4 lg:min-h-0 lg:max-w-[15rem] lg:pt-8 xl:max-w-[26rem] [&_a]:pointer-events-auto">
+        <h1 className="text-3xl leading-[1.05] font-light xl:text-4xl">
           {category?.label ?? "No current reading"}
-          <span className="text-muted mt-2 block text-lg md:text-xl">at {shown.site.name}</span>
+          <span className="text-muted mt-2 block text-lg xl:text-xl">at {shown.site.name}</span>
         </h1>
         {sensor?.category_value != null && (
           <p className="mt-5">
-            <span className="num text-4xl leading-none font-extralight tracking-tight md:text-5xl">
+            <span className="num text-4xl leading-none font-extralight tracking-tight xl:text-5xl">
               {number(sensor.category_value)}
             </span>
             <span className="text-muted ml-2 text-base">{unitLabel(sensor.unit)}</span>
@@ -166,7 +167,7 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
           </p>
         )}
       </div>
-      <div className="relative h-80 md:absolute md:inset-x-0 md:top-0 md:left-[24%] md:h-[510px]">
+      <div className="relative h-80 md:h-96 lg:absolute lg:inset-y-0 lg:right-0 lg:left-[15rem] lg:h-[510px] xl:left-[340px]">
         <Valley places={places} picked={shown.site.id} onPick={setChosen} />
       </div>
       <div className="relative">

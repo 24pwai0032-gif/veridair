@@ -48,6 +48,7 @@ export function createStage(
   let gone = false;
   let drawn = false;
   let compiling: Promise<unknown> = Promise.resolve();
+  let later: ReturnType<typeof setTimeout> | undefined;
   const draw = (now: number) => {
     onFrame(still ? 12 : 12 + now / 1000, camera, size);
     renderer.render(scene, camera);
@@ -90,9 +91,19 @@ export function createStage(
         document.addEventListener("visibilitychange", refresh);
       })();
     },
-    refresh: () => drawn && refresh(),
+    refresh() {
+      if (!drawn) return;
+      if (!software) return refresh();
+      // Without a graphics card a drawing holds up the screen, so the click that asked for it shows
+      // its own result first.
+      later ??= setTimeout(() => {
+        later = undefined;
+        refresh();
+      }, 100);
+    },
     dispose() {
       gone = true;
+      clearTimeout(later);
       cancelAnimationFrame(frame);
       resized.disconnect();
       seen.disconnect();
@@ -106,11 +117,15 @@ export function createStage(
         material?.dispose();
       });
       renderer.domElement.remove();
-      // Three.js keeps asking about shaders that are still compiling, so let them finish first.
-      void compiling.finally(() => {
-        renderer.dispose();
-        renderer.forceContextLoss();
-      });
+      // Three.js keeps asking about shaders that are still compiling, so let them finish first. And
+      // the next page matters more than tidying up after this one.
+      void compiling
+        .catch(() => {})
+        .then(idle)
+        .then(() => {
+          renderer.dispose();
+          renderer.forceContextLoss();
+        });
     },
   };
 }

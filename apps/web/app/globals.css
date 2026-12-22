@@ -105,6 +105,11 @@
     var(--shade);
   backdrop-filter: blur(18px);
 }
+/* Blurring is slow without a graphics card, so the bars are nearly solid there. */
+[data-software] .glass-blur {
+  background: color-mix(in srgb, var(--solid) 94%, transparent);
+  backdrop-filter: none;
+}
 
 /* What the sky looks like before it is drawn, and wherever it can't be. */
 .sky {

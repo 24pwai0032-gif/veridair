@@ -96,12 +96,15 @@ export function terrain(colors: ValleyColors) {
       line: { value: new Color(colors.line) },
       ground: { value: new Color(colors.ground) },
     },
-    vertexShader: `varying vec3 spot;
-      void main(){ spot = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying vec3 spot; uniform vec3 line, ground;
+    vertexShader: `varying vec3 spot; varying vec4 clip;
+      void main(){ spot = position; clip = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = clip; }`,
+    // The ground also fades towards the edges of the picture, so turning it never shows a hard cut.
+    fragmentShader: `varying vec3 spot; varying vec4 clip; uniform vec3 line, ground;
       float mark(float v, float w){ float d = abs(fract(v - .5) - .5) / max(fwidth(v), 1e-4); return 1. - min(d / w, 1.); }
       void main(){
         ${FADE}
+        vec2 at = clip.xy / clip.w * .5 + .5;
+        fade *= smoothstep(0., .18, at.y) * smoothstep(0., .06, at.x) * smoothstep(0., .06, 1. - at.x);
         float contour = mark(spot.y * 5.5, 1.2) * smoothstep(.06, .3, spot.y);
         float grid = max(mark(spot.x, 1.), mark(spot.z, 1.)) * (1. - smoothstep(.05, .35, spot.y));
         float ink = contour * .55 + grid * .13;

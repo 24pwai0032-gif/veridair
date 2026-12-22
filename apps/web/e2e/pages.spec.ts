@@ -93,6 +93,10 @@ test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async
     w.slowest = 0;
     w.notes = [];
     const ms = Math.round;
+    const name = (at: unknown) => {
+      const target = at instanceof Element ? (at.closest("button, a") ?? at) : null;
+      return (target?.getAttribute("aria-label") ?? target?.textContent ?? "").trim().slice(0, 30);
+    };
     new PerformanceObserver((list) => {
       for (const e of list.getEntries() as PerformanceEventTiming[]) {
         w.slowest = Math.max(w.slowest!, e.duration);
@@ -101,7 +105,9 @@ test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async
           e.processingEnd - e.processingStart,
         ];
         if (e.duration >= 120 && (e as { interactionId?: number }).interactionId)
-          w.notes!.push(`${e.name}: ${e.duration} ms, waited ${ms(waited)}, worked ${ms(worked)}`);
+          w.notes!.push(
+            `${e.name} on “${name(e.target)}”: ${e.duration} ms, waited ${ms(waited)}, worked ${ms(worked)}`,
+          );
       }
     }).observe({ type: "event", durationThreshold: 16 } as PerformanceObserverInit);
     new PerformanceObserver((list) => {
@@ -127,14 +133,22 @@ test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async
   expect(slowest).toBeLessThan(200);
 });
 
-test("a site can be picked in the 3D view from the keyboard", async ({ page }) => {
-  await page.goto("/overview");
-  await settled(page, /./);
-  const other = page.locator('[data-place][aria-pressed="false"]').first();
-  const name = (await other.getAttribute("aria-label"))!.split(":")[0]!;
-  await other.press("Enter");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
-});
+for (const width of [375, 1280]) {
+  test(`sites can be picked in the 3D view from the keyboard, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/overview");
+    await settled(page, /./);
+    const below = () =>
+      page.locator("dl").evaluate((tiles) => tiles.getBoundingClientRect().top + scrollY);
+    const start = await below();
+    for (const site of await page.locator("[data-place]").all()) {
+      const name = (await site.getAttribute("aria-label"))!.split(":")[0]!;
+      await site.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
+      expect(await below(), `${name} moves what is below`).toBe(start);
+    }
+  });
+}
 
 test("nothing moves when the visitor asks for reduced motion", async ({ browser }) => {
   const page = await browser.newPage({ reducedMotion: "reduce", storageState: SESSION });

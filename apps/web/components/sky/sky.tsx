@@ -33,6 +33,7 @@ export function Sky({ theme }: { theme: Theme }) {
       const painter = new Worker(new URL("./painter.ts", import.meta.url), { type: "module" });
       painter.onmessage = ({ data }: MessageEvent<FromPainter>) => {
         canvas.style.opacity = data.drawn ? "1" : "0";
+        document.documentElement.toggleAttribute("data-software", data.software);
         wake();
       };
       painter.onerror = () => wake();
