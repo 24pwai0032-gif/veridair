@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { Theme } from "@/components/shell/theme";
-import { idle, prefersStill, wake } from "@/lib/graphics";
+import { loaded, prefersStill, wake } from "@/lib/graphics";
 import { air } from "./air";
 import type { FromPainter, ToPainter } from "./painter";
 
@@ -24,7 +24,7 @@ export function Sky({ theme }: { theme: Theme }) {
     ))
       return wake();
     const end = new AbortController();
-    void idle().then(() => {
+    void loaded().then(() => {
       if (end.signal.aborted) return;
       // A canvas can be handed over only once, so it is made here and not by React.
       const canvas = document.createElement("canvas");

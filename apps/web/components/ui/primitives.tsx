@@ -269,12 +269,13 @@ export function Dialog({
       onClose={onClose}
       onClick={(event) => event.target === event.currentTarget && onClose()}
       className={cx(
-        "bg-solid w-[min(92vw,460px)] rounded-lg border p-0 open:animate-[rise_180ms_var(--ease-out)]",
+        "bg-solid w-[min(92vw,460px)] overflow-visible rounded-lg border p-0",
         className,
       )}
     >
+      {/* This box scrolls, not the dialog. Cutting everything to round corners is slow to draw. */}
       {open && (
-        <>
+        <div className="max-h-[calc(100dvh-3rem)] overflow-y-auto">
           <header
             className={
               bare ? "sr-only" : "flex items-center justify-between border-b py-2 pr-2 pl-4"
@@ -286,7 +287,7 @@ export function Dialog({
             {!bare && <IconButton icon="close" label="Close" onClick={onClose} />}
           </header>
           {children}
-        </>
+        </div>
       )}
     </dialog>
   );

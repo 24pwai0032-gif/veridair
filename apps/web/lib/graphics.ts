@@ -5,6 +5,13 @@ export function isSoftware(gl: WebGLRenderingContext | WebGL2RenderingContext): 
   return /swiftshader|llvmpipe|software|basic render/i.test(name);
 }
 
+/** Starting WebGL slows everything else down for a moment, so let the page finish loading first. */
+export async function loaded() {
+  if (document.readyState !== "complete")
+    await new Promise((done) => addEventListener("load", done, { once: true }));
+  await idle();
+}
+
 /** Wait for a program to compile without holding up the page, where the browser can say when. */
 export async function compiled(gl: WebGLRenderingContext, program: WebGLProgram) {
   const parallel = gl.getExtension("KHR_parallel_shader_compile");

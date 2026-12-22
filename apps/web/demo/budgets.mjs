@@ -42,6 +42,13 @@ const runs = [1, 2, 3].map(() => {
     console.log(
       `Moved by ${shift.score.toFixed(3)}: ${shift.node?.snippet} ${shift.node?.selector}`,
     );
+  for (const task of audits["long-tasks"]?.details?.items ?? [])
+    console.log(
+      `Busy for ${Math.round(task.duration)} ms at ${Math.round(task.startTime)}: ${task.url}`,
+    );
+  console.log(
+    `Blocking time in this run: ${Math.round(audits["total-blocking-time"].numericValue)} ms`,
+  );
   return {
     "LCP, ms": audits["largest-contentful-paint"].numericValue,
     "Layout shift": audits["cumulative-layout-shift"].numericValue,

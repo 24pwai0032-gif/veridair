@@ -4,7 +4,7 @@
 
 Low-cost air-quality sensors are everywhere, but their readings are biased, they drift, and every country labels them differently. Veridair is a trust layer on top of them. It calibrates sensors of any brand against a reference, spots the ones going wrong, and puts readings into official categories with an honest confidence level.
 
-![The overview page, with a map of the network, days over the limit and open drift alerts](docs/screenshots/overview.png)
+![The overview page: the air now, a 3D view of the network with one glass column per site, and the past week](docs/screenshots/overview.jpg)
 
 ## What it does
 
@@ -17,8 +17,9 @@ Low-cost air-quality sensors are everywhere, but their readings are biased, they
 
 | | |
 |---|---|
-| ![A calibration compared with the reference](docs/screenshots/calibration.png) | ![Drift alerts](docs/screenshots/drift.png) |
-| ![An answer from the agent, with a chart](docs/screenshots/answer.png) | ![The public status page](docs/screenshots/status.png) |
+| ![The landing page: scattered readings pass through a bracket and leave as one line](docs/screenshots/landing.jpg) | ![The network on a street map, in the light theme](docs/screenshots/network.jpg) |
+| ![A calibration compared with the reference](docs/screenshots/calibration.jpg) | ![Drift alerts](docs/screenshots/drift.jpg) |
+| ![An answer from the agent, with a chart](docs/screenshots/answer.jpg) | ![The public status page](docs/screenshots/status.jpg) |
 
 The pictures show a simulated network around Peshawar, not real measurements.
 

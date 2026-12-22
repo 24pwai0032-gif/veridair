@@ -34,8 +34,8 @@ void main(){
   nightSky += vec3(.40,.19,.08) * sun;
   vec3 nightCloud = mix(vec3(.040,.062,.073), vec3(.330,.392,.405), lit);
   nightCloud += vec3(.42,.19,.07) * sun * (.25 + lit);
-  vec3 daySky = mix(vec3(.63,.75,.80), vec3(.88,.92,.92), low) + vec3(.10,.05,.0) * sun;
-  vec3 dayCloud = mix(vec3(.70,.77,.80), vec3(.98,.99,.99), lit);
+  vec3 daySky = mix(vec3(.66,.78,.83), vec3(.89,.93,.93), low) + vec3(.10,.05,.0) * sun;
+  vec3 dayCloud = mix(vec3(.74,.81,.84), vec3(.98,.99,.99), lit);
   vec3 color = mix(mix(nightSky, nightCloud, cover), mix(daySky, dayCloud, cover), day);
 
   float bank = noise(vec2(uv.x * 3. + time * .02, uv.y * 5. - time * .006));

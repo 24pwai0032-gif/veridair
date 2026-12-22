@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { type Theme, useTheme } from "@/components/shell/theme";
 import { cx } from "@/components/ui/primitives";
 import { number } from "@/lib/format";
-import { graphicsReady } from "@/lib/graphics";
+import { graphicsReady, idle } from "@/lib/graphics";
 import type { Place, Valley as Scene, ValleyColors } from "./valley-scene";
 
 export type ValleyPlace = Place & { name: string; label: string };
@@ -51,8 +51,10 @@ export function Valley({
   useEffect(() => {
     let gone = false;
     void (async () => {
-      const { createValley } = await import("./valley-scene");
+      const { createValley, terrain } = await import("./valley-scene");
       await graphicsReady();
+      const land = terrain(colors(latest.current.theme));
+      await idle();
       const parent = box.current;
       if (gone || !parent) return;
       const labels = new Map(
@@ -62,6 +64,7 @@ export function Valley({
         parent,
         JSON.parse(key) as Place[],
         colors(latest.current.theme),
+        land,
         (id, x, y) => {
           const label = labels.get(id);
           if (!label) return;
@@ -77,6 +80,7 @@ export function Valley({
         return setFlat(true);
       }
       made.pick(latest.current.picked);
+      made.paint(colors(latest.current.theme)); // it may have changed since the ground was made
       scene.current = made;
     })();
     return () => {

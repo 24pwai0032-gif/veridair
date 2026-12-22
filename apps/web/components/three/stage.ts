@@ -1,5 +1,5 @@
 import { type Camera, PerspectiveCamera, Scene, WebGLRenderer } from "three";
-import { isSoftware, prefersStill } from "@/lib/graphics";
+import { idle, isSoftware, prefersStill } from "@/lib/graphics";
 
 export type Stage = {
   scene: Scene;
@@ -80,12 +80,15 @@ export function createStage(
     scene,
     camera,
     start() {
-      compiling = renderer.compileAsync(scene, camera).then(() => {
+      compiling = (async () => {
+        await idle();
+        if (gone) return;
+        await renderer.compileAsync(scene, camera);
         if (gone) return;
         resized.observe(box);
         seen.observe(box);
         document.addEventListener("visibilitychange", refresh);
-      });
+      })();
     },
     refresh: () => drawn && refresh(),
     dispose() {

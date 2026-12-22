@@ -84,7 +84,8 @@ function ground(x: number, z: number) {
 
 const FADE = `float fade = 1. - smoothstep(.45, 1., length(spot.xz / vec2(8.2, 5.6)));`;
 
-function terrain(colors: ValleyColors) {
+/** Building the ground takes a while, so the caller does it in a moment of its own. */
+export function terrain(colors: ValleyColors) {
   const shape = new PlaneGeometry(20, 14, 150, 105).rotateX(-Math.PI / 2);
   const at = shape.getAttribute("position");
   for (let i = 0; i < at.count; i++) at.setY(i, ground(at.getX(i), at.getZ(i)));
@@ -201,6 +202,7 @@ export function createValley(
   box: HTMLElement,
   places: Place[],
   colors: ValleyColors,
+  land: ReturnType<typeof terrain>,
   place: (id: string, x: number, y: number) => void,
   onDrawn: () => void,
 ): Valley | null {
@@ -239,7 +241,6 @@ export function createValley(
     colors.day,
   );
   const world = new Group();
-  const land = terrain(colors);
   world.add(land, ...columns.map((c) => c.group), cloud);
 
   const front = clearest(spots);
