@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Hanken_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import { Toaster } from "@/components/ui/toast";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
+const hanken = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Veridair", template: "%s · Veridair" },
@@ -14,8 +13,8 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0b0f14" },
-    { media: "(prefers-color-scheme: light)", color: "#f5f7f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#141e22" },
+    { media: "(prefers-color-scheme: light)", color: "#d9e4e8" },
   ],
 };
 
@@ -28,7 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       data-theme="dark"
       suppressHydrationWarning
-      className={`${inter.variable} ${mono.variable} font-sans`}
+      className={`${hanken.variable} font-sans`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME }} />

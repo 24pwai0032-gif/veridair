@@ -271,6 +271,37 @@ flowchart TB
   pg & store -->|infra/backup.sh| backup[(Backup<br/>on another machine)]
 ```
 
+## Draw the sky and the 3D view
+
+What the browser does on Overview, and in which order. [ADR-010](adr/010-living-sky-and-3d.md) gives the reasons.
+
+```mermaid
+sequenceDiagram
+  participant page as Page
+  participant sky as Sky worker
+  participant gpu as Graphics driver
+  participant view as 3D view
+
+  page->>page: Load, show text and numbers
+  page->>sky: Canvas, theme and dust level
+  sky->>gpu: Open WebGL, compile
+  Note over sky,gpu: The slow part, off the page's thread
+  sky-->>page: First sky is drawn
+  page->>view: Places, values and colours
+  view->>gpu: Compile in the background
+  view-->>page: First frame, labels in place
+  alt Graphics card, and motion is welcome
+    loop While on screen
+      sky->>gpu: 20 frames a second
+      view->>gpu: Every frame
+    end
+  else No graphics card, or reduced motion
+    Note over sky,view: One still picture each
+  end
+  page->>sky: New dust level or theme
+  page->>view: Site picked or new theme
+```
+
 ## What's built
 
 | Part | State |

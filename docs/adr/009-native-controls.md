@@ -10,7 +10,7 @@ The spec names shadcn/ui for components and Motion for animation. It also sets h
 
 - Dialogs use `<dialog>`, menus use `<select>`, and the calendar uses `<input type="month">` or `<input type="date">`. The browser then handles focus, the Escape key and screen readers, and phones show their own pickers.
 - Animations are CSS transitions, switched off when the visitor prefers reduced motion.
-- Colours, spacing and type come from the spec's tokens in `apps/web/app/globals.css`.
+- Colours, spacing and type come from the tokens in `apps/web/app/tokens.css` and `globals.css`. [ADR-010](010-living-sky-and-3d.md) replaced the spec's values.
 
 ## Consequences
 

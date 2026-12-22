@@ -3,16 +3,21 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { air, hazeOf } from "@/components/sky/air";
+import { Sky } from "@/components/sky/sky";
+import { useStandard } from "@/components/ui/air";
 import { Icon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
 import { cx, Dialog, Failure, IconButton, Skeleton } from "@/components/ui/primitives";
 import { toastError } from "@/components/ui/toast";
+import { q } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useSession } from "@/lib/session";
 import { NAV } from "./nav";
 import { Palette } from "./palette";
 import { ScopeControls } from "./scope-controls";
-import { ThemeToggle } from "./theme";
+import { ThemeToggle, useTheme } from "./theme";
 
 /** Pages where a date range and a standard would change nothing. */
 const UNSCOPED = ["/agent", "/reports", "/settings"];
@@ -79,7 +84,7 @@ function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?:
               aria-current={active ? "page" : undefined}
               title={collapsed ? item.label : undefined}
               className={cx(
-                "flex h-9 items-center gap-3 rounded-sm px-2.5 text-sm transition-colors duration-150",
+                "flex h-9 items-center gap-3 rounded-full px-2.5 text-sm transition-colors duration-150",
                 active ? "bg-surface-2 text-text font-medium" : "text-muted hover:text-text",
               )}
             >
@@ -103,10 +108,10 @@ function WorkspaceSwitcher() {
       aria-label="Workspace"
       value={workspace.id}
       onChange={(event) => switchTo(event.target.value)}
-      className="hover:bg-surface-2 h-9 max-w-44 truncate rounded-sm bg-transparent px-1 text-sm font-medium"
+      className="hover:bg-surface-2 h-9 max-w-44 truncate rounded-full bg-transparent px-2 text-sm font-medium"
     >
       {workspaces.map((w) => (
-        <option key={w.id} value={w.id} className="bg-surface">
+        <option key={w.id} value={w.id}>
           {w.name}
         </option>
       ))}
@@ -123,11 +128,11 @@ function Account() {
     >
       <summary
         aria-label="Account"
-        className="text-muted hover:bg-surface-2 hover:text-text flex size-9 list-none items-center justify-center rounded-sm"
+        className="text-muted hover:bg-surface-2 hover:text-text flex size-9 list-none items-center justify-center rounded-full"
       >
         <Icon name="user" />
       </summary>
-      <div className="bg-surface absolute right-0 z-30 mt-1 w-60 rounded-md border p-1 shadow-lg">
+      <div className="bg-solid absolute right-0 z-30 mt-2 w-60 rounded-md border p-2 shadow-lg">
         <p className="truncate px-2.5 pt-2 font-medium">{user?.name}</p>
         <p className="text-muted truncate px-2.5 pb-2 text-xs">{user?.email}</p>
         <button
@@ -140,6 +145,22 @@ function Account() {
       </div>
     </details>
   );
+}
+
+/** The sky's dust follows the dustiest site, wherever you are in the app. */
+function NetworkSky() {
+  const theme = useTheme();
+  const { workspace } = useSession();
+  const { indexCode } = useStandard();
+  const { data } = useQuery({ ...q.sensors(indexCode), enabled: Boolean(workspace) });
+  const pathname = usePathname();
+  useEffect(() => {
+    const dust = data?.flatMap((s) =>
+      s.pollutant === "pm25" && s.category_value != null ? [s.category_value] : [],
+    );
+    if (dust && pathname !== "/overview") air.set(hazeOf(dust.length ? Math.max(...dust) : null));
+  }, [data, pathname]);
+  return <Sky theme={theme} />;
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -162,7 +183,8 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <div className="flex min-h-dvh">
+    <div className="isolate flex min-h-dvh">
+      <NetworkSky />
       <a
         href="#main"
         className="bg-primary text-on-primary sr-only z-50 rounded-sm px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -172,8 +194,8 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav
         aria-label="Main"
         className={cx(
-          "bg-surface sticky top-0 hidden h-dvh shrink-0 flex-col border-r p-2 transition-[width] duration-200 ease-out md:flex",
-          collapsed ? "w-[53px]" : "w-52",
+          "glass sticky top-4 my-4 ml-4 hidden h-[calc(100dvh-2rem)] shrink-0 flex-col rounded-md p-2.5 transition-[width] duration-200 ease-out md:flex",
+          collapsed ? "w-[60px]" : "w-48",
         )}
       >
         <Link
@@ -192,9 +214,9 @@ export function Shell({ children }: { children: ReactNode }) {
         />
       </nav>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-bg sticky top-0 z-20 border-b">
-          <div className="flex h-14 items-center gap-2 px-4 md:px-6">
+      <div className="flex min-w-0 flex-1 flex-col pb-18 md:pb-0">
+        <header className="glass-blur sticky top-3 z-20 mx-3 mt-3 rounded-md md:top-4 md:mx-6 md:mt-4">
+          <div className="flex h-13 items-center gap-2 pr-2 pl-4">
             <div className="flex min-w-0 flex-1 items-center">
               <WorkspaceSwitcher />
             </div>
@@ -206,17 +228,17 @@ export function Shell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={openPalette}
-              className="text-muted hover:text-text bg-surface hidden h-9 items-center gap-2 rounded-sm border px-2.5 text-sm sm:flex"
+              className="text-muted hover:text-text bg-surface-2 hidden h-9 items-center gap-2 rounded-full px-3.5 text-sm sm:flex"
             >
               <Icon name="search" size={16} /> Search
-              <kbd className="num text-xs">Ctrl K</kbd>
+              <kbd className="num font-sans text-xs">Ctrl K</kbd>
             </button>
             <IconButton icon="search" label="Search" onClick={openPalette} className="sm:hidden" />
             <ThemeToggle />
             <Account />
           </div>
           {scoped && (
-            <div className="border-t px-4 py-2 md:px-6 lg:hidden">
+            <div className="border-t px-3 py-2 lg:hidden">
               <ScopeControls />
             </div>
           )}
@@ -225,7 +247,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-24 outline-none md:px-6 md:pb-10"
+          className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-10 outline-none md:px-6"
         >
           {children}
         </main>
@@ -233,14 +255,14 @@ export function Shell({ children }: { children: ReactNode }) {
         {workspace?.data_notice && (
           <aside
             aria-label="About this data"
-            className="bg-surface-2 sticky bottom-14 z-10 flex items-center gap-2 border-t px-4 py-2 text-xs md:bottom-0 md:px-6"
+            className="glass-blur sticky bottom-20 z-10 mx-auto mb-3 flex items-center gap-2 rounded-full px-4 py-1.5 text-xs md:bottom-3"
           >
             <Icon name="info" size={14} className="text-info shrink-0" /> {workspace.data_notice}
           </aside>
         )}
       </div>
 
-      <div className="bg-surface fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] md:hidden">
+      <div className="glass-blur fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-5 rounded-md md:hidden">
         {NAV.slice(0, 5)
           .filter((n) => n.href !== "/network")
           .map((item) => (

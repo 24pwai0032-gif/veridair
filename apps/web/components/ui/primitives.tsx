@@ -19,11 +19,11 @@ export const cx = (...parts: (string | false | null | undefined)[]) =>
 
 const BUTTON = {
   primary: "bg-primary text-on-primary hover:bg-primary-hover font-medium",
-  secondary: "border bg-surface text-text hover:bg-surface-2",
+  secondary: "border bg-surface-2 text-text hover:border-text/40",
   ghost: "text-muted hover:bg-surface-2 hover:text-text",
 };
 const base =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-sm px-3 text-sm whitespace-nowrap transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center gap-2 rounded-full px-4 text-sm whitespace-nowrap transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50";
 
 type ButtonProps = ComponentProps<"button"> & { variant?: keyof typeof BUTTON; icon?: IconName };
 export function Button({
@@ -70,7 +70,7 @@ export function IconButton({
       title={label}
       {...props}
       className={cx(
-        "text-muted hover:bg-surface-2 hover:text-text inline-flex size-9 items-center justify-center rounded-sm transition-colors duration-150 disabled:opacity-50",
+        "text-muted hover:bg-surface-2 hover:text-text inline-flex size-9 items-center justify-center rounded-full transition-colors duration-150 disabled:opacity-50",
         className,
       )}
     >
@@ -80,7 +80,7 @@ export function IconButton({
 }
 
 const control =
-  "h-9 w-full rounded-sm border bg-surface px-2.5 text-sm text-text placeholder:text-muted disabled:opacity-60";
+  "h-9 w-full rounded-sm border bg-surface-2 px-3 text-sm text-text placeholder:text-muted disabled:opacity-60";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input {...props} className={cx(control, className)} />;
@@ -134,14 +134,14 @@ export function Panel({
   flush?: boolean;
 }) {
   return (
-    <section className={cx("bg-surface min-w-0 rounded-md border", className)}>
+    <section className={cx("glass min-w-0 rounded-md", className)}>
       {title && (
-        <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2">
-          <h2 className="text-sm font-medium">{title}</h2>
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-3 pb-1">
+          <h2 className="text-base font-medium">{title}</h2>
           {action}
         </header>
       )}
-      <div className={flush ? "" : "p-4"}>
+      <div className={flush ? "overflow-hidden rounded-b-md" : "p-5"}>
         <ErrorBoundary>{children}</ErrorBoundary>
       </div>
     </section>
@@ -158,10 +158,10 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-wrap items-end justify-between gap-3 pt-2 pb-3 md:pt-6">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold">{title}</h1>
-        {lead && <p className="text-muted mt-1 max-w-[68ch]">{lead}</p>}
+        <h1 className="text-2xl leading-tight font-light md:text-3xl">{title}</h1>
+        {lead && <p className="text-muted mt-2 max-w-[62ch] text-base">{lead}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
@@ -269,12 +269,13 @@ export function Dialog({
       onClose={onClose}
       onClick={(event) => event.target === event.currentTarget && onClose()}
       className={cx(
-        "bg-surface w-[min(92vw,460px)] rounded-lg border p-0 open:animate-[rise_180ms_var(--ease-out)]",
+        "bg-solid w-[min(92vw,460px)] overflow-visible rounded-lg border p-0",
         className,
       )}
     >
+      {/* This box scrolls, not the dialog. Cutting everything to round corners is slow to draw. */}
       {open && (
-        <>
+        <div className="max-h-[calc(100dvh-3rem)] overflow-y-auto">
           <header
             className={
               bare ? "sr-only" : "flex items-center justify-between border-b py-2 pr-2 pl-4"
@@ -286,7 +287,7 @@ export function Dialog({
             {!bare && <IconButton icon="close" label="Close" onClick={onClose} />}
           </header>
           {children}
-        </>
+        </div>
       )}
     </dialog>
   );
@@ -361,7 +362,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="bg-surface-2 inline-flex rounded-sm p-0.5">
+    <div role="group" aria-label={label} className="bg-surface-2 inline-flex rounded-full p-0.5">
       {options.map((option) => (
         <button
           key={option.value}
@@ -369,10 +370,8 @@ export function Segmented<T extends string>({
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={cx(
-            "inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-xs transition-colors duration-150",
-            option.value === value
-              ? "bg-surface text-text shadow-sm"
-              : "text-muted hover:text-text",
+            "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs transition-colors duration-150",
+            option.value === value ? "bg-solid text-text shadow-sm" : "text-muted hover:text-text",
           )}
         >
           {option.icon && <Icon name={option.icon} size={14} />}

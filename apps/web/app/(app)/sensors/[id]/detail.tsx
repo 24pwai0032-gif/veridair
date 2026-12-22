@@ -63,7 +63,7 @@ function Detail({ sensor }: { sensor: Sensor }) {
         )}
       </PageHeader>
 
-      <div className="bg-surface flex flex-wrap items-center gap-x-10 gap-y-2 rounded-md border px-4 py-3">
+      <div className="glass flex flex-wrap items-center gap-x-10 gap-y-3 rounded-md px-5 py-4">
         <Reading sensor={sensor} large />
         <CategoryNow sensor={sensor} />
         <SensorState sensor={sensor} />

@@ -114,7 +114,7 @@ function Steps({ steps }: { steps: Live["steps"] }) {
         ))}
       </ul>
       {shown?.display && (
-        <div className="bg-surface min-w-0 rounded-md border px-3 py-2">
+        <div className="glass min-w-0 rounded-md px-3 py-2">
           <StepDisplay display={shown.display} />
         </div>
       )}

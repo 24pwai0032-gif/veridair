@@ -5,6 +5,7 @@ import type { Map as MapLibre, Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { useTheme, type Theme } from "@/components/shell/theme";
 import { Skeleton } from "@/components/ui/primitives";
+import { graphicsReady, idle } from "@/lib/graphics";
 
 export type MapPoint = {
   id: string;
@@ -20,16 +21,6 @@ const STYLE = {
   dark: "https://tiles.openfreemap.org/styles/dark",
   light: "https://tiles.openfreemap.org/styles/positron",
 };
-
-/**
- * Starting a map or changing its colours takes a moment, longer without a graphics card. Waiting
- * for a quiet one lets clicks and keys go first.
- */
-const idle = () =>
-  new Promise<void>((done) => {
-    if ("requestIdleCallback" in window) requestIdleCallback(() => done(), { timeout: 2000 });
-    else setTimeout(done, 50);
-  });
 
 /** Fills its parent. Dots are real buttons, so the map works from the keyboard. */
 export default function NetworkMap({
@@ -57,7 +48,7 @@ export default function NetworkMap({
     let gone = false;
     void (async () => {
       const maplibre = await import("maplibre-gl");
-      await idle();
+      await graphicsReady();
       if (gone || !box.current) return;
       // Left alone, MapLibre looks for this file beside its own, where a bundler never puts it.
       maplibre.setWorkerUrl(

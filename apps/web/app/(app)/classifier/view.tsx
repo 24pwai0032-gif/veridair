@@ -265,7 +265,7 @@ function Confusion({ report, name }: { report: Report; name: string }) {
           min: 0,
           max: 1,
           dimension: 2,
-          inRange: { color: [c.surface2, c.calibrated] },
+          inRange: { color: [c.surface2, c.heat] },
         },
         tooltip: {
           ...tooltip(c),

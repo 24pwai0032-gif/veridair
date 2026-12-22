@@ -16,7 +16,8 @@ export type Palette = Record<
   | "raw"
   | "danger"
   | "warning"
-  | "link",
+  | "link"
+  | "heat",
   string
 >;
 
@@ -27,14 +28,15 @@ function palette(): Palette {
     text: read("--text"),
     muted: read("--muted"),
     border: read("--border"),
-    surface: read("--surface"),
-    surface2: read("--surface-2"),
+    surface: read("--solid"),
+    surface2: read("--solid-2"),
     calibrated: read("--chart-calibrated"),
     reference: read("--chart-reference"),
     raw: read("--chart-raw"),
     danger: read("--danger"),
     warning: read("--warning"),
     link: read("--link"),
+    heat: read("--chart-heat"),
   };
 }
 
@@ -94,7 +96,11 @@ export function Chart({
     const colors = palette();
     chart.current.setOption(
       {
-        textStyle: { fontFamily: "var(--font-inter), system-ui, sans-serif", color: colors.muted },
+        // A canvas can't read CSS variables, so it is given the resolved name.
+        textStyle: {
+          fontFamily: getComputedStyle(document.body).fontFamily,
+          color: colors.muted,
+        },
         // Lines draw in once. After that, updates are instant.
         animation: !drawn.current && !still(),
         animationDuration: 600,
@@ -158,7 +164,7 @@ function DataTable({
     <div className={cx("overflow-auto", className)} tabIndex={0}>
       <table className="w-full text-left text-xs">
         <caption className="sr-only">{label}</caption>
-        <thead className="bg-surface text-muted sticky top-0">
+        <thead className="bg-solid text-muted sticky top-0">
           <tr>
             {table.head.map((h) => (
               <th key={h} scope="col" className="py-1.5 pr-4 font-medium">

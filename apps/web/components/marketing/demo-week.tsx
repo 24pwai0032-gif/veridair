@@ -50,7 +50,7 @@ export function DemoWeek() {
   };
 
   return (
-    <figure className="bg-surface rounded-md border">
+    <figure className="glass rounded-md">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <Segmented
           label="Show the week"

@@ -60,7 +60,10 @@ for (const view of VIEWS) {
       await page.getByRole("button", { name: QUESTIONS[3], exact: true }).click();
       await page.getByText("Its highest hour was").waitFor();
     }
-    await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {}); // map tiles
+    if (["overview", "network", "status"].includes(name))
+      await page.locator("[data-drawn]").waitFor({ timeout: 20_000 }); // the map or the 3D view
+    await page.locator('.sky canvas[style*="opacity: 1"]').waitFor({ timeout: 20_000 });
+    await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(800);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (wide > 0) console.log(`${view.name} ${name}: ${wide}px wider than the screen`);

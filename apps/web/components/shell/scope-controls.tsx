@@ -8,7 +8,7 @@ import { q } from "@/lib/queries";
 import { PRESETS, useScope } from "@/lib/scope";
 
 const select =
-  "h-9 min-w-0 flex-1 truncate rounded-sm border bg-surface px-2 text-sm lg:w-44 lg:flex-none";
+  "h-9 min-w-0 flex-1 truncate rounded-full bg-surface-2 px-3 text-sm lg:w-44 lg:flex-none";
 
 export function ScopeControls() {
   const { range, standard, set } = useScope();

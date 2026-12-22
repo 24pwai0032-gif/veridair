@@ -1,9 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRef, useState, type DragEvent } from "react";
-import { useStandard } from "@/components/ui/air";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState, type DragEvent } from "react";
+import { useSites, useStandard } from "@/components/ui/air";
 import {
   Badge,
   Button,
@@ -26,9 +28,14 @@ import { toast } from "@/components/ui/toast";
 import { api, unwrap } from "@/lib/api/client";
 import { plural } from "@/lib/format";
 import { useJob } from "@/lib/jobs";
-import { DATA_KEYS, q, type Site } from "@/lib/queries";
+import { DATA_KEYS, q, type Sensor, type Site } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useCanEdit } from "@/lib/session";
+
+const NetworkMap = dynamic(() => import("@/components/map/network-map"), {
+  ssr: false,
+  loading: () => <Skeleton className="size-full" />,
+});
 
 const MAX_MB = 50;
 const EXAMPLE = `timestamp,sensor,value,pollutant,unit,site,lat,lon,reference,temp_c,rh_pct
@@ -41,14 +48,44 @@ export function NetworkPage() {
   return (
     <div className="grid gap-5">
       <PageHeader title="Network" lead="Where your sensors are, and how their readings arrive." />
+      <Sites />
       {canEdit && (
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <Upload />
           <OpenAQ />
         </div>
       )}
-      <Sites />
     </div>
+  );
+}
+
+const NONE: Sensor[] = [];
+
+function SiteMap({ sensors }: { sensors: Sensor[] }) {
+  const sites = useSites(sensors);
+  const { categories } = useStandard();
+  const { href } = useScope();
+  const router = useRouter();
+  const points = useMemo(
+    () =>
+      sites
+        .filter(({ site }) => site.lat !== 0 || site.lon !== 0)
+        .map(({ site, worst, drifting }) => {
+          const category = worst?.category ? categories.get(worst.category) : undefined;
+          return {
+            id: worst?.id ?? "",
+            name: site.name,
+            lat: site.lat,
+            lon: site.lon,
+            color: category?.color ?? null,
+            label: `${category?.label ?? "no current category"}${drifting ? ", a sensor is drifting" : ""}`,
+            alert: drifting,
+          };
+        }),
+    [sites, categories],
+  );
+  return (
+    <NetworkMap points={points} onSelect={(id) => id && router.push(href(`/sensors/${id}`))} />
   );
 }
 
@@ -286,52 +323,57 @@ function Sites() {
       <Loaded query={sites} skeleton={<Skeleton className="m-4 h-48" />}>
         {(list) =>
           list.length ? (
-            <ul className="divide-y">
-              {list.map((site) => {
-                const here = sensors.data?.filter((s) => s.site_id === site.id) ?? [];
-                return (
-                  <li key={site.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="font-medium">{site.name}</p>
-                      <p className="text-muted text-xs">
-                        <span className="num">
-                          {site.lat.toFixed(4)}, {site.lon.toFixed(4)}
-                        </span>{" "}
-                        · {site.timezone}
-                        {site.license && ` · ${site.license}`}
-                        {site.attribution && ` · ${site.attribution}`}
-                      </p>
-                      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                        {here.map((s) => (
-                          <Link
-                            key={s.id}
-                            href={href(`/sensors/${s.id}`)}
-                            className="text-link hover:underline"
-                          >
-                            {s.name}
-                          </Link>
-                        ))}
-                        {!here.length && sensors.data && (
-                          <span className="text-muted">{plural(0, "sensor")}</span>
+            <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
+              <div className="h-72 overflow-hidden lg:h-auto lg:min-h-[420px] lg:rounded-bl-md">
+                <SiteMap sensors={sensors.data ?? NONE} />
+              </div>
+              <ul className="divide-y lg:border-l">
+                {list.map((site) => {
+                  const here = sensors.data?.filter((s) => s.site_id === site.id) ?? [];
+                  return (
+                    <li key={site.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="font-medium">{site.name}</p>
+                        <p className="text-muted text-xs">
+                          <span className="num">
+                            {site.lat.toFixed(4)}, {site.lon.toFixed(4)}
+                          </span>{" "}
+                          · {site.timezone}
+                          {site.license && ` · ${site.license}`}
+                          {site.attribution && ` · ${site.attribution}`}
+                        </p>
+                        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                          {here.map((s) => (
+                            <Link
+                              key={s.id}
+                              href={href(`/sensors/${s.id}`)}
+                              className="text-link hover:underline"
+                            >
+                              {s.name}
+                            </Link>
+                          ))}
+                          {!here.length && sensors.data && (
+                            <span className="text-muted">{plural(0, "sensor")}</span>
+                          )}
+                        </p>
+                        {site.lat === 0 && site.lon === 0 && (
+                          <Badge tone="warning" icon="alert">
+                            No position yet
+                          </Badge>
                         )}
-                      </p>
-                      {site.lat === 0 && site.lon === 0 && (
-                        <Badge tone="warning" icon="alert">
-                          No position yet
-                        </Badge>
+                      </div>
+                      {canEdit && (
+                        <IconButton
+                          icon="edit"
+                          label={`Edit ${site.name}`}
+                          onClick={() => setEditing(site)}
+                        />
                       )}
-                    </div>
-                    {canEdit && (
-                      <IconButton
-                        icon="edit"
-                        label={`Edit ${site.name}`}
-                        onClick={() => setEditing(site)}
-                      />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           ) : (
             <div className="px-4">
               <Empty title="No sites yet">

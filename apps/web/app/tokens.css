@@ -1,45 +1,62 @@
-/* Design tokens from SPEC section 9.2. The light values keep the same roles at AA contrast. */
+/* Design tokens (ADR-010). Night is a storm with embers on the horizon, day is thin overcast.
+   Surfaces are see-through, so the sky shows. Use --solid for anything that floats over content. */
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f5f7f8;
-  --surface: #ffffff;
-  --surface-2: #ebeff2;
-  --border: #d3dbe1;
-  --text: #121920;
-  --muted: #53616e;
-  --primary: #3dd6b5;
-  --primary-hover: #2bbe9f;
-  --on-primary: #06201a;
-  --link: #08735f;
-  --success: #1a7f37;
-  --warning: #8a5a00;
-  --danger: #c4262e;
-  --info: #0b62c4;
-  --chart-calibrated: #0b8a72;
-  --chart-reference: #4c63d9;
-  --chart-raw: #8a97a3;
-  --ring: #08735f;
+  --bg: #d9e4e8;
+  --surface: rgb(255 255 255 / 0.6);
+  --surface-2: rgb(16 44 54 / 0.08);
+  --border: rgb(16 44 54 / 0.16);
+  --edge: rgb(255 255 255 / 0.85);
+  --solid: #f4f8f9;
+  --solid-2: #e2eaed;
+  --text: #11222a;
+  --muted: #30444d;
+  --primary: #14272f;
+  --primary-hover: #25414c;
+  --on-primary: #f3f8f9;
+  --link: #0a5964;
+  --success: #115023;
+  --warning: #7a4d00;
+  --danger: #b0231e;
+  --info: #0b559f;
+  --chart-calibrated: #0c7580;
+  --chart-reference: #b2511a;
+  --chart-raw: #6a7d86;
+  --chart-heat: #8fcbd1;
+  --ring: #0a5964;
+  --glow: #0c7580;
+  --terrain: #b9ccd1;
+  --terrain-line: #2c5661;
+  --shade: 0 18px 50px rgb(30 60 72 / 0.12);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0f14;
-  --surface: #11161d;
-  --surface-2: #161c25;
-  --border: #232b36;
-  --text: #e6edf3;
-  --muted: #8b98a5;
-  --primary: #3dd6b5;
-  --primary-hover: #2bbe9f;
-  --on-primary: #06201a;
-  --link: #3dd6b5;
-  --success: #3fb950;
-  --warning: #d29922;
-  --danger: #f85149;
-  --info: #58a6ff;
-  --chart-calibrated: #22ad90;
-  --chart-reference: #5f7fea;
-  --chart-raw: #7d8995;
-  --ring: #7c9cff;
+  --bg: #141e22;
+  --surface: rgb(13 21 25 / 0.52);
+  --surface-2: rgb(222 240 243 / 0.1);
+  --border: rgb(222 240 243 / 0.15);
+  --edge: rgb(235 247 249 / 0.22);
+  --solid: #1a262b;
+  --solid-2: #26353b;
+  --text: #f2f6f6;
+  --muted: #b4c2c7;
+  --primary: #eef5f5;
+  --primary-hover: #ffffff;
+  --on-primary: #111c20;
+  --link: #a3e4e8;
+  --success: #82dba0;
+  --warning: #f0c36f;
+  --danger: #ff9486;
+  --info: #a0ceff;
+  --chart-calibrated: #7fdde2;
+  --chart-reference: #f2b386;
+  --chart-raw: #8d9da5;
+  --chart-heat: #2b6e78;
+  --ring: #a3e4e8;
+  --glow: #ffffff;
+  --terrain: #10191d;
+  --terrain-line: #a9c6cb;
+  --shade: 0 24px 60px rgb(0 0 0 / 0.28);
 }
