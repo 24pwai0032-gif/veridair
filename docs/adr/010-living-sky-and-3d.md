@@ -31,4 +31,5 @@ How it stays fast:
 - Three.js adds 130 KB (compressed) to Overview and the landing page. Other pages don't download it.
 - axe can't judge text over a picture. When the sky's colours change, measure the contrast again. On 2026-12-23, 1,955 pieces of text on 9 pages were measured, and all met AA.
 - Round corners that cut off their content are slow to draw the first time. In dialogs an inner box scrolls instead.
+- Graphics drivers restart, for example when a laptop wakes up, and everything drawn is lost. The sky then starts again on a new canvas, because asking for the old one back from a worker sometimes crashed the page in tests.
 - PDF reports keep their own plain style, because they are printed.

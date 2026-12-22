@@ -24,43 +24,56 @@ export function Sky({ theme }: { theme: Theme }) {
     ))
       return wake();
     const end = new AbortController();
-    void loaded().then(() => {
+    const look = () => ({
+      haze: air.get(),
+      width: innerWidth,
+      height: innerHeight,
+      hidden: document.hidden,
+    });
+    const update = () => send.current?.(look());
+    const unsubscribe = air.subscribe(update);
+    addEventListener("resize", update, { signal: end.signal });
+    document.addEventListener("visibilitychange", update, { signal: end.signal });
+
+    let stop = () => {};
+    let wait = 1000;
+    const begin = () => {
       if (end.signal.aborted) return;
       // A canvas can be handed over only once, so it is made here and not by React.
       const canvas = document.createElement("canvas");
       canvas.className = "size-full opacity-0 transition-opacity duration-1000 ease-out";
       box.current?.append(canvas);
       const painter = new Worker(new URL("./painter.ts", import.meta.url), { type: "module" });
+      stop = () => {
+        send.current = null;
+        painter.terminate();
+        canvas.remove();
+      };
       painter.onmessage = ({ data }: MessageEvent<FromPainter>) => {
-        canvas.style.opacity = data.drawn ? "1" : "0";
-        document.documentElement.toggleAttribute("data-software", data.software);
         wake();
+        document.documentElement.toggleAttribute("data-software", data.software);
+        if (data.sky === "drawn") canvas.style.opacity = "1";
+        if (data.sky !== "lost") return;
+        // The graphics driver restarted, which laptops often do when they wake up. Asking for the
+        // same canvas back can crash the page, so start again, less eagerly each time.
+        stop();
+        setTimeout(begin, wait);
+        wait *= 4;
       };
       painter.onerror = () => wake();
-      const look = () => ({
-        haze: air.get(),
-        width: innerWidth,
-        height: innerHeight,
-        hidden: document.hidden,
-      });
       const offscreen = canvas.transferControlToOffscreen();
       painter.postMessage(
         { ...look(), day: latest.current, canvas: offscreen, still: prefersStill() },
         [offscreen],
       );
       send.current = (message) => painter.postMessage(message);
-      const update = () => painter.postMessage(look());
-      const unsubscribe = air.subscribe(update);
-      addEventListener("resize", update, { signal: end.signal });
-      document.addEventListener("visibilitychange", update, { signal: end.signal });
-      end.signal.addEventListener("abort", () => {
-        send.current = null;
-        unsubscribe();
-        painter.terminate();
-        canvas.remove();
-      });
-    });
-    return () => end.abort();
+    };
+    void loaded().then(begin);
+    return () => {
+      end.abort();
+      unsubscribe();
+      stop();
+    };
   }, []);
 
   return <div ref={box} aria-hidden data-theme={theme} className="sky fixed inset-0 -z-10" />;

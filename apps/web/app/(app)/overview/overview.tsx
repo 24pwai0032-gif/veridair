@@ -79,7 +79,9 @@ export function Overview() {
 }
 
 // Tall enough for the longest category name, so picking another site moves nothing below.
-const HERO = "relative grid min-h-[880px] content-between gap-6 lg:min-h-[690px] xl:min-h-[730px]";
+const HERO =
+  "relative grid min-h-[904px] content-between gap-6 md:min-h-[996px] lg:min-h-[690px] xl:min-h-[730px]";
+const WEEK = "min-h-34 md:min-h-45";
 
 function HeroSkeleton() {
   return (
@@ -88,7 +90,7 @@ function HeroSkeleton() {
         <Skeleton className="h-24 w-full max-w-md" />
         <Skeleton className="h-20 w-44" />
       </div>
-      <Skeleton className="h-44" />
+      <Skeleton className={WEEK} />
     </div>
   );
 }
@@ -171,9 +173,11 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
         <Valley places={places} picked={shown.site.id} onPick={setChosen} />
       </div>
       <div className="relative">
-        <Loaded query={days} skeleton={<Skeleton className="h-44" />}>
-          {(list) => <WeekCurve days={list.slice(-7)} name={shown.site.name} />}
-        </Loaded>
+        <div className={`grid ${WEEK}`}>
+          <Loaded query={days} skeleton={<Skeleton />}>
+            {(list) => <WeekCurve days={list.slice(-7)} name={shown.site.name} />}
+          </Loaded>
+        </div>
         <p className="text-muted mt-2 text-xs">
           Column height is the 24-hour PM2.5 average. Drag to turn the view. The dust in the sky
           follows the site shown. Hills are decorative.

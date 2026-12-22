@@ -9,16 +9,16 @@ import { FRAGMENT, VERTEX } from "./shader";
 type Look = { haze: number; day: number; width: number; height: number; hidden: boolean };
 /** The first message brings the canvas. Later ones bring only what changed. */
 export type ToPainter = Partial<Look> & { canvas?: OffscreenCanvas; still?: boolean };
-/** Whether there is a sky to show, and whether a graphics card drew it. */
-export type FromPainter = { drawn: boolean; software: boolean };
+/** What became of the sky, and whether the processor had to draw it. */
+export type FromPainter = { sky: "drawn" | "impossible" | "lost"; software: boolean };
 
 const FRAME_MS = 50; // clouds are slow, so 20 frames a second is plenty
 const STILL_AT = 40; // the moment shown when nothing may move
 const want: Look = { haze: 0, day: 0, width: 1, height: 1, hidden: false };
 let changed = () => {};
 
-const tell = (drawn: boolean, software = false) =>
-  postMessage({ drawn, software } satisfies FromPainter);
+const tell = (sky: FromPainter["sky"], software = false) =>
+  postMessage({ sky, software } satisfies FromPainter);
 
 addEventListener("message", ({ data }: MessageEvent<ToPainter>) => {
   const { canvas, still = false, ...look } = data;
@@ -29,8 +29,8 @@ addEventListener("message", ({ data }: MessageEvent<ToPainter>) => {
 
 async function start(canvas: OffscreenCanvas, reduced: boolean) {
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false, depth: false });
-  if (!gl) return tell(false);
-  canvas.addEventListener("webglcontextlost", () => tell(false));
+  if (!gl) return tell("impossible");
+  canvas.addEventListener("webglcontextlost", () => tell("lost"));
   const program = gl.createProgram();
   for (const [type, source] of [
     [gl.VERTEX_SHADER, VERTEX],
@@ -42,7 +42,7 @@ async function start(canvas: OffscreenCanvas, reduced: boolean) {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
-  if (!(await compiled(gl, program))) return tell(false);
+  if (!(await compiled(gl, program))) return tell("impossible");
   gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -101,5 +101,5 @@ async function start(canvas: OffscreenCanvas, reduced: boolean) {
     step();
     changed();
   }
-  tell(true, software);
+  tell("drawn", software);
 }

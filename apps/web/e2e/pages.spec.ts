@@ -150,6 +150,71 @@ for (const width of [375, 1280]) {
   });
 }
 
+test("the 3D view stays filled while the window is resized", async ({ page }) => {
+  await page.goto("/overview");
+  const view = page.locator("[data-drawn]");
+  await view.waitFor();
+  const empty = await view.evaluate(async (box) => {
+    const gl = box.querySelector("canvas")!.getContext("webgl2")!;
+    let [checks, blank] = [0, 0];
+    // This runs after the page has reacted to the new size, just before the frame is shown.
+    const check = new ResizeObserver(() => {
+      const [width, height] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+      const pixels = new Uint8Array(width * height * 4);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      // A still view has nothing new to read until the first new size is drawn.
+      if (++checks > 2 && !pixels.some(Boolean)) blank++;
+    });
+    check.observe(box);
+    for (let i = 1; i <= 12; i++) {
+      box.parentElement!.style.width = `${500 + i * 10}px`;
+      await new Promise(requestAnimationFrame);
+    }
+    check.disconnect();
+    return { blank, enough: checks > 8 };
+  });
+  expect(empty).toEqual({ blank: 0, enough: true });
+});
+
+test("leaving before the 3D view is ready closes it without errors", async ({ page }) => {
+  type Watched = Window & { view?: WebGL2RenderingContext };
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  // Shaders that take a second to compile, as on a slow computer.
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const find = gl.getExtension as (name: string) => unknown;
+    const ask = gl.getProgramParameter;
+    const parallel = { COMPLETION_STATUS_KHR: 0x91b1 };
+    let start = 0;
+    gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
+      return name === "KHR_parallel_shader_compile" ? parallel : find.call(this, name);
+    } as typeof gl.getExtension;
+    gl.getProgramParameter = function (program, name) {
+      if (name !== parallel.COMPLETION_STATUS_KHR) return ask.call(this, program, name);
+      (window as Watched).view = this;
+      start ||= performance.now();
+      return performance.now() - start > 1000;
+    };
+  });
+  await page.goto("/overview");
+  await page.waitForFunction(() => (window as Watched).view);
+  await page.getByRole("link", { name: "Sensors", exact: true }).click();
+  await settled(page, "Sensors");
+  await page.waitForFunction(() => (window as Watched).view!.isContextLost());
+  expect(errors).toEqual([]);
+});
+
+test("the sky comes back after the graphics driver restarts", async ({ page, browser }) => {
+  await page.goto("/overview");
+  const sky = page.locator('.sky canvas[style*="opacity: 1"]');
+  await sky.evaluate((canvas) => (canvas.id = "first"));
+  // Laptops often do this when they wake up.
+  await (await browser.newBrowserCDPSession()).send("Browser.crashGpuProcess");
+  await expect(page.locator("#first")).toHaveCount(0);
+  await sky.waitFor();
+});
+
 test("nothing moves when the visitor asks for reduced motion", async ({ browser }) => {
   const page = await browser.newPage({ reducedMotion: "reduce", storageState: SESSION });
   // The sky and the 3D view are drawn by scripts, so count the frames they ask for.

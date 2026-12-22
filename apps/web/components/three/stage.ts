@@ -47,9 +47,18 @@ export function createStage(
   let visible = true;
   let gone = false;
   let drawn = false;
+  let fits = true;
   let compiling: Promise<unknown> = Promise.resolve();
   let later: ReturnType<typeof setTimeout> | undefined;
+  const fit = () => {
+    fits = true;
+    renderer.setSize(size.width, size.height, false);
+    camera.aspect = size.width / size.height;
+    onResize?.(camera, size.width, size.height);
+    camera.updateProjectionMatrix();
+  };
   const draw = (now: number) => {
+    if (!fits) fit();
     onFrame(still ? 12 : 12 + now / 1000, camera, size);
     renderer.render(scene, camera);
     if (!drawn) onDrawn?.();
@@ -66,10 +75,7 @@ export function createStage(
   const resized = new ResizeObserver(() => {
     size.width = box.clientWidth || 1;
     size.height = box.clientHeight || 1;
-    renderer.setSize(size.width, size.height, false);
-    camera.aspect = size.width / size.height;
-    onResize?.(camera, size.width, size.height);
-    camera.updateProjectionMatrix();
+    fits = false; // resizing empties the canvas, so that waits for the drawing that fills it again
     refresh();
   });
   const seen = new IntersectionObserver(([entry]) => {
@@ -89,6 +95,7 @@ export function createStage(
         resized.observe(box);
         seen.observe(box);
         document.addEventListener("visibilitychange", refresh);
+        renderer.domElement.addEventListener("webglcontextrestored", refresh);
       })();
     },
     refresh() {
@@ -108,17 +115,10 @@ export function createStage(
       resized.disconnect();
       seen.disconnect();
       document.removeEventListener("visibilitychange", refresh);
-      scene.traverse((node) => {
-        const { geometry, material } = node as {
-          geometry?: { dispose(): void };
-          material?: { dispose(): void };
-        };
-        geometry?.dispose();
-        material?.dispose();
-      });
       renderer.domElement.remove();
-      // Three.js keeps asking about shaders that are still compiling, so let them finish first. And
-      // the next page matters more than tidying up after this one.
+      // Three.js keeps asking about shaders that are still compiling, so nothing may be thrown away
+      // before they finish. Then losing the context frees everything at once. The next page matters
+      // more than tidying up after this one, so this also waits for a quiet moment.
       void compiling
         .catch(() => {})
         .then(idle)
