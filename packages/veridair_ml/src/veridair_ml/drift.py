@@ -17,6 +17,22 @@ MIN_HOURS_PER_WINDOW: Final = 48
 
 
 @dataclass(frozen=True)
+class Level:
+    """The pollution in which a sensor's expected error was measured (ADR-012).
+
+    It is for sensors whose error grows with the pollution, but not below ``usual``. ``then`` is the
+    root mean square of the reference, with every hour counted as at least ``usual``.
+    """
+
+    usual: float
+    then: float
+
+
+def root_mean_square(reference: pd.Series, usual: float) -> float:
+    return float(np.sqrt((reference.clip(lower=usual) ** 2).mean()))
+
+
+@dataclass(frozen=True)
 class DriftEvent:
     kind: Literal["error_drift", "input_drift"]
     detected_at: datetime
@@ -26,24 +42,39 @@ class DriftEvent:
 
 
 def rolling_error(
-    calibrated: pd.Series, reference: pd.Series, validation_rmse: float, window_days: int = 7
+    calibrated: pd.Series,
+    reference: pd.Series,
+    validation_rmse: float,
+    level: Level | None = None,
+    window_days: int = 7,
 ) -> pd.DataFrame:
-    """Daily 7-day RMSE, the alert threshold, and whether an alert is active that day."""
+    """Daily 7-day RMSE, the alert threshold, and whether an alert is active that day.
+
+    With ``level``, the threshold rises in weeks with dirtier air than the validation had, because
+    then a healthy sensor errs more too. It never falls below the usual one.
+    """
     squared = ((calibrated - reference) ** 2).dropna().asfreq("h")
     window = squared.rolling(f"{window_days}D")
     rmse = np.sqrt(window.mean()).where(window.count() >= MIN_HOURS_PER_WINDOW)
-    daily = rmse.resample("D").last()
-    threshold = ERROR_RATIO * validation_rmse
-    over = (daily > threshold).astype(int)
-    alert = over.rolling(CONSECUTIVE_DAYS).sum() == CONSECUTIVE_DAYS
-    return pd.DataFrame({"rmse": daily, "threshold": threshold, "alert": alert})
+    threshold = pd.Series(ERROR_RATIO * validation_rmse, squared.index)
+    if level:
+        compared = reference.reindex(squared.index).where(squared.notna()).clip(lower=level.usual)
+        now = np.sqrt((compared**2).rolling(f"{window_days}D").mean())
+        threshold *= (now / level.then).clip(lower=1)
+    daily = pd.DataFrame({"rmse": rmse, "threshold": threshold}).resample("D").last()
+    over = (daily["rmse"] > daily["threshold"]).astype(int)
+    daily["alert"] = over.rolling(CONSECUTIVE_DAYS).sum() == CONSECUTIVE_DAYS
+    return daily
 
 
 def error_drift(
-    calibrated: pd.Series, reference: pd.Series, validation_rmse: float
+    calibrated: pd.Series,
+    reference: pd.Series,
+    validation_rmse: float,
+    level: Level | None = None,
 ) -> list[DriftEvent]:
     """One event each time the error has been too high for three days in a row."""
-    daily = rolling_error(calibrated, reference, validation_rmse)
+    daily = rolling_error(calibrated, reference, validation_rmse, level)
     both = pd.DataFrame({"calibrated": calibrated, "reference": reference}).dropna()
     week = both.asfreq("h").rolling("7D").mean().resample("D").last()
     daily["reference_mean"] = week["reference"]

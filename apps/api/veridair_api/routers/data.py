@@ -4,7 +4,7 @@ import hashlib
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
@@ -12,7 +12,9 @@ from starlette.concurrency import run_in_threadpool
 from .. import jobs
 from ..db.models import Dataset, Job
 from ..deps import Config, Ctx, Db, Editor, Queue, Store
-from ..schemas import JobOut, JobRef, OpenAQIn
+from ..schemas import AirGradientIn, JobOut, JobRef, NearbyOut, OpenAQIn
+from ..services import live
+from ..services.sources import PlaceNotFoundError, SourceError
 
 router = APIRouter(tags=["Data"])
 
@@ -86,6 +88,37 @@ async def connect_openaq(
         workspace_id=ctx.workspace_id,
         location_ids=body.location_ids,
         days=body.days,
+    )
+    return JobRef(job_id=job_id)
+
+
+@router.get("/connectors/airgradient/nearby")
+async def find_live_sensors(
+    ctx: Editor,
+    db: Db,
+    place: Annotated[str, Query(min_length=2, max_length=100)],
+    radius_km: Annotated[float, Query(ge=1, le=100)] = 25,
+) -> NearbyOut:
+    """Find live PM2.5 sensors around a place, on AirGradient's open map"""
+    try:
+        return await live.find(db, ctx.workspace_id, place, radius_km)
+    except SourceError as error:
+        code = 404 if isinstance(error, PlaceNotFoundError) else 502
+        raise HTTPException(code, str(error)) from error
+
+
+@router.post("/connectors/airgradient", status_code=202)
+async def connect_airgradient(body: AirGradientIn, ctx: Editor, db: Db, queue: Queue) -> JobRef:
+    """Add live sensors. Their history is imported now, and new readings every 15 minutes"""
+    job_id = await jobs.enqueue(
+        db,
+        queue,
+        ctx.workspace_id,
+        "ingest_airgradient",
+        workspace_id=ctx.workspace_id,
+        location_ids=body.location_ids,
+        days=body.days,
+        timezone=body.timezone,
     )
     return JobRef(job_id=job_id)
 

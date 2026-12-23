@@ -19,6 +19,9 @@ from . import readings
 from .exceedance import WINDOW_HOURS, current_value
 
 ONLINE_WITHIN = timedelta(hours=3)
+# Official monitors report whole hours, named by their start and published up to 3 hours after
+# they end.
+REFERENCE_ONLINE_WITHIN = timedelta(hours=5)
 CURRENT_WITHIN = timedelta(hours=24)
 
 _LIST = text("""
@@ -30,7 +33,11 @@ _LIST = text("""
                SELECT FROM drift_events d
                WHERE d.sensor_id = s.id AND d.kind = 'error_drift' AND d.acknowledged_at IS NULL
                  AND (c.trained_to IS NULL OR d.detected_at > c.trained_to)
-           ) AS drifting
+           ) AS drifting,
+           CASE WHEN s.status <> 'active' THEN NULL
+                WHEN s.external_ref ->> 'airgradient_location' IS NOT NULL THEN 'airgradient'
+                WHEN s.external_ref ->> 'openaq_location' IS NOT NULL THEN 'openaq'
+           END AS feed
     FROM sensors s
     JOIN sites si ON si.id = s.site_id
     LEFT JOIN calibrations c ON c.sensor_id = s.id AND c.status = 'active'
@@ -89,6 +96,7 @@ async def list_sensors(
     categories = await _categories(db, rows, get_standard(standard), now)
     out = []
     for r in rows:
+        within = REFERENCE_ONLINE_WITHIN if r.is_reference else ONLINE_WITHIN
         latest = None
         if r.cal_ts is not None:
             latest = LatestReading(
@@ -109,13 +117,14 @@ async def list_sensors(
                 model=r.model,
                 is_reference=r.is_reference,
                 status=r.status,
-                online=r.ts is not None and now - r.ts <= ONLINE_WITHIN,
+                online=r.ts is not None and now - r.ts <= within,
                 drifting=r.drifting,
                 latest=latest,
                 category=category,
                 category_value=average,
                 category_hours=hours,
                 calibration_id=r.calibration_id,
+                feed=r.feed,
             )
         )
     return out

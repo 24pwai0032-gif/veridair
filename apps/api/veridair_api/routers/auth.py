@@ -30,7 +30,7 @@ async def _me(db: AsyncSession, user: User) -> MeOut:
         select(Workspace, Membership.role)
         .join(Membership, Membership.workspace_id == Workspace.id)
         .where(Membership.user_id == user.id)
-        .order_by(Workspace.id)
+        .order_by(Workspace.created_at, Workspace.id)
     )
     workspaces = [
         WorkspaceOut(

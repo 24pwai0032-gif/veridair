@@ -12,7 +12,7 @@ from uuid import UUID
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -133,7 +133,8 @@ class AnalystTools:
             (
                 self.get_drift_events,
                 DriftEvents,
-                "Drift alerts in a period, with how far off each sensor was, and which way.",
+                "Drift alerts in a period, with how far off each sensor was, and which way. Only "
+                "calibrated sensors are checked.",
             ),
             (
                 self.get_calibration,
@@ -313,8 +314,13 @@ class AnalystTools:
             )
             .order_by(DriftEvent.detected_at.desc())
         )
-        if args.sensor:
-            query = query.where(DriftEvent.sensor_id == (await self._sensor(args.sensor)).id)
+        checked = select(func.count()).where(
+            Calibration.workspace_id == self._workspace, Calibration.status == "active"
+        )
+        asked = await self._sensor(args.sensor) if args.sensor else None
+        if asked:
+            query = query.where(DriftEvent.sensor_id == asked.id)
+            checked = checked.where(Calibration.sensor_id == asked.id)
         rows = (await self._db.execute(query)).all()
         events = []
         for event, sensor, unit, site in rows[:MAX_LISTED]:
@@ -346,6 +352,8 @@ class AnalystTools:
             "from": str(start.date()),
             "to": str((end - timedelta(days=1)).date()),
             "days": (end - start).days,
+            "sensor": asked.name if asked else None,
+            "sensors_checked": await self._db.scalar(checked),
             "events_found": len(rows),
             "sensors_affected": len({sensor for _, sensor, _, _ in rows}),
             "events": events,

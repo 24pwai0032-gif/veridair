@@ -83,7 +83,21 @@ PERIOD = {"from": "2026-11-01", "to": "2026-11-30"}
     [
         ("list_sensors", LISTED, "The network has 2 sensors at 1 sites."),
         ("list_sensors", {**LISTED, "matching": 1}, "1 match your question:"),
-        ("get_drift_events", {**PERIOD, "events": []}, "No sensor drifted from 2026-11-01"),
+        (
+            "get_drift_events",
+            {**PERIOD, "events": [], "sensors_checked": 3, "sensor": None},
+            "No sensor drifted from 2026-11-01",
+        ),
+        (
+            "get_drift_events",
+            {**PERIOD, "events": [], "sensors_checked": 0, "sensor": None},
+            "No sensor has a calibration, so drift can't be checked.",
+        ),
+        (
+            "get_drift_events",
+            {**PERIOD, "events": [], "sensors_checked": 0, "sensor": "Roof PM-01"},
+            "Roof PM-01 has no calibration, so drift can't be checked.",
+        ),
         (
             "get_drift_events",
             {

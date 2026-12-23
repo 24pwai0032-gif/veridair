@@ -6,8 +6,6 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
-from veridair_ml.drift import ERROR_RATIO
-
 from .. import jobs
 from ..db.models import Calibration, ClassifierRun, DriftEvent, Sensor, Site
 from ..deps import Ctx, Db, Editor, Queue
@@ -147,14 +145,13 @@ async def get_error_series(sensor_id: UUID, ctx: Ctx, db: Db) -> ErrorSeriesOut:
     if active is None:
         raise HTTPException(404, "This sensor has no calibration yet")
     daily = await modelling.error_series(db, active)
-    card = active.model_card
     return ErrorSeriesOut(
-        unit=card["unit"],
-        threshold=ERROR_RATIO * card["validation_rmse"][card["algorithm"]],
+        unit=active.model_card["unit"],
         points=[
             ErrorPoint(
                 day=date.fromisoformat(str(day)[:10]),
                 rmse=float(row["rmse"]),
+                threshold=float(row["threshold"]),
                 alert=bool(row["alert"]),
             )
             for day, row in daily.iterrows()

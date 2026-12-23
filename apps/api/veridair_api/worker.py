@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -11,7 +12,9 @@ from typing import Any
 from uuid import UUID
 
 from arq import cron
-from arq.connections import RedisSettings
+from arq.connections import ArqRedis
+from arq.typing import WorkerCoroutine
+from arq.worker import Retry, create_worker
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -23,10 +26,11 @@ from sqlalchemy.ext.asyncio import (
 from veridair_agents.llm import LLMClient, LLMError, create_client
 
 from . import report
-from .db.models import Calibration, Dataset, Report
+from .connections import queue_settings
+from .db.models import Calibration, Dataset, Job, Report
 from .jobs import Reporter
 from .schemas import Language
-from .services import ingest, modelling
+from .services import ingest, live, modelling
 from .services.modelling import JobError
 from .services.sources import SourceError
 from .services.storage import LocalStore
@@ -105,6 +109,29 @@ async def ingest_openaq(
 
 
 @job
+async def ingest_airgradient(
+    work: Work,
+    *,
+    job_id: UUID,
+    workspace_id: UUID,
+    location_ids: list[int],
+    days: int,
+    timezone: str | None,
+) -> tuple[dict[str, Any], str]:
+    result = await live.add(
+        work.db,
+        work.engine,
+        work.store,
+        workspace_id,
+        location_ids,
+        days,
+        timezone,
+        work.report.update,
+    )
+    return result, f"Saved {result['readings']:,} readings from {result['sensors']} sensors"
+
+
+@job
 async def calibrate_sensor(
     work: Work, *, job_id: UUID, workspace_id: UUID, sensor_id: UUID, **options: Any
 ) -> tuple[dict[str, Any], str]:
@@ -176,7 +203,10 @@ async def build_report(
 
 
 async def monthly_reports(ctx: dict[str, Any], today: date | None = None) -> None:
-    """Last month's report for every workspace that has readings and doesn't have one yet."""
+    """Last month's report for every workspace that has readings and doesn't have one yet.
+
+    A finished job marks the month, so a report that somebody deletes stays deleted.
+    """
     end = (today or datetime.now(UTC).date()).replace(day=1) - timedelta(days=1)
     start = end.replace(day=1)
     async with ctx["sessions"]() as db:
@@ -188,12 +218,16 @@ async def monthly_reports(ctx: dict[str, Any], today: date | None = None) -> Non
                                 AND a.bucket < :after)
                   AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.workspace_id = w.id
                                     AND r.period_start = :first AND r.period_end = :last)
+                  AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.workspace_id = w.id
+                                    AND j.kind = 'monthly_report'
+                                    AND j.result->>'month' = :month)
             """),
             {
                 "start": datetime.combine(start, time(), UTC),
                 "after": datetime.combine(end, time(), UTC) + timedelta(days=1),
                 "first": start,
                 "last": end,
+                "month": f"{start:%Y-%m}",
             },
         )
         for workspace_id in waiting.all():
@@ -205,9 +239,20 @@ async def monthly_reports(ctx: dict[str, Any], today: date | None = None) -> Non
                     .limit(1)
                 )
                 writer = _writer(ctx["settings"])
-                await report.build(
+                made = await report.build(
                     db, ctx["store"], workspace_id, start, end, language or "en", writer
                 )
+                db.add(
+                    Job(
+                        workspace_id=workspace_id,
+                        kind="monthly_report",
+                        status="succeeded",
+                        progress=1,
+                        result={"report_id": str(made.id), "month": f"{start:%Y-%m}"},
+                        finished_at=datetime.now(UTC),
+                    )
+                )
+                await db.commit()
             except Exception:
                 await db.rollback()
                 log.exception("The monthly report failed for workspace %s", workspace_id)
@@ -250,6 +295,48 @@ async def refresh_openaq(ctx: dict[str, Any]) -> None:
                 log.exception("OpenAQ refresh failed for workspace %s", workspace_id)
 
 
+async def refresh_live(ctx: dict[str, Any]) -> bool:
+    """New readings for every sensor on AirGradient's map. It publishes 15-minute averages.
+
+    False when the map didn't answer.
+    """
+    answered = True
+    async with ctx["sessions"]() as db:
+        for workspace_id, linked in (await live.feeds(db)).items():
+            try:
+                await live.refresh(db, ctx["engine"], ctx["store"], workspace_id, linked)
+            except SourceError as error:
+                await db.rollback()
+                log.warning("No live readings: %s", error)
+                answered = False
+            except Exception:
+                await db.rollback()
+                log.exception("Live readings failed for workspace %s", workspace_id)
+    return answered
+
+
+def spaced(
+    function: Callable[[dict[str, Any]], Awaitable[bool | None]], minutes: int
+) -> WorkerCoroutine:
+    """A scheduled job that works at most once in this many minutes.
+
+    When a computer wakes up, arq starts every run it slept through, one right after another. The
+    first one is enough. One that returns False doesn't count, and tries again in a minute, because
+    just after waking up there is often no internet yet.
+    """
+
+    @wraps(function)
+    async def run(ctx: dict[str, Any], *_: Any, **__: Any) -> None:
+        key = f"veridair:ran:{function.__name__}"
+        if not await ctx["redis"].set(key, 1, nx=True, ex=minutes * 60):
+            return
+        if await function(ctx) is False:
+            await ctx["redis"].delete(key)
+            raise Retry(defer=60)
+
+    return run
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
     ctx["settings"] = settings
@@ -262,22 +349,45 @@ async def shutdown(ctx: dict[str, Any]) -> None:
     await ctx["engine"].dispose()
 
 
+async def run_here(queue: ArqRedis, **options: Any) -> None:
+    """Be the worker in this process, until cancelled or, with ``burst``, until the queue is empty.
+
+    arq's own ``close`` doesn't fit: it needs a signal that Windows lacks, and closes the queue.
+    """
+    settings: Any = WorkerSettings
+    worker = create_worker(settings, redis_pool=queue, handle_signals=False, **options)
+    try:
+        await worker.async_run()
+    except Exception:
+        log.exception("The worker stopped")
+        raise
+    finally:
+        for task in worker.tasks.values():
+            task.cancel()
+        await asyncio.gather(*worker.tasks.values(), return_exceptions=True)
+        if "engine" in worker.ctx:
+            await shutdown(worker.ctx)
+
+
 class WorkerSettings:
     functions = [  # noqa: RUF012
         ingest_dataset,
         ingest_openaq,
+        ingest_airgradient,
         calibrate_sensor,
         train_classifier,
         build_report,
     ]
     cron_jobs = [  # noqa: RUF012
-        cron(refresh_openaq, minute=12),
-        cron(check_all_drift, hour=3, minute=30),
-        cron(monthly_reports, day=1, hour=4, minute=15),
+        cron(spaced(refresh_openaq, 30), minute=12),
+        cron(spaced(refresh_live, 12), minute={2, 17, 32, 47}, run_at_startup=True, max_tries=5),
+        # At startup too, because a laptop sleeps at night
+        cron(spaced(check_all_drift, 60), hour=3, minute=30, run_at_startup=True),
+        cron(spaced(monthly_reports, 60), day=1, hour=4, minute=15, run_at_startup=True),
     ]
     on_startup = startup
     on_shutdown = shutdown
-    redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
+    redis_settings = queue_settings(get_settings().redis_url)
     job_timeout = 1800
     max_jobs = 2
     max_tries = 2

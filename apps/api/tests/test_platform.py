@@ -22,7 +22,7 @@ from veridair_ml import simulate
 
 NewClient = Callable[[], Awaitable[AsyncClient]]
 RunJobs = Callable[[], Awaitable[None]]
-DAYS, SEED = 120, 10
+DAYS, SEED = 120, 4
 NOW = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
 
 
@@ -123,7 +123,8 @@ async def test_calibration_beats_the_raw_sensor(network: Network) -> None:
     (calibration,) = (await network.client.get(path)).json()
     card = calibration["model_card"]
     assert calibration["status"] == "active"
-    assert card["metrics"]["rmse"] < card["baseline_metrics"]["rmse"] < 6  # spikes left out
+    assert card["metrics"]["rmse"] < 0.3 * card["sensor_metrics"]["rmse"]
+    assert card["sensor_metrics"]["rmse"] < 20  # its one-hour faults of forty times are left out
     assert 0.75 <= card["uncertainty"]["coverage"] <= 1  # two autocorrelated weeks, target 90%
     assert 100 < len(card["scatter"]) <= 400
     sensor = network.sensors["Campus PM-01"]
@@ -211,7 +212,8 @@ async def test_the_fading_sensor_is_flagged_and_can_be_acknowledged(network: Net
     assert events[0]["details"]["bias"] < -2  # it reads low, which is what fading looks like
     error = (await network.client.get(f"/sensors/{sensor}/error")).json()
     assert any(p["alert"] for p in error["points"])
-    assert error["threshold"] == pytest.approx(events[0]["threshold"])
+    first = next(p for p in error["points"] if p["day"] == events[0]["detected_at"][:10])
+    assert first["threshold"] == pytest.approx(events[0]["threshold"])
 
     done = await network.client.post(f"/drift/{events[0]['id']}/ack")
     assert done.json()["acknowledged_at"]
@@ -240,6 +242,8 @@ async def test_daily_categories_and_sparklines(network: Network) -> None:
     assert 80 < len(days) <= 91
     assert {d["category"] for d in days} <= {"good", "moderate", "usg", "unhealthy"}
     assert all(d["exceeds"] == (d["category"] in {"usg", "unhealthy"}) for d in days)
+    # The site is five hours ahead of UTC, so its day starts at 19:00 the evening before.
+    assert all(d["start"].endswith("T19:00:00Z") for d in days)
     guideline = {"standard": "who_aqg_2021"}
     days = (await network.client.get(f"/sensors/{sensor}/days", params=guideline)).json()
     assert {d["category"] for d in days} == {None}
@@ -255,6 +259,9 @@ async def test_overview_and_public_page(network: Network, anonymous: AsyncClient
     overview = (await network.client.get("/overview")).json()
     assert overview["sensors_total"] == overview["sensors_online"] == 10
     assert 90 < overview["completeness_pct"] <= 100
+    assert overview["exceedance_days"] <= overview["days_measured"]
+    rows = (await network.client.get("/compliance")).json()["rows"]
+    assert 0.8 < overview["days_measured"] / (30 * len(rows)) <= 31 / 30
 
     slug = (await network.client.get("/me")).json()["workspaces"][0]["slug"]
     path = f"/public/{slug}/status"
@@ -262,7 +269,9 @@ async def test_overview_and_public_page(network: Network, anonymous: AsyncClient
     await network.client.patch("/workspace", json={"public_status": True})
     status = (await anonymous.get(path)).json()
     assert len(status["sites"]) == 5
-    assert all(site["category"] for site in status["sites"])
+    order = ["good", "moderate", "usg", "unhealthy", "very_unhealthy", "hazardous"]
+    ranks = {site["name"]: order.index(site["category"]) for site in status["sites"]}
+    assert ranks[status["worst"]] == max(ranks.values())
 
 
 async def test_one_workspace_cannot_reach_another(

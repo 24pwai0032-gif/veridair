@@ -161,6 +161,9 @@ class SensorOut(SensorIn):
     )
     category_hours: int | None = Field(None, description="How many hours that average covers")
     calibration_id: UUID | None = None
+    feed: Literal["airgradient", "openaq"] | None = Field(
+        None, description="Where new readings come from by themselves. Empty for uploads"
+    )
 
 
 class SeriesPoint(Schema):
@@ -207,6 +210,36 @@ class JobOut(Schema):
 class OpenAQIn(Schema):
     location_ids: list[int] = Field(min_length=1, max_length=20)
     days: int = Field(90, ge=1, le=365)
+
+
+class AirGradientIn(OpenAQIn):
+    timezone: Timezone | None = Field(
+        None, description="Time zone of new sites. Default: the one on the map, which can be wrong"
+    )
+
+
+class FoundSensor(Schema):
+    location_id: int
+    name: str
+    lat: float
+    lon: float
+    distance_km: float
+    is_reference: bool
+    pm25: float = Field(description="Newest value in µg/m³, as the map gives it")
+    measured_at: datetime
+    source: str = Field(description="Network the reading comes from, such as AirGradient or OpenAQ")
+    linked: bool = Field(description="Already in this workspace")
+
+
+class NearbyOut(Schema):
+    """Live sensors around a place, nearest first."""
+
+    place: str
+    lat: float
+    lon: float
+    timezone: str
+    total: int
+    sensors: list[FoundSensor]
 
 
 # --- calibration and drift ------------------------------------------------------------------
@@ -268,12 +301,15 @@ class DriftEventOut(Schema):
 class ErrorPoint(Schema):
     day: date
     rmse: float
+    threshold: float = Field(
+        description="An alert starts after three days above it. It rises in dirtier weeks for "
+        "particle sensors, which then err more"
+    )
     alert: bool
 
 
 class ErrorSeriesOut(Schema):
     unit: str
-    threshold: float
     points: list[ErrorPoint]
 
 
@@ -339,7 +375,7 @@ class ComplianceRow(Schema):
     allowed_per_year: int | None
 
 
-class DayCategory(Schema):
+class DayResult(Schema):
     day: date
     mean: float = Field(description="In the standard's unit and averaging period")
     category: str | None = Field(description="Empty for guidelines, which have no categories")
@@ -347,7 +383,11 @@ class DayCategory(Schema):
     certain: bool = Field(description="True when the whole interval gives the same answer")
 
 
-class ComplianceDay(DayCategory):
+class DayCategory(DayResult):
+    start: datetime = Field(description="When the day began at the site")
+
+
+class ComplianceDay(DayResult):
     site_id: UUID
     pollutant: Pollutant
 
@@ -548,13 +588,16 @@ class PublicSite(Schema):
     pollutant: Pollutant | None
     category: str | None
     updated_at: datetime | None
-    attribution: str | None
+    attribution: str | None = Field(description="Who measured this. Show it with the data")
+    license: str | None
 
 
 class PublicStatusOut(Schema):
     workspace: str
     data_notice: str | None
+    live: bool = Field(description="True when new readings come in by themselves")
     standard: str
+    worst: str | None = Field(description="The site with the worst air now")
     sites: list[PublicSite]
 
 
@@ -563,7 +606,8 @@ class OverviewOut(Schema):
     sensors_online: int
     sensors_drifting: int
     completeness_pct: float | None
-    exceedance_days: int
+    days_measured: int = Field(description="Days with enough readings, added up over the sites")
+    exceedance_days: int = Field(description="How many of those days were over the limit")
     exceedance_days_low: int
     exceedance_days_high: int
     exceedance_days_uncalibrated: int = Field(

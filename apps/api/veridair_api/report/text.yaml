@@ -41,6 +41,9 @@ en:
     uncalibrated: "Place these beside a reference for four weeks and calibrate them: {names}."
     nothing: "Nothing needs action now."
   source: "Limits: {standard}, {url}"
+  credit: "Data: {names}."
+  licence: "Licence: {names}."
+  changed: "Faults were marked, short gaps filled and calibrated sensors corrected."
   translation: ""
 es:
   title: Informe de calidad del aire
@@ -83,6 +86,9 @@ es:
     uncalibrated: "Coloque estos sensores junto a una referencia durante cuatro semanas y calíbrelos: {names}."
     nothing: "No hace falta hacer nada ahora."
   source: "Límites: {standard}, {url}"
+  credit: "Datos: {names}."
+  licence: "Licencia: {names}."
+  changed: "Se marcaron los fallos, se rellenaron huecos cortos y se corrigieron los sensores calibrados."
   translation: "Traducción no oficial. La versión en inglés es la original."
 ar:
   title: تقرير جودة الهواء
@@ -125,6 +131,9 @@ ar:
     uncalibrated: "ضع هذه الأجهزة بجانب جهاز مرجعي أربعة أسابيع ثم عايرها: {names}."
     nothing: "لا شيء يحتاج إلى إجراء الآن."
   source: "الحدود: {standard}، {url}"
+  credit: "البيانات: {names}."
+  licence: "الترخيص: {names}."
+  changed: "وُضعت علامة على القراءات الخاطئة، وسُدّت الفجوات القصيرة، وصُحّحت قراءات الأجهزة المعايرة."
   translation: "ترجمة غير رسمية. النسخة الإنجليزية هي الأصل."
 ur:
   title: ہوا کے معیار کی رپورٹ
@@ -167,4 +176,7 @@ ur:
     uncalibrated: "ان سینسروں کو چار ہفتے معیاری آلے کے ساتھ رکھیں اور کیلیبریٹ کریں: {names}۔"
     nothing: "ابھی کسی کارروائی کی ضرورت نہیں۔"
   source: "حدود: {standard}، {url}"
+  credit: "ڈیٹا: {names}۔"
+  licence: "لائسنس: {names}۔"
+  changed: "غلط ریڈنگز پر نشان لگایا گیا، مختصر وقفے پُر کیے گئے، اور کیلیبریٹ شدہ سینسروں کی ریڈنگز درست کی گئیں۔"
   translation: "غیر سرکاری ترجمہ۔ اصل متن انگریزی میں ہے۔"

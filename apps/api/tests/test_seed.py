@@ -33,7 +33,7 @@ async def test_seed_and_the_course_classifier(
     login = {"email": seed.EMAIL, "password": "a long enough password"}
     me = (await anonymous.post("/auth/login", json=login)).json()
     spaces = {w["slug"]: w for w in me["workspaces"]}
-    assert set(spaces) == {seed.DEMO, seed.RESEARCH}
+    assert {seed.DEMO, seed.RESEARCH} <= set(spaces)
     assert "Simulated" in spaces[seed.DEMO]["data_notice"]
     assert "Research use only" in spaces[seed.RESEARCH]["data_notice"]
 

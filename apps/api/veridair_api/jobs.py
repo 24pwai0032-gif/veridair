@@ -36,6 +36,21 @@ async def enqueue(
     return job.id
 
 
+async def close_unfinished(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """An in-memory queue is gone after a restart, so jobs it held will never finish."""
+    async with sessions() as db:
+        await db.execute(
+            update(Job)
+            .where(Job.status.not_in(FINAL))
+            .values(
+                status="failed",
+                message="Veridair was closed before this finished. Start it again.",
+                finished_at=datetime.now(UTC),
+            )
+        )
+        await db.commit()
+
+
 class Reporter:
     """Writes a job's progress to the database and tells anyone watching."""
 

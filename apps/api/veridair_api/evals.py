@@ -62,7 +62,8 @@ class Api:
         if sensor["is_reference"] or calibrated:
             return [p["value"] for p in points if p["value"] is not None]
         # The chart shows a low-cost sensor's lone spikes. Averages leave them out.
-        lone = isolated_spikes(pd.Series([p["flag"] for p in points], dtype=float))
+        hours = pd.DataFrame(points, columns=["value", "flag"]).astype(float)
+        lone = isolated_spikes(hours["value"], hours["flag"])
         pairs = zip(points, lone, strict=True)
         return [p["value"] for p, spike in pairs if p["value"] is not None and not spike]
 

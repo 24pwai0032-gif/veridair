@@ -72,6 +72,95 @@ def test_prediction_skips_incomplete_hours(
     assert (rest["lo"] >= 0).all()
 
 
+@pytest.fixture(scope="module")
+def smoke() -> pd.DataFrame:
+    """Two mild months, then a week of smoke. The sensor reads well, apart from a little humidity.
+
+    Real sensors in Hampton, Virginia met this in July 2026: 25 µg/m³ at most while they were
+    calibrated, then 100.
+    """
+    rng = np.random.default_rng(3)
+    index = pd.date_range("2026-05-01", periods=24 * 67, freq="h")
+    day = 2 * np.pi * index.hour.to_numpy() / 24
+    truth = 8 + 4 * np.sin(day) + rng.gamma(2, 1.5, len(index))
+    truth[24 * 60 :] += 80
+    humidity = 60 + 20 * np.cos(day) + rng.normal(0, 3, len(index))
+    sensor = truth * (0.8 + 0.002 * humidity) - 2 + rng.normal(0, 0.8, len(index))
+    return pd.DataFrame({"pm": sensor, "rh_pct": humidity, "truth": truth}, index=index)
+
+
+@pytest.mark.parametrize("algorithm", c.CANDIDATES)
+def test_a_calibration_from_mild_days_still_reads_a_smoky_week(
+    smoke: pd.DataFrame, algorithm: str
+) -> None:
+    config = c.CalibrationConfig(
+        "pm25", "ug/m3", "pm", ["pm"], ["rh_pct"], same_unit=True, candidates=[algorithm],
+        starts=("2026-06-01", "2026-06-15", "2026-06-30"),
+    )  # fmt: skip
+    result = c.fit_calibration(smoke, smoke["truth"], config)
+    card = result.card
+    assert card.learned_range is not None
+    assert card.learned_range[1] < 20
+    assert card.sensor_metrics is not None
+    assert card.metrics["rmse"] < card.sensor_metrics["rmse"] < 12
+    assert card.uncertainty["coverage"] > 0.85
+
+    calm = result.predict(smoke[["pm", "rh_pct"]].iloc[24 * 50 : 24 * 52])
+    smoky = result.predict(smoke[["pm", "rh_pct"]].iloc[-48:])
+    width = [float((part["hi"] - part["lo"]).mean()) for part in (calm, smoky)]
+    assert width[1] > 2 * width[0]  # it is less sure about what it has never seen
+
+
+@pytest.mark.parametrize(("pollutant", "grows"), [("pm25", True), ("no2", False)])
+def test_a_particle_sensors_range_grows_with_the_level(pollutant: str, grows: bool) -> None:
+    """Here every error is a share of the level. A gas keeps one width, which suits its sensors."""
+    rng = np.random.default_rng(11)
+    index = pd.date_range("2026-01-01", periods=24 * 150, freq="h")
+    truth = pd.Series(rng.lognormal(np.log(12), 0.7, len(index)), index)
+    network = pd.DataFrame({"s": truth * (1 + rng.normal(0, 0.15, len(index)))})
+    config = c.CalibrationConfig(pollutant, "ug/m3", "s", ["s"], same_unit=True)
+    result = c.fit_calibration(network, truth, config)
+    test, card = result.test, result.card
+    inside = test["reference"].between(test["lo"], test["hi"])
+    width = test["hi"] - test["lo"]
+    clean, dirty = test["value"] < 8, test["value"] > 25
+    assert inside.mean() == pytest.approx(0.9, abs=0.05)
+    assert (card.expected_error()[1] is not None) is grows
+    assert bool(width[dirty].mean() > 2.5 * width[clean].mean()) is grows
+    assert bool(inside[dirty].mean() > 0.8) is grows
+
+
+def test_a_signal_in_volts_is_continued_too() -> None:
+    """Here 1 µg/m³ is 5 mV downwards, so following the signal means turning it round."""
+    rng = np.random.default_rng(5)
+    truth = pd.Series(np.r_[rng.uniform(5, 25, 1000), 60.0])
+    x = pd.DataFrame({"mv": 900 - 5 * truth + rng.normal(0, 4, 1001)})
+    model = c.BoundedModel(c.CANDIDATES["LightGBM"](), "mv", ["mv"])
+    model.fit(x[:1000], truth[:1000])
+    assert model.predict(x[1000:])[0] == pytest.approx(60, abs=4)
+    assert model.predict(x[1000:].to_numpy())[0] == model.predict(x[1000:])[0]
+    assert model.beyond(x[:1000]).any()
+    assert not model.beyond(pd.DataFrame({"mv": [820.0]})).any()
+
+
+@pytest.mark.parametrize(("pollutant", "falls_by"), [("pm25", 10), ("no2", 0)])
+def test_only_a_particle_sensor_is_followed_into_cleaner_air(
+    pollutant: str, falls_by: float
+) -> None:
+    """When a gas sensor reads lower than ever before, it is usually the sensor that has faded."""
+    rng = np.random.default_rng(5)
+    truth = pd.Series(rng.uniform(20, 60, 1000))
+    seen = pd.DataFrame({"s": truth + rng.normal(0, 1, 1000)})
+    config = c.CalibrationConfig(pollutant, "ug/m3", "s", ["s"])
+    model = c._bounded("LightGBM", config).fit(seen, truth)
+    cleanest, cleaner = model.predict(pd.DataFrame({"s": [model.low_["s"], model.low_["s"] - 10]}))
+    assert cleanest - cleaner == pytest.approx(falls_by, abs=1)
+    dirtiest, dirtier = model.predict(
+        pd.DataFrame({"s": [model.high_["s"], model.high_["s"] + 10]})
+    )
+    assert dirtier - dirtiest == pytest.approx(10, abs=1)
+
+
 def test_progress_is_reported_in_order(network: pd.DataFrame) -> None:
     seen: list[tuple[str, float]] = []
     config = c.CalibrationConfig("no2", "ug/m3", "s1", ["s1"], candidates=["Linear"])
@@ -98,6 +187,21 @@ def test_too_little_data_and_leaks_are_refused(network: pd.DataFrame) -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("moved", "message"), [(1, "1 hour late: .* moved 1 hour back"), (-5, "5 hours early")]
+)
+def test_clocks_that_differ_are_noticed(network: pd.DataFrame, moved: int, message: str) -> None:
+    reference = network["no2_gt"]
+    assert c.hours_late(network["s1"], reference) == 0
+    assert c.hours_late(network["s2"], reference) == 0  # it falls when the pollution rises
+    with pytest.raises(c.ClocksDifferError, match=message):
+        c.fit_calibration(network, reference.shift(freq=f"{moved}h"), CONFIG)
+
+
+def test_a_reference_that_never_moves_says_nothing_about_clocks(network: pd.DataFrame) -> None:
+    assert c.hours_late(network["s1"], network["no2_gt"] * 0 + 10) == 0
+
+
 def test_rolling_calibration_only_predicts_later_months(network: pd.DataFrame) -> None:
     out = c.rolling_calibration(network, network["no2_gt"], CONFIG, "Linear", "2024-02")
     assert str(out.index.min().to_period("M")) == "2024-02"
@@ -117,6 +221,7 @@ def test_epa_targets() -> None:
     assert daily is not None
     assert daily["n"] == 20
     assert check_targets(truth, truth, "no2", "raw") is None
+    assert check_targets(truth * 0 + 8, truth, "no2", "ppb") is None  # a stuck reference
     assert check_targets(truth[:5], truth[:5], "no2", "ppb") is None
 
 

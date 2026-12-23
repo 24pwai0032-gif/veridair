@@ -5,9 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import IntEnum
+from typing import Final
 
 import numpy as np
 import pandas as pd
+
+SPIKE: Final = 3.0
 
 
 class Flag(IntEnum):
@@ -56,24 +59,28 @@ def fill_short_gaps(series: pd.Series, max_gap: int = 3) -> tuple[pd.Series, pd.
     return filled, short & filled.notna()
 
 
-def flag_outliers(series: pd.Series, window: int = 24 * 7, n_mads: float = 5.0) -> pd.Series:
-    """True where a value is more than ``n_mads`` MADs from the trailing rolling median."""
-    rolling = series.rolling(window, min_periods=24)
-    median = rolling.median()
-    mad = (series - median).abs().rolling(window, min_periods=24).median()
+def flag_outliers(
+    series: pd.Series, window: int = 24 * 7, n_mads: float = 5.0, day: int = 24
+) -> pd.Series:
+    """True where a value is more than ``n_mads`` MADs from the trailing rolling median.
+
+    The first ``day`` of values has too little behind it, so it is judged by its own median.
+    """
+    median = series.rolling(window, min_periods=day).median().bfill()
+    mad = (series - median).abs().rolling(window, min_periods=day).median().bfill()
     return ((series - median).abs() > n_mads * mad) & (mad > 0)
 
 
-def isolated_spikes(flags: pd.Series) -> pd.Series:
-    """Outliers that last one hour, with no outlier in the hour before or after.
+def isolated_spikes(values: pd.Series, flags: pd.Series) -> pd.Series:
+    """Outliers above ``SPIKE`` times both hours beside them, which is a fault in the sensor.
 
-    A pollution episode builds and fades over hours, so a lone jump is almost always a fault in
-    the sensor. ``flags`` must be hourly without gaps in its index.
+    Being unusual for the week is not enough, because the top of a real peak is that too. But
+    pollution builds and fades over hours, so a real peak doesn't tower over its neighbours. When
+    one of those hours is missing, the other decides. Both series must be hourly without gaps in
+    their index.
     """
-    outlier = flags == Flag.OUTLIER
-    before = outlier.shift(1, fill_value=False)
-    after = outlier.shift(-1, fill_value=False)
-    return outlier & ~before & ~after
+    beside = np.fmax(values.shift(1), values.shift(-1))
+    return (flags == Flag.OUTLIER) & (values > SPIKE * beside)
 
 
 def clean(
@@ -105,10 +112,15 @@ def clean(
 
     flags = pd.DataFrame(np.int8(Flag.OK), index=data.index, columns=data.columns)
     for column in data.columns:
-        outlier = flag_outliers(data[column], window=max(24, round(24 * 7 * per_hour)))
+        day = max(24, round(24 * per_hour))
+        outlier = flag_outliers(data[column], max(24, round(24 * 7 * per_hour)), day=day)
         flags.loc[outlier, column] = Flag.OUTLIER
         if column not in no_interpolation:
-            data[column], interpolated = fill_short_gaps(data[column], int(max_gap * per_hour))
-            flags.loc[interpolated, column] = Flag.INTERPOLATED
+            # A gap beside a fault must not be filled from the faulty value.
+            fault = isolated_spikes(data[column], flags[column])
+            sound = data[column].mask(fault)
+            filled, interpolated = fill_short_gaps(sound, int(max_gap * per_hour))
+            data[column] = filled.where(~fault, data[column])
+            flags.loc[interpolated & ~fault, column] = Flag.INTERPOLATED
         flags.loc[data[column].isna(), column] = Flag.MISSING
     return CleanResult(data, flags, dropped)

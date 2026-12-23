@@ -2263,6 +2263,231 @@
         }
       }
     },
+    "/v1/connectors/airgradient/nearby": {
+      "get": {
+        "tags": [
+          "Data"
+        ],
+        "summary": "Find Live Sensors",
+        "description": "Find live PM2.5 sensors around a place, on AirGradient's open map",
+        "operationId": "find_live_sensors",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "title": "Place"
+            }
+          },
+          {
+            "name": "radius_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Radius Km"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NearbyOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/v1/connectors/airgradient": {
+      "post": {
+        "tags": [
+          "Data"
+        ],
+        "summary": "Connect Airgradient",
+        "description": "Add live sensors. Their history is imported now, and new readings every 15 minutes",
+        "operationId": "connect_airgradient",
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AirGradientIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRef"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/v1/jobs/{job_id}": {
       "get": {
         "tags": [
@@ -4968,6 +5193,43 @@
         ],
         "title": "AdviceOut"
       },
+      "AirGradientIn": {
+        "properties": {
+          "location_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Location Ids"
+          },
+          "days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "default": 90
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone",
+            "description": "Time zone of new sites. Default: the one on the map, which can be wrong"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location_ids"
+        ],
+        "title": "AirGradientIn"
+      },
       "ApiKeyCreated": {
         "properties": {
           "id": {
@@ -5132,6 +5394,63 @@
             },
             "type": "object",
             "title": "Baseline Metrics"
+          },
+          "sensor_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensor Metrics"
+          },
+          "learned_range": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learned Range"
+          },
+          "usual_level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Level"
+          },
+          "validation_level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Level"
           },
           "uncertainty": {
             "additionalProperties": {
@@ -6028,6 +6347,12 @@
             "type": "boolean",
             "title": "Certain",
             "description": "True when the whole interval gives the same answer"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start",
+            "description": "When the day began at the site"
           }
         },
         "type": "object",
@@ -6036,7 +6361,8 @@
           "mean",
           "category",
           "exceeds",
-          "certain"
+          "certain",
+          "start"
         ],
         "title": "DayCategory"
       },
@@ -6208,6 +6534,11 @@
             "type": "number",
             "title": "Rmse"
           },
+          "threshold": {
+            "type": "number",
+            "title": "Threshold",
+            "description": "An alert starts after three days above it. It rises in dirtier weeks for particle sensors, which then err more"
+          },
           "alert": {
             "type": "boolean",
             "title": "Alert"
@@ -6217,6 +6548,7 @@
         "required": [
           "day",
           "rmse",
+          "threshold",
           "alert"
         ],
         "title": "ErrorPoint"
@@ -6226,10 +6558,6 @@
           "unit": {
             "type": "string",
             "title": "Unit"
-          },
-          "threshold": {
-            "type": "number",
-            "title": "Threshold"
           },
           "points": {
             "items": {
@@ -6242,10 +6570,71 @@
         "type": "object",
         "required": [
           "unit",
-          "threshold",
           "points"
         ],
         "title": "ErrorSeriesOut"
+      },
+      "FoundSensor": {
+        "properties": {
+          "location_id": {
+            "type": "integer",
+            "title": "Location Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km"
+          },
+          "is_reference": {
+            "type": "boolean",
+            "title": "Is Reference"
+          },
+          "pm25": {
+            "type": "number",
+            "title": "Pm25",
+            "description": "Newest value in µg/m³, as the map gives it"
+          },
+          "measured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Measured At"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Network the reading comes from, such as AirGradient or OpenAQ"
+          },
+          "linked": {
+            "type": "boolean",
+            "title": "Linked",
+            "description": "Already in this workspace"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location_id",
+          "name",
+          "lat",
+          "lon",
+          "distance_km",
+          "is_reference",
+          "pm25",
+          "measured_at",
+          "source",
+          "linked"
+        ],
+        "title": "FoundSensor"
       },
       "Health": {
         "properties": {
@@ -6628,6 +7017,48 @@
         ],
         "title": "MonthlyScore"
       },
+      "NearbyOut": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "sensors": {
+            "items": {
+              "$ref": "#/components/schemas/FoundSensor"
+            },
+            "type": "array",
+            "title": "Sensors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "lat",
+          "lon",
+          "timezone",
+          "total",
+          "sensors"
+        ],
+        "title": "NearbyOut",
+        "description": "Live sensors around a place, nearest first."
+      },
       "OpenAQIn": {
         "properties": {
           "location_ids": {
@@ -6678,9 +7109,15 @@
             ],
             "title": "Completeness Pct"
           },
+          "days_measured": {
+            "type": "integer",
+            "title": "Days Measured",
+            "description": "Days with enough readings, added up over the sites"
+          },
           "exceedance_days": {
             "type": "integer",
-            "title": "Exceedance Days"
+            "title": "Exceedance Days",
+            "description": "How many of those days were over the limit"
           },
           "exceedance_days_low": {
             "type": "integer",
@@ -6702,6 +7139,7 @@
           "sensors_online",
           "sensors_drifting",
           "completeness_pct",
+          "days_measured",
           "exceedance_days",
           "exceedance_days_low",
           "exceedance_days_high",
@@ -6824,7 +7262,19 @@
                 "type": "null"
               }
             ],
-            "title": "Attribution"
+            "title": "Attribution",
+            "description": "Who measured this. Show it with the data"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
           }
         },
         "type": "object",
@@ -6835,7 +7285,8 @@
           "pollutant",
           "category",
           "updated_at",
-          "attribution"
+          "attribution",
+          "license"
         ],
         "title": "PublicSite"
       },
@@ -6856,9 +7307,26 @@
             ],
             "title": "Data Notice"
           },
+          "live": {
+            "type": "boolean",
+            "title": "Live",
+            "description": "True when new readings come in by themselves"
+          },
           "standard": {
             "type": "string",
             "title": "Standard"
+          },
+          "worst": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst",
+            "description": "The site with the worst air now"
           },
           "sites": {
             "items": {
@@ -6872,7 +7340,9 @@
         "required": [
           "workspace",
           "data_notice",
+          "live",
           "standard",
+          "worst",
           "sites"
         ],
         "title": "PublicStatusOut"
@@ -7230,6 +7700,22 @@
               }
             ],
             "title": "Calibration Id"
+          },
+          "feed": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "airgradient",
+                  "openaq"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feed",
+            "description": "Where new readings come from by themselves. Empty for uploads"
           }
         },
         "type": "object",

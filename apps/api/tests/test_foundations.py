@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncpg
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import inspect
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -21,15 +22,35 @@ async def test_health(anonymous: AsyncClient) -> None:
 
 async def test_migration_creates_hypertables_and_aggregates(database: str) -> None:
     connection = await asyncpg.connect(database.replace("+asyncpg", ""))
-    tables = await connection.fetch(
-        "SELECT hypertable_name FROM timescaledb_information.hypertables"
-    )
-    views = await connection.fetch(
-        "SELECT view_name FROM timescaledb_information.continuous_aggregates"
-    )
-    await connection.close()
+    try:
+        if not await connection.fetchval(
+            "SELECT count(*) FROM pg_extension WHERE extname = 'timescaledb'"
+        ):
+            pytest.skip("This Postgres has no TimescaleDB")
+        tables = await connection.fetch(
+            "SELECT hypertable_name FROM timescaledb_information.hypertables"
+        )
+        views = await connection.fetch(
+            "SELECT view_name FROM timescaledb_information.continuous_aggregates"
+        )
+    finally:
+        await connection.close()
     assert {"readings", "calibrated_readings"} <= {r[0] for r in tables}
     assert {r[0] for r in views} == {"readings_1h", "readings_1d"}
+
+
+async def test_buckets_start_at_the_same_times_everywhere(database: str) -> None:
+    """TimescaleDB's own function and our stand-in for a plain Postgres have to agree."""
+    connection = await asyncpg.connect(database.replace("+asyncpg", ""))
+    rows = await connection.fetch("""
+        SELECT time_bucket(width::interval, timestamptz '2026-12-23 17:44:59+00')
+        FROM unnest(ARRAY['15 minutes', '1 hour', '6 hours', '1 day', '7 days']) AS width
+    """)
+    await connection.close()
+    # The first of a 7-day bucket is a Monday.
+    assert [f"{r[0]:%d %H:%M}" for r in rows] == [
+        "23 17:30", "23 17:00", "23 12:00", "23 00:00", "21 00:00",
+    ]  # fmt: skip
 
 
 async def test_orm_models_match_the_migration(database: str) -> None:
