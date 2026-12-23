@@ -84,6 +84,14 @@
   background-image: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.45) 0 2px, transparent 2px 5px);
 }
 
+/* Text that stands in front of the 3D view, where a bright column can be behind it. */
+@utility halo {
+  text-shadow:
+    0 0 3px var(--bg),
+    0 0 8px var(--bg),
+    0 0 14px var(--bg);
+}
+
 /* A pane of glass: a lit top edge and a soft shadow. No blur, because the sky is already soft and
    blurring a moving picture behind every panel is slow. */
 @utility glass {
@@ -138,6 +146,19 @@
     transform: scale(2.4);
     opacity: 0;
   }
+}
+
+/* A slow pulse, once for every breath. It is drawn outside the dot, so nothing moves. */
+.live-dot {
+  position: relative;
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: ring 2.4s var(--ease-out) infinite;
 }
 
 @keyframes rise {

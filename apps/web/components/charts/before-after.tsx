@@ -24,6 +24,12 @@ export function BeforeAfter({ calibration }: { calibration: Calibration }) {
       <p>
         Over {card.hours.test?.toLocaleString("en")} later hours the model had never seen, the
         typical error is{" "}
+        {card.sensor_metrics && (
+          <>
+            <Change before={card.sensor_metrics.rmse ?? 0} after={card.metrics.rmse ?? 0} /> than
+            the sensor’s own values, and{" "}
+          </>
+        )}
         <Change before={card.baseline_metrics.rmse ?? 0} after={card.metrics.rmse ?? 0} /> than a
         simple linear fit of the same sensor.
       </p>

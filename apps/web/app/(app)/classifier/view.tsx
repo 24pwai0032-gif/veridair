@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { api, unwrap } from "@/lib/api/client";
-import { day, number, percent, POLLUTANTS } from "@/lib/format";
+import { day, percent, POLLUTANTS, score } from "@/lib/format";
 import { useJob } from "@/lib/jobs";
 import { q, type ClassifierRun, type Sensor } from "@/lib/queries";
 import { useCanEdit } from "@/lib/session";
@@ -69,7 +69,7 @@ export function ClassifierPage() {
                     <option key={r.id} value={r.id}>
                       {day(r.created_at)}:{" "}
                       {r.result.bands === "tertile" ? "equal thirds" : "EPA bands"}
-                      {`, K-NN ${number(r.result.reports["K-NN"]?.macro_f1)}`}
+                      {`, K-NN ${score(r.result.reports["K-NN"]?.macro_f1)}`}
                     </option>
                   ))}
                 </Select>
@@ -171,7 +171,7 @@ function Setup({ sensors, onDone }: { sensors: Sensor[]; onDone: (run: string) =
             <option value="standard" disabled={target.pollutant !== "no2"}>
               EPA bands
             </option>
-            <option value="tertile">Equal thirds of the training hours</option>
+            <option value="tertile">Equal thirds of training hours</option>
           </Select>
         </Field>
         <div className="grid grid-cols-2 gap-3">
@@ -210,7 +210,7 @@ function Results({ run }: { run: ClassifierRun }) {
             report && (
               <Panel key={name} title={name}>
                 <p>
-                  <span className="num text-2xl font-medium">{number(report.macro_f1)}</span>{" "}
+                  <span className="num text-2xl font-medium">{score(report.macro_f1)}</span>{" "}
                   <span className="text-muted">
                     macro-F1 on {report.n.toLocaleString("en")} test hours
                   </span>
@@ -221,7 +221,7 @@ function Results({ run }: { run: ClassifierRun }) {
                     : `${result.lgbm_rounds} boosted trees`}
                   . Accuracy {percent(report.accuracy)}
                   {majority &&
-                    `. Always guessing the commonest category scores ${number(majority.macro_f1)}`}
+                    `. Always guessing the commonest category scores ${score(majority.macro_f1)}`}
                 </p>
                 <Confusion report={report} name={name} />
               </Panel>
@@ -334,7 +334,7 @@ function Neighbours({ rows, best }: { rows: ClassifierRun["result"]["tuning"]; b
         formatter: (hits: { seriesName: string; marker: string; value: [number, number] }[]) =>
           [
             `${hits[0]?.value[0]} neighbours`,
-            ...hits.map((h) => `${h.marker}${h.seriesName} <b>${number(h.value[1])}</b>`),
+            ...hits.map((h) => `${h.marker}${h.seriesName} <b>${score(h.value[1])}</b>`),
           ].join("<br/>"),
       },
       series: [
@@ -390,7 +390,7 @@ function Neighbours({ rows, best }: { rows: ClassifierRun["result"]["tuning"]; b
       exportName="K-NN neighbours"
       table={() => ({
         head: ["Neighbours", "Macro-F1, scaled", "Macro-F1, unscaled"],
-        rows: curve.map(([k, f], i) => [k, number(f), number(unscaled[i]?.[1])]),
+        rows: curve.map(([k, f], i) => [k, score(f), score(unscaled[i]?.[1])]),
       })}
     />
   );
@@ -402,13 +402,13 @@ function Scores({ reports }: { reports: Record<string, Report> }) {
     <table className="w-full text-left">
       <thead className="text-muted text-xs">
         <tr className="border-b">
-          <th scope="col" className="px-4 py-2 font-medium">
+          <th scope="col" className="py-2 pr-4 pl-5 font-medium">
             Model
           </th>
           <th scope="col" className="px-4 py-2 text-right font-medium">
             Macro-F1
           </th>
-          <th scope="col" className="px-4 py-2 text-right font-medium">
+          <th scope="col" className="py-2 pr-5 pl-4 text-right font-medium">
             Finds “high”
           </th>
         </tr>
@@ -416,11 +416,13 @@ function Scores({ reports }: { reports: Record<string, Report> }) {
       <tbody className="divide-y">
         {rows.map(([name, report]) => (
           <tr key={name} className={cx(!MODELS.includes(name) && "text-muted")}>
-            <th scope="row" className="px-4 py-2.5 font-normal">
+            <th scope="row" className="py-2.5 pr-4 pl-5 font-normal">
               {name}
             </th>
-            <td className="num px-4 text-right">{number(report.macro_f1)}</td>
-            <td className="num px-4 text-right">{percent(report.per_class.high?.recall ?? 0)}</td>
+            <td className="num px-4 text-right">{score(report.macro_f1)}</td>
+            <td className="num pr-5 pl-4 text-right">
+              {percent(report.per_class.high?.recall ?? 0)}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -444,7 +446,7 @@ function Monthly({ rows }: { rows: ClassifierRun["result"]["monthly"] }) {
         grid: { left: 48, right: 16, top: 16, bottom: 28 },
         xAxis: { type: "category", data: rows.map((r) => r.month), ...axis(c) },
         yAxis: { type: "value", min: 0, max: 1, ...axis(c) },
-        tooltip: { trigger: "axis", ...tooltip(c), valueFormatter: (v: number) => number(v) },
+        tooltip: { trigger: "axis", ...tooltip(c), valueFormatter: (v: number) => score(v) },
         series: [
           line("Retrained every month", c.calibrated, "retrained"),
           line("Never retrained", c.reference, "frozen", [5, 3]),
@@ -469,7 +471,7 @@ function Monthly({ rows }: { rows: ClassifierRun["result"]["monthly"] }) {
       exportName="K-NN by month"
       table={() => ({
         head: ["Month", "Hours", "Retrained", "Never retrained"],
-        rows: rows.map((r) => [r.month, r.n, number(r.retrained), number(r.frozen)]),
+        rows: rows.map((r) => [r.month, r.n, score(r.retrained), score(r.frozen)]),
       })}
     />
   );

@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { air, hazeOf } from "@/components/sky/air";
 import { Sky } from "@/components/sky/sky";
 import { useStandard } from "@/components/ui/air";
+import { Credits } from "@/components/ui/credits";
 import { Icon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
 import { cx, Dialog, Failure, IconButton, Skeleton } from "@/components/ui/primitives";
@@ -14,6 +15,7 @@ import { toastError } from "@/components/ui/toast";
 import { q } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useSession } from "@/lib/session";
+import { LiveSign } from "./live-sign";
 import { NAV } from "./nav";
 import { Palette } from "./palette";
 import { ScopeControls } from "./scope-controls";
@@ -101,22 +103,39 @@ function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?:
 function WorkspaceSwitcher() {
   const { workspace, workspaces, switchTo } = useSession();
   if (!workspace) return <Skeleton className="h-5 w-32" />;
+  const sign = <LiveSign workspace={workspace.id} />;
   if (workspaces.length === 1)
-    return <span className="truncate font-medium">{workspace.name}</span>;
+    return (
+      <span className="grid min-w-0 gap-1">
+        <span className="truncate leading-tight font-medium">{workspace.name}</span>
+        {sign}
+      </span>
+    );
+  // The sign lies on the lower part of the menu, so both together make one large target.
   return (
-    <select
-      aria-label="Workspace"
-      value={workspace.id}
-      onChange={(event) => switchTo(event.target.value)}
-      className="hover:bg-surface-2 h-9 max-w-44 truncate rounded-full bg-transparent px-2 text-sm font-medium"
-    >
-      {workspaces.map((w) => (
-        <option key={w.id} value={w.id}>
-          {w.name}
-        </option>
-      ))}
-    </select>
+    <span className="group relative grid max-w-52 min-w-0">
+      <select
+        aria-label="Workspace"
+        value={workspace.id}
+        onChange={(event) => switchTo(event.target.value)}
+        className="hover:bg-surface-2 h-10 w-full truncate rounded-sm bg-transparent px-2 text-sm font-medium group-has-[.live-sign]:pb-4"
+      >
+        {workspaces.map((w) => (
+          <option key={w.id} value={w.id}>
+            {w.name}
+          </option>
+        ))}
+      </select>
+      <span className="pointer-events-none absolute bottom-1 left-2.5">{sign}</span>
+    </span>
   );
+}
+
+/** Open licences ask for the owner's name wherever their data is shown. */
+function DataCredits() {
+  const { workspace } = useSession();
+  const { data } = useQuery({ ...q.sites(), enabled: Boolean(workspace) });
+  return <Credits sites={data ?? []} className="text-muted border-t pt-4 text-xs" />;
 }
 
 function Account() {
@@ -251,6 +270,9 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           {children}
         </main>
+        <footer className="mx-auto w-full max-w-[1440px] px-4 pb-6 md:px-6">
+          <DataCredits />
+        </footer>
         {/* At the bottom, so its arrival doesn't push the page down. */}
         {workspace?.data_notice && (
           <aside

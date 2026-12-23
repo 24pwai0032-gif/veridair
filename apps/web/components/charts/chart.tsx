@@ -194,6 +194,7 @@ export type LegendItem = {
   label: string;
   color: string;
   dashed?: boolean;
+  dot?: boolean;
   on?: boolean;
   toggle?: () => void;
 };
@@ -205,15 +206,19 @@ export function Legend({ items }: { items: LegendItem[] }) {
         const body = (
           <>
             <svg aria-hidden width="18" height="8">
-              <line
-                x1="0"
-                x2="18"
-                y1="4"
-                y2="4"
-                stroke={item.color}
-                strokeWidth="2.5"
-                strokeDasharray={item.dashed ? "4 3" : undefined}
-              />
+              {item.dot ? (
+                <circle cx="9" cy="4" r="3" fill={item.color} />
+              ) : (
+                <line
+                  x1="0"
+                  x2="18"
+                  y1="4"
+                  y2="4"
+                  stroke={item.color}
+                  strokeWidth="2.5"
+                  strokeDasharray={item.dashed ? "4 3" : undefined}
+                />
+              )}
             </svg>
             {item.label}
           </>
@@ -250,6 +255,17 @@ export const axis = (c: Palette) => ({
   splitLine: { lineStyle: { color: c.border, opacity: 0.6 } },
   nameTextStyle: { color: c.muted, fontSize: 11 },
 });
+/** Every day label names its month: a chart may lie within one month. */
+export const timeAxis = (c: Palette) => {
+  const shared = axis(c);
+  const formatter = { month: "{d} {MMM}", day: "{d} {MMM}" };
+  return {
+    type: "time",
+    ...shared,
+    axisLabel: { ...shared.axisLabel, formatter },
+    splitLine: { show: false },
+  };
+};
 export const tooltip = (c: Palette) => ({
   backgroundColor: c.surface2,
   borderColor: c.border,

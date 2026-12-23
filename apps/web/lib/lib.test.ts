@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, parseEvents, unwrap } from "./api/client";
 import { asMessages, begin, blocks, reduce, type ChatEvent } from "./chat";
+import { eachOnce, withLinks } from "./credits";
 import { cutOff } from "./cut-off";
 import { explainDrift } from "./drift";
-import { ago, dateFormat, day, number, plural, roundUp, shortName } from "./format";
+import { ago, dateFormat, day, number, plural, roundUp, score, shortName } from "./format";
+import { stack } from "./labels";
+import { newestLive } from "./live";
+import { readStatus } from "./public-status";
+import { whenMoved, type Sensor } from "./queries";
 import { months, periodName } from "./reports";
 import { safePath } from "./safe-path";
 import { resolveRange } from "./scope";
@@ -30,6 +35,109 @@ describe("resolveRange", () => {
     "falls back to 30 days for %j",
     (query) => expect(range(query).preset).toBe("30d"),
   );
+});
+
+describe("whenMoved", () => {
+  const key = (sensor: string, query: string) => {
+    const { from, to } = range(query);
+    return ["days", sensor, "who", { from, to }];
+  };
+  const later = resolveRange(new URLSearchParams("range=7d"), NOW + 900_000);
+  const now = whenMoved(["days", "a", "who", { from: later.from, to: later.to }]);
+
+  it("keeps the old answer while the same range moves on", () => {
+    expect(now("old", { queryKey: key("a", "range=7d") })).toBe("old");
+  });
+  it("starts afresh for another range, another sensor or a first look", () => {
+    expect(now("old", { queryKey: key("a", "range=30d") })).toBeUndefined();
+    expect(now("old", { queryKey: key("b", "range=7d") })).toBeUndefined();
+    expect(now("old")).toBeUndefined();
+  });
+});
+
+describe("live readings", () => {
+  const sensor = (feed: string | null, ts: string | null, status = "active") =>
+    ({ feed, status, latest: ts && { ts } }) as Sensor;
+  it("counts only sensors that are fed and in use", () => {
+    const network = [
+      sensor("airgradient", "2026-12-19T09:45:00Z"),
+      sensor("openaq", "2026-12-19T09:00:00Z"),
+      sensor("airgradient", "2026-12-19T10:00:00Z", "paused"),
+      sensor("airgradient", null),
+      sensor(null, "2026-12-19T10:02:00Z"),
+    ];
+    expect(newestLive(network)).toBe(Date.parse("2026-12-19T09:45:00Z"));
+    expect(newestLive([sensor(null, "2026-12-19T10:02:00Z")])).toBeNull();
+    expect(newestLive()).toBeNull();
+  });
+  it("finds the worst site of a public page, and no newest reading in a recording", () => {
+    const site = (name: string, category: string | null, updated_at: string | null) => ({
+      name,
+      category,
+      updated_at,
+    });
+    const status = {
+      standard: "epa",
+      worst: "Road",
+      live: true,
+      sites: [
+        site("Park", "good", "2026-12-19T09:45:00Z"),
+        site("Road", "bad", "2026-12-19T09:30:00Z"),
+        site("Roof", null, null),
+      ],
+    } as Parameters<typeof readStatus>[0];
+    const standards = [
+      { code: "epa", categories: [{ code: "good" }, { code: "bad" }] },
+    ] as Parameters<typeof readStatus>[1];
+    const seen = readStatus(status, standards);
+    expect(seen.worst?.name).toBe("Road");
+    expect(seen.newest).toBe(Date.parse("2026-12-19T09:45:00Z"));
+    expect(readStatus({ ...status, live: false }, standards).newest).toBeNull();
+    expect(readStatus({ ...status, worst: null, sites: [] }, []).worst).toBeUndefined();
+  });
+});
+
+describe("labels in the 3D view", () => {
+  const box = (x: number, y: number, width = 100, height = 36) => ({ x, y, width, height });
+  const covers = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) =>
+    Math.abs(a.x - b.x) < (a.width + b.width) / 2 && a.y - a.height < b.y && b.y - b.height < a.y;
+
+  it("moves only the ones that would cover another, and only up", () => {
+    const boxes = [box(100, 200), box(120, 190), box(130, 195), box(400, 200)];
+    const lower = stack(boxes, []);
+    expect([lower[0], lower[3]]).toEqual([200, 200]);
+    const placed = boxes.map((b, i) => ({ ...b, y: lower[i]! }));
+    placed.forEach((a, i) => {
+      expect(a.y).toBeLessThanOrEqual(boxes[i]!.y);
+      placed.slice(i + 1).forEach((b) => expect(covers(a, b)).toBe(false));
+    });
+  });
+  it("keeps two level labels in their order while the view sways", () => {
+    const order: number[] = [];
+    stack([box(100, 200), box(110, 198)], order);
+    expect(stack([box(100, 198), box(110, 204)], order)[0]).toBe(198);
+    expect(stack([box(100, 180), box(110, 220)], order)[1]).toBe(220); // now it is clearly lower
+  });
+});
+
+describe("credits", () => {
+  it("names every owner once", () => {
+    const own = "City Office, via AirGradient";
+    expect(eachOnce([own, `AirNow, via OpenAQ and AirGradient; ${own}`, null])).toEqual([
+      own,
+      "AirNow, via OpenAQ and AirGradient",
+    ]);
+  });
+  it("links sources and Creative Commons licences, and nothing else", () => {
+    expect(withLinks("AirNow, via OpenAQ")).toEqual([
+      { text: "AirNow, via ", page: undefined },
+      { text: "OpenAQ", page: "https://openaq.org" },
+    ]);
+    expect(withLinks("US Public Domain; CC BY-SA 4.0").at(-1)).toEqual({
+      text: "CC BY-SA 4.0",
+      page: "https://creativecommons.org/licenses/by-sa/4.0/",
+    });
+  });
 });
 
 describe("safePath", () => {
@@ -92,6 +200,9 @@ describe("explainDrift", () => {
 });
 
 describe("format", () => {
+  it("shows every score with two decimals", () => {
+    expect([0.7, 0.056, 1, null].map(score)).toEqual(["0.70", "0.06", "1.00", "–"]);
+  });
   it("rounds to what a sensor can support", () => {
     expect([0.1234, 9.876, 41.25, 1234.5, null, NaN].map(number)).toEqual([
       "0.12",

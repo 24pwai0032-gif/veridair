@@ -4,10 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo } from "react";
 import { air } from "@/components/sky/air";
+import { Age } from "@/components/ui/age";
 import { CategoryMark } from "@/components/ui/air";
+import { Credits } from "@/components/ui/credits";
 import { Icon } from "@/components/ui/icons";
+import { LiveBadge } from "@/components/ui/live-badge";
 import { Empty, Loaded, Skeleton } from "@/components/ui/primitives";
-import { ago, POLLUTANTS } from "@/lib/format";
+import { POLLUTANTS } from "@/lib/format";
+import { readStatus } from "@/lib/public-status";
 import { q } from "@/lib/queries";
 import type { Schemas } from "@/lib/api/client";
 import { AdvicePanel } from "./advice";
@@ -45,15 +49,10 @@ export function PublicStatus({ slug }: { slug: string }) {
 
 function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
   const standards = useQuery(q.standards());
-  const standard = standards.data?.find((s) => s.code === data.standard);
-  const categories = useMemo(
-    () => new Map(standard?.categories.map((c, rank) => [c.code, { ...c, rank }])),
-    [standard],
+  const { standard, categories, worst, newest } = useMemo(
+    () => readStatus(data, standards.data ?? []),
+    [data, standards.data],
   );
-  const known = data.sites.filter((s) => s.category);
-  const worst = [...known].sort(
-    (a, b) => (categories.get(b.category!)?.rank ?? 0) - (categories.get(a.category!)?.rank ?? 0),
-  )[0];
   // This page has categories but no values, so the sky follows the category.
   const level = worst ? (categories.get(worst.category!)?.rank ?? 0) : 0;
   useEffect(() => air.set(Math.min(0.1 + level * 0.2, 1)), [level]);
@@ -72,12 +71,14 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
       }),
     [data.sites, categories],
   );
-  const credits = [...new Set(data.sites.map((s) => s.attribution).filter(Boolean))];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
-        <p className="text-muted">{data.workspace}</p>
+        <p className="text-muted flex flex-wrap items-center gap-x-4 gap-y-1">
+          {data.workspace}
+          {newest && <LiveBadge newest={newest} className="text-sm" />}
+        </p>
         <h1 className="mt-1 max-w-[16ch] text-3xl leading-[1.05] font-light md:text-5xl">
           {worst ? (
             <>
@@ -98,7 +99,7 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
         )}
       </div>
       <div className="glass grid overflow-hidden rounded-md lg:grid-cols-[1fr_360px]">
-        <div className="h-72 lg:h-[440px]">
+        <div className="h-72 overflow-hidden lg:h-auto lg:min-h-[440px]">
           <NetworkMap points={points} theme="dark" />
         </div>
         <ul className="divide-y border-t lg:border-t-0 lg:border-l">
@@ -113,7 +114,7 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
               </p>
               {site.updated_at && site.pollutant && (
                 <p className="text-muted mt-0.5 text-xs">
-                  {POLLUTANTS[site.pollutant]}, updated {ago(site.updated_at)}
+                  {POLLUTANTS[site.pollutant]}, newest reading <Age at={site.updated_at} />
                 </p>
               )}
             </li>
@@ -128,15 +129,18 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
       {worst?.category && worst.pollutant && (
         <AdvicePanel category={worst.category} pollutant={worst.pollutant} />
       )}
-      <p className="text-xs">
-        Categories follow the{" "}
-        {standard && (
-          <a href={standard.source_url} className="underline underline-offset-2">
-            {standard.name}
-          </a>
-        )}
-        .{credits.length > 0 && ` Data from ${credits.join("; ")}.`}
-      </p>
+      <div className="grid gap-1 text-xs">
+        <p>
+          Categories follow the{" "}
+          {standard && (
+            <a href={standard.source_url} className="underline underline-offset-2">
+              {standard.name}
+            </a>
+          )}
+          .
+        </p>
+        <Credits sites={data.sites} />
+      </div>
     </div>
   );
 }

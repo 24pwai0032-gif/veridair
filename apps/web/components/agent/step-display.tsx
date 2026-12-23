@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { axis, Chart, tooltip, type Palette } from "@/components/charts/chart";
+import { axis, Chart, timeAxis, tooltip, type Palette } from "@/components/charts/chart";
 import { dateTime, number, plural, unitLabel } from "@/lib/format";
 import type { Schemas } from "@/lib/api/client";
 
@@ -33,7 +33,7 @@ function Trend({ chart }: { chart: Line }) {
             return `${dateTime(at)}<br/><b>${number(value)}</b>${range}`;
           },
         },
-        xAxis: { type: "time", ...axis(c), splitLine: { show: false } },
+        xAxis: timeAxis(c),
         yAxis: { type: "value", scale: true, name: unitLabel(chart.unit), ...axis(c) },
         series: [
           ...(ranged

@@ -27,10 +27,11 @@ import { Stepper } from "@/components/ui/stepper";
 import { toast } from "@/components/ui/toast";
 import { api, unwrap } from "@/lib/api/client";
 import { plural } from "@/lib/format";
-import { useJob } from "@/lib/jobs";
-import { DATA_KEYS, q, type Sensor, type Site } from "@/lib/queries";
+import { useDataJob } from "@/lib/jobs";
+import { q, type Sensor, type Site } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useCanEdit } from "@/lib/session";
+import { LiveSensors } from "./live-sensors";
 
 const NetworkMap = dynamic(() => import("@/components/map/network-map"), {
   ssr: false,
@@ -50,10 +51,13 @@ export function NetworkPage() {
       <PageHeader title="Network" lead="Where your sensors are, and how their readings arrive." />
       <Sites />
       {canEdit && (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          <Upload />
-          <OpenAQ />
-        </div>
+        <>
+          <LiveSensors />
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <Upload />
+            <OpenAQ />
+          </div>
+        </>
       )}
     </div>
   );
@@ -87,19 +91,6 @@ function SiteMap({ sensors }: { sensors: Sensor[] }) {
   return (
     <NetworkMap points={points} onSelect={(id) => id && router.push(href(`/sensors/${id}`))} />
   );
-}
-
-/** Refreshes every page's data when a job that adds readings succeeds. */
-function useDataJob() {
-  const client = useQueryClient();
-  const [jobId, setJobId] = useState<string | null>(null);
-  const state = useJob(jobId, (job) => {
-    if (job.status === "succeeded")
-      for (const key of DATA_KEYS) void client.invalidateQueries({ queryKey: [key] });
-  });
-  const busy =
-    Boolean(jobId) && !state.error && !["succeeded", "failed"].includes(state.job?.status ?? "");
-  return { ...state, jobId, setJobId, busy };
 }
 
 function Upload() {
@@ -375,10 +366,10 @@ function Sites() {
               </ul>
             </div>
           ) : (
-            <div className="px-4">
+            <div className="px-5">
               <Empty title="No sites yet">
-                Sites are created from the “site” column of your CSV, or from the OpenAQ stations
-                you link.
+                Sites are created from the live sensors you add, the “site” column of your CSV, or
+                the OpenAQ stations you link.
               </Empty>
             </div>
           )

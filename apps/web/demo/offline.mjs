@@ -75,7 +75,7 @@ async function record() {
   ])
     await save(path);
   await save("/v1/trends", { days: 7 });
-  const { sites } = await save("/v1/public/demo/status");
+  const status = await save("/v1/public/demo/status");
   await save("/v1/agent/threads");
   const [report] = await save("/v1/reports");
   if (report) {
@@ -83,12 +83,7 @@ async function record() {
     const pdf = await (await fetch(`${origin}${path}`, { headers })).arrayBuffer();
     answers[path] = { pdf: Buffer.from(pdf).toString("base64") };
   }
-  const order = answers["/v1/standards"]
-    .find((s) => s.code === STANDARDS[0])
-    .categories.map((c) => c.code);
-  const [worst] = sites
-    .filter((s) => s.category)
-    .sort((a, b) => order.indexOf(b.category) - order.indexOf(a.category));
+  const worst = status.sites.find((s) => s.name === status.worst); // the page advises on this one
   for (const persona of worst ? PERSONAS : [])
     for (const language of LANGUAGES)
       await save("/v1/public/advice", {

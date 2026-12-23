@@ -51,7 +51,7 @@ export function ReportsPage() {
               rows.length ? (
                 <List rows={rows} canEdit={canEdit} onRead={setReading} />
               ) : (
-                <div className="px-4">
+                <div className="px-5">
                   <Empty title="No reports yet">
                     {canEdit
                       ? "Choose a month and a language to make the first one."
@@ -158,7 +158,7 @@ function List({
     <>
       <ul className="divide-y">
         {rows.map((r) => (
-          <li key={r.id} className="flex items-center gap-2 px-4 py-2.5">
+          <li key={r.id} className="flex items-center gap-2 px-5 py-2.5">
             <div className="min-w-0 flex-1">
               <button
                 type="button"

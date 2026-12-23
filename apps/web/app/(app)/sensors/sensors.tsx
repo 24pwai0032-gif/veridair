@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { Age } from "@/components/ui/age";
 import { CategoryNow, Reading, SensorState, useStandard } from "@/components/ui/air";
 import {
   Button,
@@ -21,7 +22,7 @@ import {
 } from "@/components/ui/primitives";
 import { toastError } from "@/components/ui/toast";
 import { api, unwrap } from "@/lib/api/client";
-import { ago, plural, POLLUTANTS } from "@/lib/format";
+import { plural, POLLUTANTS } from "@/lib/format";
 import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useCanEdit } from "@/lib/session";
@@ -55,12 +56,13 @@ export function Sensors() {
                 <Empty
                   title="No sensors yet"
                   action={
-                    <ButtonLink href={href("/network")} variant="primary" icon="upload">
-                      Add your data
+                    <ButtonLink href={href("/network")} variant="primary" icon="plus">
+                      Add sensors
                     </ButtonLink>
                   }
                 >
-                  Sensors are created from the names in your CSV.
+                  Follow live public sensors, or upload a CSV and sensors are created from the names
+                  in it.
                 </Empty>
               </div>
             )
@@ -151,7 +153,7 @@ function List({ sensors }: { sensors: Sensor[] }) {
                 <span className="min-w-0">
                   <Link
                     href={href(`/sensors/${s.id}`)}
-                    className="block truncate font-medium hover:underline"
+                    className="line-clamp-2 font-medium hover:underline"
                   >
                     {s.name}
                   </Link>
@@ -166,7 +168,7 @@ function List({ sensors }: { sensors: Sensor[] }) {
                 </span>
                 <SensorState sensor={s} />
                 <span className="text-muted hidden text-xs md:block">
-                  {s.latest ? ago(s.latest.ts) : "–"}
+                  {s.latest ? <Age at={s.latest.ts} /> : "–"}
                 </span>
                 {canEdit && <Actions sensor={s} />}
               </li>

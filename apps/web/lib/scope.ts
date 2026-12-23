@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo } from "react";
+import { useArrival } from "./clock";
 
 export const PRESETS = {
   "24h": { label: "Last 24 hours", days: 1 },
@@ -45,6 +46,14 @@ export function resolveRange(params: URLSearchParams, now = Date.now()): Range {
   };
 }
 
+const nowOr = (time: number) => Math.max(time, Date.now());
+
+/** The range in a query string. It moves on when new readings come in, so that it includes them. */
+export function useRange(query: string): Range {
+  const arrival = useArrival();
+  return useMemo(() => resolveRange(new URLSearchParams(query), nowOr(arrival)), [query, arrival]);
+}
+
 /** The date range and standard shared by every page. They live in the URL, so links keep them. */
 export function useScope() {
   const params = useSearchParams();
@@ -52,7 +61,7 @@ export function useScope() {
   const router = useRouter();
   const query = params.toString();
 
-  const range = useMemo(() => resolveRange(new URLSearchParams(query)), [query]);
+  const range = useRange(query);
   const standard = params.get("standard") ?? DEFAULT_STANDARD;
 
   const set = useCallback(

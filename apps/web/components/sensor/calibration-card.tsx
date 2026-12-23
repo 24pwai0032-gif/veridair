@@ -41,6 +41,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 export function CalibrationCard({ calibration }: { calibration: Calibration }) {
   const card = calibration.model_card;
   const { metrics, baseline_metrics: baseline, uncertainty, epa_targets: epa } = card;
+  const own = card.sensor_metrics;
   const aim = uncertainty.target ?? 0.9;
   const coverage = uncertainty.coverage ?? 0;
   return (
@@ -52,6 +53,11 @@ export function CalibrationCard({ calibration }: { calibration: Calibration }) {
           <span className="num">{number(metrics.rmse)}</span>{" "}
           <span className="text-muted text-xs">{unitLabel(card.unit)}</span>
         </Stat>
+        {own && (
+          <Stat label="Error against the sensor’s own values">
+            <Change before={own.rmse ?? 0} after={metrics.rmse ?? 0} />
+          </Stat>
+        )}
         <Stat label="Error against a simple linear fit">
           <Change before={baseline.rmse ?? 0} after={metrics.rmse ?? 0} />
         </Stat>
@@ -72,6 +78,15 @@ export function CalibrationCard({ calibration }: { calibration: Calibration }) {
           <span className="num">{card.hours.test?.toLocaleString("en")}</span> later hours
         </Stat>
       </dl>
+      {own && card.learned_range && (
+        <p className="text-muted text-xs">
+          It learned from readings between{" "}
+          <span className="num text-text">{number(card.learned_range[0])}</span> and{" "}
+          <span className="num text-text">{number(card.learned_range[1])}</span>{" "}
+          {unitLabel(card.unit)}. Above them it follows the sensor’s own changes, and its errors are
+          larger.
+        </p>
+      )}
 
       <section>
         <h3 className="mb-2 text-xs font-medium">What the model relies on</h3>

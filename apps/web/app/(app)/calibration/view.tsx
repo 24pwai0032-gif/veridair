@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { BeforeAfter } from "@/components/charts/before-after";
 import { CalibrationCard } from "@/components/sensor/calibration-card";
@@ -21,8 +21,8 @@ import {
 import { Stepper } from "@/components/ui/stepper";
 import { api, unwrap } from "@/lib/api/client";
 import { POLLUTANTS } from "@/lib/format";
-import { useJob } from "@/lib/jobs";
-import { DATA_KEYS, q, type Sensor } from "@/lib/queries";
+import { useDataJob } from "@/lib/jobs";
+import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useCanEdit } from "@/lib/session";
 
@@ -49,13 +49,14 @@ export function CalibrationPage() {
               <Empty
                 title="Nothing to calibrate yet"
                 action={
-                  <ButtonLink href={href("/network")} variant="primary" icon="upload">
-                    Add your data
+                  <ButtonLink href={href("/network")} variant="primary" icon="plus">
+                    Add sensors
                   </ButtonLink>
                 }
               >
                 You need a low-cost sensor and a reference instrument that measure the same
-                pollutant, with at least 28 days in common.
+                pollutant, with at least 28 days in common. In some cities the official monitors are
+                on the live map too.
               </Empty>
             </Panel>
           );
@@ -68,7 +69,6 @@ export function CalibrationPage() {
 function Studio({ sensors, all }: { sensors: Sensor[]; all: Sensor[] }) {
   const { params, set } = useScope();
   const canEdit = useCanEdit();
-  const client = useQueryClient();
   const wanted = params.get("sensor");
   // Start with a sensor that stands beside a reference, because only that gives a fair result.
   const beside = (s: Sensor) =>
@@ -79,14 +79,8 @@ function Studio({ sensors, all }: { sensors: Sensor[]; all: Sensor[] }) {
     .sort((a, b) => Number(b.site_id === sensor.site_id) - Number(a.site_id === sensor.site_id));
   const [chosen, setChosen] = useState<string | null>(null);
   const reference = references.find((r) => r.id === chosen) ?? references[0];
-  const [jobId, setJobId] = useState<string | null>(null);
-
   const calibrations = useQuery(q.calibrations(sensor.id));
-  const { job, error } = useJob(jobId, (done) => {
-    if (done.status === "succeeded")
-      for (const key of DATA_KEYS) void client.invalidateQueries({ queryKey: [key] });
-  });
-  const busy = Boolean(jobId) && !error && job?.status !== "succeeded" && job?.status !== "failed";
+  const { job, error, jobId, setJobId, busy } = useDataJob();
   const active = calibrations.data?.find((c) => c.status === "active");
 
   const start = useMutation({

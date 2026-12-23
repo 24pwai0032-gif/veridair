@@ -200,13 +200,18 @@ export type Valley = {
   dispose: () => void;
 };
 
-/** Build the scene. `place` receives each label's position on screen, in pixels, every frame. */
+export type Tip = { id: string; x: number; y: number };
+
+/**
+ * Build the scene. `place` receives every column's tip on screen, in pixels, for each frame.
+ * `still` is true when no other frame follows by itself.
+ */
 export function createValley(
   box: HTMLElement,
   places: Place[],
   colors: ValleyColors,
   land: ReturnType<typeof terrain>,
-  place: (id: string, x: number, y: number) => void,
+  place: (tips: Tip[], still: boolean) => void,
   onDrawn: () => void,
 ): Valley | null {
   const spots = layout(places);
@@ -268,14 +273,19 @@ export function createValley(
       cloud.material.uniforms.time!.value = seconds;
       world.updateMatrixWorld();
       camera.updateMatrixWorld();
-      for (const c of columns) {
+      const tips = columns.map((c) => {
         const beat = c.alert ? (seconds * 0.55) % 1 : 0;
         c.ring.scale.setScalar((c.id === picked ? 1.3 : 1) + beat * 0.9);
         c.ring.material.opacity = c.alert ? 0.9 * (1 - beat) + 0.1 : 0.6;
         c.body.uniforms.picked!.value = c.id === picked ? 1 : 0;
         tip.copy(c.tip).applyMatrix4(world.matrixWorld).project(camera);
-        place(c.id, ((tip.x + 1) / 2) * size.width, ((1 - tip.y) / 2) * size.height);
-      }
+        return {
+          id: c.id,
+          x: ((tip.x + 1) / 2) * size.width,
+          y: ((1 - tip.y) / 2) * size.height,
+        };
+      });
+      place(tips, stage?.still ?? true);
     },
   });
   if (!stage) return null;

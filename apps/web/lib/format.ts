@@ -38,14 +38,17 @@ export function number(value: number | null | undefined): string {
   return decimals[digits]!().format(value);
 }
 
+/** A score between 0 and 1. Always two decimals, so that scores in a column can be compared. */
+export const score = (value: number | null | undefined) => (value == null ? "–" : value.toFixed(2));
+
 // The first use makes the browser load its language data, which is slow on a slow computer. In a
 // turn of its own, that isn't added to the work of showing a page's data.
 if (typeof window !== "undefined") setTimeout(() => number(0));
 
 export const percent = (share: number, digits = 0) => `${(share * 100).toFixed(digits)}%`;
 
-export function ago(iso: string, now = Date.now()): string {
-  const minutes = Math.round((now - Date.parse(iso)) / 60_000);
+export function ago(when: string | number, now = Date.now()): string {
+  const minutes = Math.round((now - new Date(when).getTime()) / 60_000);
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes} min ago`;
   if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h ago`;
