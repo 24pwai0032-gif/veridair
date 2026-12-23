@@ -25,7 +25,8 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run python scripts/export_openapi.py --check
-      - run: uv run mypy packages/veridair_ml/src apps/agents/src apps/api/veridair_api
+      - run: uv run mypy packages/veridair_ml/src apps/agents/src apps/api/veridair_api scripts/live.py
+      - run: uv run mypy --platform win32 scripts/live.py
 
   ml:
     runs-on: ubuntu-latest
@@ -57,7 +58,8 @@ jobs:
       - name: Run in under 3 minutes
         run: timeout 180 uv run jupyter nbconvert --to notebook --execute --output-dir /tmp notebooks/${{ matrix.notebook }}.ipynb
 
-  # Each group has its own database, so the slow ones run side by side.
+  # Each group has its own database, so the slow ones run side by side. The last one has what a
+  # laptop has: plain PostgreSQL and no Redis.
   api:
     name: api (${{ matrix.group }})
     runs-on: ubuntu-latest
@@ -77,9 +79,17 @@ jobs:
               --ignore=apps/api/tests/test_agent.py
               --ignore=apps/api/tests/test_report.py
               --ignore=apps/api/tests/test_reports_api.py
+          - group: one computer
+            db: postgres:16
+            redis: memory://
+            tests: >-
+              apps/api/tests/test_foundations.py
+              apps/api/tests/test_live.py
+              apps/api/tests/test_platform.py
+              apps/api/tests/test_worker.py
     services:
       db:
-        image: timescale/timescaledb:2.32.3-pg16
+        image: ${{ matrix.db || 'timescale/timescaledb:2.32.3-pg16' }}
         env: { POSTGRES_USER: veridair, POSTGRES_PASSWORD: veridair, POSTGRES_DB: veridair }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U veridair -h 127.0.0.1" --health-interval 3s --health-retries 40
@@ -89,7 +99,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://veridair:veridair@localhost:5432/veridair
       DATABASE_RO_URL: postgresql+asyncpg://veridair_ro:veridair_ro@localhost:5432/veridair_test
-      REDIS_URL: redis://localhost:6379/15
+      REDIS_URL: ${{ matrix.redis || 'redis://localhost:6379/15' }}
       VERIDAIR_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4

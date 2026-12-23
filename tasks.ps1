@@ -1,7 +1,7 @@
 # Windows version of the Makefile: ./tasks.ps1 <task>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup', 'dev', 'full', 'seed', 'stop', 'offline', 'test', 'e2e', 'lint', 'format', 'notebook', 'openapi')]
+    [ValidateSet('setup', 'live', 'dev', 'full', 'seed', 'stop', 'offline', 'test', 'e2e', 'lint', 'format', 'notebook', 'openapi')]
     [string]$Task = 'test'
 )
 $ErrorActionPreference = 'Stop'
@@ -16,6 +16,11 @@ function Invoke-Step([string]$Command) {
 $uv = 'py -3.12 -m uv'
 switch ($Task) {
     'setup' { Invoke-Step 'py -3.12 -m pip install uv==0.12.21'; Invoke-Step "$uv sync" }
+    'live' {
+        # Live data on this computer: no Docker, but it needs PostgreSQL and Node.js
+        if (-not (Test-Path .venv)) { & $PSCommandPath setup }
+        Invoke-Step '.venv/Scripts/python.exe scripts/live.py'
+    }
     'dev' { Invoke-Step 'docker compose up --build' }
     'full' {
         $env:MLFLOW_TRACKING_URI = 'http://mlflow:5000'
@@ -37,10 +42,10 @@ switch ($Task) {
     'lint' {
         Invoke-Step "$uv run ruff check ."
         Invoke-Step "$uv run ruff format --check ."
-        Invoke-Step "$uv run mypy packages/veridair_ml/src apps/agents/src apps/api/veridair_api"
+        Invoke-Step "$uv run mypy packages/veridair_ml/src apps/agents/src apps/api/veridair_api scripts/live.py"
         Invoke-Step 'npm --prefix apps/web run lint'
     }
     'format' { Invoke-Step "$uv run ruff check . --fix"; Invoke-Step "$uv run ruff format ." }
-    'notebook' { Invoke-Step "$uv run jupyter nbconvert --to notebook --execute --inplace notebooks/01_course_core_knn.ipynb notebooks/02_calibration.ipynb notebooks/03_drift_uncertainty.ipynb" }
+    'notebook' { Invoke-Step "$uv run python -m nbconvert --to notebook --execute --inplace notebooks/01_course_core_knn.ipynb notebooks/02_calibration.ipynb notebooks/03_drift_uncertainty.ipynb" }
     'openapi' { Invoke-Step "$uv run python scripts/export_openapi.py"; Invoke-Step 'npm --prefix apps/web run types' }
 }

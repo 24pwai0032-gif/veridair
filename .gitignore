@@ -9,6 +9,7 @@ mlruns/
 mlflow.db
 node_modules/
 .next/
+.next-live/
 .ruff_cache/
 .mypy_cache/
 .pytest_cache/
