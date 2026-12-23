@@ -156,8 +156,6 @@ jobs:
       - run: docker compose up --detach --wait --wait-timeout 180 web worker
       - name: Load the demo network
         run: docker compose exec -T -e DEMO_PASSWORD api python -m veridair_api.seed
-      - name: Ask the agent the 20 golden questions
-        run: docker compose exec -T -e DEMO_PASSWORD api python -m veridair_api.evals
       - name: Save the demo's answers and a screenshot of every page
         working-directory: apps/web
         run: |
@@ -171,6 +169,8 @@ jobs:
             apps/web/demo/recording.json.gz
             apps/web/shots
           retention-days: 7
+      - name: Ask the agent the 20 golden questions
+        run: docker compose exec -T -e DEMO_PASSWORD api python -m veridair_api.evals
       - if: success() || failure()
         run: npm run e2e
         working-directory: apps/web
