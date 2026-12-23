@@ -4,6 +4,8 @@ import { idle, isSoftware, prefersStill, quiet } from "@/lib/graphics";
 export type Stage = {
   scene: Scene;
   camera: PerspectiveCamera;
+  /** True when the scene only moves if asked to. */
+  still: boolean;
   /** Prepare the scene in the background, then draw it. Call once, when everything is in it. */
   start: () => void;
   /** Draw again, at once or when there is time. Needed only when the scene is still. */
@@ -77,6 +79,8 @@ export function createStage(
     size.height = box.clientHeight || 1;
     fits = false; // resizing empties the canvas, so that waits for the drawing that fills it again
     refresh();
+    // Also out of sight, or a full-page screenshot can leave the old picture there, stretched.
+    if (!visible) frame = requestAnimationFrame(draw);
   });
   const seen = new IntersectionObserver(([entry]) => {
     visible = entry?.isIntersecting ?? true;
@@ -86,6 +90,7 @@ export function createStage(
   return {
     scene,
     camera,
+    still,
     start() {
       compiling = (async () => {
         await idle();

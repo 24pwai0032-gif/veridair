@@ -28,4 +28,7 @@ ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 WORKDIR /srv
 USER veridair
 EXPOSE 8000
-CMD ["uvicorn", "veridair_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# If a server closes an idle connection just as a proxy uses it again, that request fails. So it waits
+# longer than Caddy, which gives up after 120 seconds.
+CMD ["uvicorn", "veridair_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", \
+     "--timeout-keep-alive", "130"]

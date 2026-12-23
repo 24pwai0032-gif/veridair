@@ -19,17 +19,24 @@ def lttb(x: NDArray[np.float64], y: NDArray[np.float64], limit: int) -> NDArray[
     if not finite.any():
         return np.linspace(0, n - 1, limit).astype(np.intp)
     y = np.interp(x, x[finite], y[finite])
+    x = x - x[0]  # small numbers, so that areas keep their precision
 
+    # Each bucket is compared with the middle of the next one. The last point is its own bucket.
     edges = np.linspace(1, n - 1, limit - 1).astype(np.intp)
-    keep = np.empty(limit, dtype=np.intp)
-    keep[0], keep[-1] = 0, n - 1
-    last = 0
+    sizes = np.diff(edges)
+    next_x = [*(np.add.reduceat(x[:-1], edges[:-1]) / sizes)[1:].tolist(), float(x[-1])]
+    next_y = [*(np.add.reduceat(y[:-1], edges[:-1]) / sizes)[1:].tolist(), float(y[-1])]
+    # Buckets are small, and on a few numbers plain Python is over ten times faster than NumPy.
+    xs, ys, bounds = x.tolist(), y.tolist(), edges.tolist()
+    keep, last = [0], 0
     for i in range(limit - 2):
-        start, end = edges[i], edges[i + 1]
-        after = slice(end, edges[i + 2]) if i + 2 < len(edges) else slice(n - 1, n)
-        ax, ay = x[last], y[last]
-        cx, cy = x[after].mean(), y[after].mean()
-        area = np.abs((ax - cx) * (y[start:end] - ay) - (ax - x[start:end]) * (cy - ay))
-        last = int(start + area.argmax())
-        keep[i + 1] = last
-    return keep
+        ax, ay = xs[last], ys[last]
+        across, up = ax - next_x[i], next_y[i] - ay
+        largest = -1.0
+        for j in range(bounds[i], bounds[i + 1]):
+            area = abs(across * (ys[j] - ay) - (ax - xs[j]) * up)
+            if area > largest:
+                largest, last = area, j
+        keep.append(last)
+    keep.append(n - 1)
+    return np.array(keep, dtype=np.intp)

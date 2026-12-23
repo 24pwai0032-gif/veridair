@@ -4,16 +4,25 @@ import { useMemo, useState } from "react";
 import { cutOff } from "@/lib/cut-off";
 import { dateFormat, number, unitLabel } from "@/lib/format";
 import type { Series } from "@/lib/queries";
-import { axis, Chart, escapeHtml, Legend, tooltip, type LegendItem, type Palette } from "./chart";
+import type { Range } from "@/lib/scope";
+import {
+  axis,
+  Chart,
+  escapeHtml,
+  Legend,
+  timeAxis,
+  tooltip,
+  type LegendItem,
+  type Palette,
+} from "./chart";
 
 type Key = "calibrated" | "reference" | "raw";
 type Input = { calibrated?: Series; reference?: Series; raw?: Series };
 const LABEL: Record<Key, string> = { calibrated: "Calibrated", reference: "Reference", raw: "Raw" };
-const FLAG = ["", "Filled in", "Outlier", "Missing"];
+const FLAG = ["", "Filled in", "Unusual for that week", "Missing"];
 
 type Hit = { seriesName: string; value: [number, number | null, number?]; marker: string };
 
-const line = (series: Series) => series.points.map((p) => [Date.parse(p.t), p.value]);
 const stamp = dateFormat({
   day: "numeric",
   month: "short",
@@ -43,9 +52,10 @@ function describe(hits: Hit[]): string {
 
 /**
  * Raw, calibrated and reference on one axis when they share a unit. A raw signal in another unit
- * gets its own panel underneath, because two scales on one chart invite false comparisons.
+ * gets its own panel underneath, because two scales on one chart invite false comparisons. The
+ * axis covers the whole range, so that missing days show.
  */
-export function SeriesChart({ data, name }: { data: Input; name: string }) {
+export function SeriesChart({ data, name, range }: { data: Input; name: string; range: Range }) {
   const [hidden, setHidden] = useState<Set<Key>>(new Set());
   const keys = (["calibrated", "reference", "raw"] as const).filter((k) => data[k]?.points.length);
   const shownKey = keys.filter((k) => !hidden.has(k)).join();
@@ -54,7 +64,8 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
     data.raw && main && data.raw.unit !== main.unit && shownKey.includes("raw"),
   );
 
-  const items: LegendItem[] = keys.map((key) => ({
+  const marked = data.raw?.points.some((p) => p.value != null && (p.flag === 1 || p.flag === 2));
+  const lines: LegendItem[] = keys.map((key) => ({
     key,
     label: LABEL[key],
     color: `var(--chart-${key})`,
@@ -67,20 +78,36 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
         return next;
       }),
   }));
+  const dots: LegendItem = {
+    key: "flagged",
+    label: "Unusual or filled in",
+    color: "var(--warning)",
+    dot: true,
+  };
+  const items = marked && !hidden.has("raw") ? [...lines, dots] : lines;
 
   const option = useMemo(
     () => (c: Palette) => {
       const { calibrated, reference, raw } = data;
       const visible = new Set(shownKey.split(","));
+      const [from, to] = [Date.parse(range.from), Date.parse(range.to)];
+      // The empty ends make the small overview under the chart cover the same dates as the chart.
+      const over = (series: Series, value: (p: Series["points"][number]) => number | null) => [
+        [from, null],
+        ...series.points.map((p) => [Date.parse(p.t), value(p)]),
+        [to, null],
+      ];
       const unit = (s?: Series) => (s ? unitLabel(s.unit) : "");
+      const days = timeAxis(c);
       const time = (index: number, labels: boolean) => ({
-        type: "time",
+        ...days,
         gridIndex: index,
-        ...axis(c),
-        splitLine: { show: false },
-        axisLabel: { ...axis(c).axisLabel, show: labels },
+        min: from,
+        max: to,
+        axisLabel: { ...days.axisLabel, show: labels },
       });
-      const value = (index: number, label: string, top?: number) => ({
+      const value = (p: Series["points"][number]) => p.value ?? null;
+      const height = (index: number, label: string, top?: number) => ({
         type: "value",
         gridIndex: index,
         name: label,
@@ -101,19 +128,19 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
         const width = (p: Series["points"][number]) =>
           p.hi != null && p.lo != null ? p.hi - p.lo : null;
         series.push(
-          { ...band, name: "lo", data: calibrated.points.map((p) => [Date.parse(p.t), p.lo]) },
+          { ...band, name: "lo", data: over(calibrated, (p) => p.lo ?? null) },
           {
             ...band,
             name: "range",
             areaStyle: { color: c.calibrated, opacity: 0.2 },
-            data: calibrated.points.map((p) => [Date.parse(p.t), width(p)]),
+            data: over(calibrated, width),
           },
         );
       }
       if (raw && visible.has("raw")) {
         const at = { xAxisIndex: split ? 1 : 0, yAxisIndex: split ? 1 : 0 };
         series.push(
-          { ...plain, ...at, name: LABEL.raw, data: line(raw), ...colored(c.raw, 1.2) },
+          { ...plain, ...at, name: LABEL.raw, data: over(raw, value), ...colored(c.raw, 1.2) },
           {
             ...at,
             type: "scatter",
@@ -140,7 +167,7 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
               offset: [0, 6],
               color: c.muted,
               fontSize: 11,
-              formatter: ({ value }: { value: number[] }) => `${number(value[3])}, outlier`,
+              formatter: ({ value }: { value: number[] }) => `${number(value[3])}, unusual`,
             },
             data: raw.points
               .filter((p) => cut?.tall.has(p.t))
@@ -152,14 +179,14 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
         series.push({
           ...plain,
           name: LABEL.reference,
-          data: line(reference),
+          data: over(reference, value),
           ...colored(c.reference, 1.5, [5, 3]),
         });
       if (calibrated && visible.has("calibrated"))
         series.push({
           ...plain,
           name: LABEL.calibrated,
-          data: line(calibrated),
+          data: over(calibrated, value),
           ...colored(c.calibrated, 2),
         });
 
@@ -173,8 +200,8 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
           : [grid],
         xAxis: split ? [time(0, false), time(1, true)] : [time(0, true)],
         yAxis: split
-          ? [value(0, unit(calibrated ?? reference)), value(1, unit(raw), cut?.top)]
-          : [value(0, unit(main), cut?.top)],
+          ? [height(0, unit(calibrated ?? reference)), height(1, unit(raw), cut?.top)]
+          : [height(0, unit(main), cut?.top)],
         axisPointer: { link: [{ xAxisIndex: "all" }] },
         tooltip: { trigger: "axis", ...tooltip(c), formatter: describe },
         toolbox: {
@@ -216,7 +243,7 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
         series,
       };
     },
-    [data, split, shownKey, main],
+    [data, split, shownKey, main, range.from, range.to],
   );
 
   const table = () => {

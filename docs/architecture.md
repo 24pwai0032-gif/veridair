@@ -13,16 +13,18 @@ flowchart LR
   researcher([Researcher])
   public([Public visitor])
   veridair[[Veridair]]
+  airgradient[(AirGradient's map)]
   openaq[(OpenAQ)]
   meteo[(Open-Meteo)]
   llm[(LLM provider)]
 
-  operator -->|uploads data, calibrates,<br/>handles drift alerts| veridair
+  operator -->|uploads data or adds live sensors,<br/>calibrates, handles drift alerts| veridair
   officer -->|checks exceedances,<br/>downloads reports| veridair
   researcher -->|uses the API| veridair
   public -->|reads the status page| veridair
-  veridair -->|hourly readings| openaq
-  veridair -->|temperature, humidity| meteo
+  veridair -->|live readings,<br/>every 15 minutes| airgradient
+  veridair -->|hourly readings,<br/>with a key| openaq
+  veridair -->|weather, place names| meteo
   veridair -->|questions and tool results| llm
 ```
 
@@ -40,7 +42,7 @@ flowchart LR
   redis[(Redis)]
   files[(Object store<br/>uploads, models, reports)]
   mlflow[MLflow]
-  ext[OpenAQ, Open-Meteo]
+  ext[AirGradient, OpenAQ,<br/>Open-Meteo]
   llm[LLM provider]
 
   web -->|JSON and live events| api
@@ -48,6 +50,7 @@ flowchart LR
   api -->|cache, sessions, queue| redis
   api -->|stores uploads| files
   api -->|agent turns| llm
+  api -->|looks for sensors| ext
   redis -->|jobs| worker
   worker -->|progress| redis
   worker --> pg
@@ -104,7 +107,8 @@ erDiagram
     uuid workspace_id FK
     float lat
     float lon
-    text license }
+    text license
+    text attribution }
   sensors { uuid id PK
     uuid workspace_id FK
     uuid site_id FK
@@ -133,7 +137,7 @@ erDiagram
     float threshold }
 ```
 
-`readings` and `calibrated_readings` are hypertables. `readings_1h` and `readings_1d` are continuous aggregates of `readings`.
+`readings` and `calibrated_readings` are hypertables. `readings_1h` and `readings_1d` are continuous aggregates of `readings`. Without TimescaleDB they are ordinary tables and views ([ADR-011](adr/011-live-data.md)).
 
 ## Upload and calibrate
 
@@ -162,9 +166,42 @@ sequenceDiagram
   W->>A: POST /v1/sensors/{id}/calibrations
   A->>R: Queue the calibration job
   R->>K: Calibration job
-  K->>K: Prepare, train, validate, conformalize
+  K->>K: Check that both clocks agree
+  K->>K: Train, validate, conformalize
   K->>D: Save the model card and calibrated readings
   K-->>W: Done, through Redis and the API
+```
+
+## Live readings
+
+Someone picks sensors on the Network page, and their last 90 days are loaded once. After that, readings arrive by themselves. [ADR-011](adr/011-live-data.md) gives the reasons.
+
+```mermaid
+sequenceDiagram
+  participant M as AirGradient's map
+  participant K as Worker
+  participant D as PostgreSQL
+  participant A as API
+  participant W as Open page
+
+  Note over K: Every 15 minutes, and once after a sleep
+  K->>D: Which sensors, and how new is their last reading?
+  K->>M: The last 3 hours, at most 4 requests at a time
+  alt It answers
+    M-->>K: 15-minute averages, hourly from official monitors
+    K->>K: Name each hour by its start, clean, flag
+    K->>D: Save readings, then calibrated values
+  else It doesn't
+    Note over K,M: Keep what is there and try again in a minute
+  end
+  loop Every minute
+    W->>A: GET /v1/sensors
+    A->>D: Newest readings
+    A-->>W: Newest readings
+    opt Something new
+      W->>A: Load everything on the page again
+    end
+  end
 ```
 
 ## Ask the analyst
@@ -204,7 +241,7 @@ sequenceDiagram
 
   U->>A: POST /v1/reports with a period and language
   A->>K: Queue the report job
-  Note over K: Also runs by itself on the 1st of each month
+  Note over K: Also runs by itself on the 1st of each month,<br/>or at the next start
   K->>D: Gather limits, drift, calibration, completeness
   opt A language model is set up
     K->>L: Figures only
@@ -236,12 +273,13 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
+  direction LR
   state "calibration job" as job
+  state "active, calibrates new readings" as active
   [*] --> job: operator starts it
-  job --> active: best model fitted, intervals added
-  job --> [*]: too little data, nothing is saved
-  active --> active: new readings calibrated as they arrive
-  active --> superseded: a newer calibration takes over
+  job --> active: best model fitted
+  job --> [*]: too little data, or clocks that differ
+  active --> superseded: a newer one takes over
   superseded --> [*]
 ```
 
@@ -269,6 +307,24 @@ flowchart TB
   worker --> pg & redis & store
   migrate --> pg
   pg & store -->|infra/backup.sh| backup[(Backup<br/>on another machine)]
+```
+
+## On one computer, without Docker
+
+`live.cmd` or `./tasks.ps1 live` starts all of it, and closing the window stops it. Nothing can be reached from other computers. [ADR-011](adr/011-live-data.md) gives the reasons.
+
+```mermaid
+flowchart TB
+  launcher[scripts/live.py] -.->|starts, watches and stops| parts
+  browser([Browser]) -->|localhost:3000| web
+  subgraph parts[One window]
+    direction LR
+    web[web] --> api[api and worker in one process,<br/>with a stand-in for Redis]
+    api --> pg[(PostgreSQL<br/>its own files and port)]
+  end
+  api -->|every 15 minutes| map[(AirGradient's map)]
+  api -->|models, reports| store[(data/live)]
+  pg -->|readings| store
 ```
 
 ## Draw the sky and the 3D view
@@ -310,6 +366,8 @@ sequenceDiagram
 | Database schema, accounts, tenancy, rate limits | Built |
 | Calibration, drift, uncertainty | Built and tested |
 | Sensors, CSV and OpenAQ ingestion, jobs, live progress, compliance | Built and tested |
+| Live sensors from AirGradient's map, anywhere | Built; tested with recorded answers, and by hand with Peshawar, Lahore and Hampton |
+| Running on one computer without Docker | Built and used on Windows. CI tests its parts on Linux |
 | Web app | Built and tested |
 | Analyst agent, health advice, PDF reports | Built; tested with a scripted model, not yet with a real one |
 | Public server setup, HTTPS, backups | Built; tested in CI, not yet on a real server |

@@ -36,20 +36,33 @@ function useAcknowledge() {
   });
 }
 
-export function DriftList({ events, named }: { events: DriftEvent[]; named?: boolean }) {
+export function DriftList({
+  events,
+  checked,
+  named,
+}: {
+  events: DriftEvent[];
+  /** Whether any of these sensors is calibrated: the others can't be checked. */
+  checked: boolean;
+  named?: boolean;
+}) {
   const acknowledge = useAcknowledge();
   const canEdit = useCanEdit();
   const { href } = useScope();
   if (!events.length)
     return (
-      <div className="px-4">
-        <Empty title="No drift found">Calibrated sensors are checked every night.</Empty>
+      <div className="px-5">
+        {checked ? (
+          <Empty title="No drift found">Calibrated sensors are checked every night.</Empty>
+        ) : (
+          <Empty title="Nothing to check yet">Drift is only checked in calibrated sensors.</Empty>
+        )}
       </div>
     );
   return (
     <ol className="divide-y">
       {events.map((event) => (
-        <li key={event.id} className="grid gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[1fr_auto]">
+        <li key={event.id} className="grid gap-x-4 gap-y-2 px-5 py-3 sm:grid-cols-[1fr_auto]">
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {named && (

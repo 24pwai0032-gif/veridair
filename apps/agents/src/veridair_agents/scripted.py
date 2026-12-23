@@ -143,7 +143,10 @@ def _sensors(data: dict[str, Any]) -> str:
 def _drift(data: dict[str, Any]) -> str:
     period = f"from {data['from']} to {data['to']}"
     if not data["events"]:
-        return f"No sensor drifted {period}."
+        if data["sensors_checked"]:
+            return f"No sensor drifted {period}."
+        who = f"{data['sensor']} has no" if data["sensor"] else "No sensor has a"
+        return f"{who} calibration, so drift can't be checked."
     lines = [f"I found {data['events_found']} drift alerts {period}."]
     for e in data["events"][:6]:
         line = f"- {e['sensor']} on {e['day']}"

@@ -1,20 +1,20 @@
 from __future__ import annotations
 
+import asyncio
 import gc
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
-from arq.connections import ArqRedis
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
-from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from . import __version__, errors
+from . import __version__, errors, jobs
+from .connections import IN_MEMORY, open_redis
 from .routers import agent, air, auth, data, models, network, reports, workspace
 from .schemas import Health, Problem
 from .services.storage import LocalStore
@@ -28,9 +28,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
     read_only = create_async_engine(settings.database_ro_url) if settings.database_ro_url else None
     app.state.read_only = read_only
-    app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
-    app.state.queue = ArqRedis.from_url(settings.redis_url)
+    app.state.redis, app.state.queue = open_redis(settings.redis_url)
     app.state.store = LocalStore(settings.object_store_path)
+    worker: asyncio.Task[None] | None = None
+    if settings.redis_url == IN_MEMORY and settings.environment != "test":
+        from .worker import run_here
+
+        await jobs.close_unfinished(app.state.sessions)
+        worker = asyncio.create_task(run_here(app.state.queue))
     # Python now and then searches all objects in memory for unused ones, and every answer waits.
     # Leaving out what was loaded at startup, which is never unused, cut that from 111 ms to 4 ms.
     gc.collect()
@@ -38,6 +43,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        if worker is not None:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
         await app.state.queue.aclose()
         await app.state.redis.aclose()
         if read_only is not None:

@@ -30,10 +30,10 @@ async def fill(client: AsyncClient, run_jobs: RunJobs) -> None:
     await run_jobs()
 
 
+@pytest.mark.usefixtures("printer")
 async def test_a_report_is_made_listed_read_and_deleted(
     client: AsyncClient, new_client: NewClient, run_jobs: RunJobs
 ) -> None:
-    pytest.importorskip("weasyprint", exc_type=OSError)
     await fill(client, run_jobs)
     response = await client.post("/reports", json={**NOVEMBER, "language": "ur"})
     assert response.status_code == 202, response.text
@@ -94,10 +94,10 @@ async def test_viewers_cannot_make_reports(
     assert (await viewer.post("/reports", json=NOVEMBER, headers=headers)).status_code == 403
 
 
+@pytest.mark.usefixtures("printer")
 async def test_last_months_report_is_made_once(
     client: AsyncClient, new_client: NewClient, run_jobs: RunJobs
 ) -> None:
-    pytest.importorskip("weasyprint", exc_type=OSError)
     from veridair_api.worker import WorkerSettings, monthly_reports
 
     empty = await new_client()
@@ -107,12 +107,16 @@ async def test_last_months_report_is_made_once(
     try:
         for _ in range(2):
             await monthly_reports(ctx, today=date(2026, 12, 1))
+        (report,) = (await client.get("/reports")).json()
+        assert (report["period_start"], report["period_end"]) == ("2026-11-01", "2026-11-30")
+        assert report["language"] == "en"
+        assert (await empty.get("/reports")).json() == []
+
+        await client.delete(f"/reports/{report['id']}")
+        await monthly_reports(ctx, today=date(2026, 12, 20))
+        assert (await client.get("/reports")).json() == []
     finally:
         await WorkerSettings.on_shutdown(ctx)
-    (report,) = (await client.get("/reports")).json()
-    assert (report["period_start"], report["period_end"]) == ("2026-11-01", "2026-11-30")
-    assert report["language"] == "en"
-    assert (await empty.get("/reports")).json() == []
 
 
 async def test_the_facts_add_up(client: AsyncClient, run_jobs: RunJobs, database: str) -> None:

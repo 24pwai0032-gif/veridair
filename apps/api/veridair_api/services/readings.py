@@ -69,12 +69,13 @@ async def series(
         return [], False
     times = np.array([r.ts.timestamp() for r in rows])
     steps = np.diff(times)
-    step = (
-        _STEP[resolution].total_seconds()
-        if resolution in _STEP
-        else (float(np.median(steps)) if len(steps) else 3600.0)
-    )
-    gaps = np.flatnonzero(steps > step * 1.5)
+    if resolution in _STEP:
+        usual = np.full(len(steps), _STEP[resolution].total_seconds())
+    else:
+        # A sensor can change its pace: a live one has hourly history, then every 15 minutes.
+        nearby = pd.Series(steps).rolling(25, center=True, min_periods=1)
+        usual = nearby.median().to_numpy()
+    gaps = np.flatnonzero(steps > usual * 1.5)
 
     points: list[SeriesPoint] = []
     boundaries = {int(i) for i in gaps}
@@ -99,7 +100,7 @@ async def hourly(
     """Hourly value, temp_c and rh_pct with a (sensor_id, ts) index, in UTC.
 
     A low-cost sensor's lone spikes come back empty. One fault can outweigh weeks of normal hours
-    in a model's error, or push a clean day over a limit. The chart still shows them.
+    in a model's error, or push a clean day over a limit. Real peaks stay, and the chart shows both.
     """
     query = text("""
         SELECT r.sensor_id, time_bucket('1 hour', r.ts) AS ts, avg(r.value) AS value,
@@ -114,8 +115,8 @@ async def hourly(
     rows = (await db.execute(query, {"ids": list(sensor_ids), "start": start, "end": end})).all()
     frame = _indexed(rows, ["value", "temp_c", "rh_pct", "flag"])
     for sensor_id in frame.index.unique(level=0):
-        flags = one(frame, sensor_id)["flag"].asfreq("h")
-        spikes = flags.index[isolated_spikes(flags)]
+        own = one(frame, sensor_id).asfreq("h")
+        spikes = own.index[isolated_spikes(own["value"], own["flag"])]
         frame.loc[(sensor_id, spikes), "value"] = np.nan
     return frame.drop(columns="flag")
 
@@ -151,6 +152,17 @@ def _records(frame: pd.DataFrame, columns: list[str]) -> list[tuple[Any, ...]]:
     clean = frame[columns].astype(object).where(frame[columns].notna(), None)
     times = pd.DatetimeIndex(frame.index).to_pydatetime()
     return [(ts, *row) for ts, row in zip(times, clean.itertuples(index=False), strict=True)]
+
+
+async def take_turn(db: AsyncSession, workspace_id: UUID) -> None:
+    """Jobs that write one network's readings take turns. Otherwise each can wait for the other.
+
+    The turn ends with the transaction.
+    """
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:workspace, 0))"),
+        {"workspace": str(workspace_id)},
+    )
 
 
 async def _copy(

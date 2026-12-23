@@ -2,6 +2,7 @@
 <html lang="{{ language }}" dir="{{ 'rtl' if rtl else 'ltr' }}">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>{{ t.title }}: {{ f.network }}</title>
 <style>
   @page {
@@ -128,6 +129,7 @@
 
 <footer class="note">
   <p>{{ fill(t.source, standard=f.standard, url=f.standard_url) }}</p>
+  {% if f.credits %}<p>{{ fill(t.credit, names=f.credits|join("; ")) }}{% if f.licences %} {{ fill(t.licence, names=f.licences|map("licence")|join("; ")) }}{% endif %} {{ t.changed }}</p>{% endif %}
   {% if t.translation %}<p>{{ t.translation }}</p>{% endif %}
 </footer>
 </body>

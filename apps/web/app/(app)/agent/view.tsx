@@ -18,12 +18,22 @@ import { toastError } from "@/components/ui/toast";
 import { api, unwrap } from "@/lib/api/client";
 import { useChat, type Message } from "@/lib/chat";
 import { day } from "@/lib/format";
-import { q } from "@/lib/queries";
+import { q, type Sensor } from "@/lib/queries";
 import SUGGESTED from "@/lib/questions.json";
 import { useScope } from "@/lib/scope";
 
-/** The demo's sensor names mean nothing in another network. */
-const general = (question: string) => !question.includes("Campus");
+const EXAMPLE = "Campus PM-01";
+
+/** Questions about one sensor name a calibrated one of this network, or any if there is none. */
+function suggestionsFor(sensors: Sensor[] = []): string[] {
+  const names = [...sensors]
+    .sort((a, b) => Number(Boolean(b.calibration_id)) - Number(Boolean(a.calibration_id)))
+    .map((s) => s.name);
+  const name = names.includes(EXAMPLE) ? EXAMPLE : names[0];
+  return SUGGESTED.flatMap((question) =>
+    name ? [question.replace(EXAMPLE, name)] : question.includes(EXAMPLE) ? [] : [question],
+  );
+}
 
 export function AgentPage() {
   const { params, set } = useScope();
@@ -42,8 +52,7 @@ export function AgentPage() {
     if (asked) end.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [asked]);
 
-  const known = sensors.data?.some((s) => s.name === "Campus PM-01");
-  const suggestions = known ? SUGGESTED : SUGGESTED.filter(general);
+  const suggestions = suggestionsFor(sensors.data);
   const fresh = !live && !threadId;
 
   return (

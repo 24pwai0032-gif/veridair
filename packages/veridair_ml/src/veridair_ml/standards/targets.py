@@ -40,7 +40,8 @@ def check_targets(
 ) -> TargetResult | None:
     """Compare paired hourly values with EPA's base-testing targets, in EPA's unit and averaging.
 
-    Returns None when EPA has no target for the pollutant, or there are too few periods.
+    Returns None when EPA has no target for the pollutant, when there are too few periods, or when
+    the reference never moved, because then there is no slope.
     """
     target = load_targets().get(pollutant)
     if target is None or unit == "raw":
@@ -49,7 +50,7 @@ def check_targets(
     if target["averaging"] == "24h":
         daily = pair.resample("D")
         pair = daily.mean()[daily["sensor"].count() >= 18]  # 75% of the day
-    if len(pair) < 10:
+    if len(pair) < 10 or np.isclose(pair["reference"].min(), pair["reference"].max()):
         return None
     x = convert(pair["reference"], pollutant, unit, target["unit"])
     y = convert(pair["sensor"], pollutant, unit, target["unit"])

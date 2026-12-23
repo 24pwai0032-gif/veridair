@@ -126,6 +126,13 @@ async def test_a_question_is_answered_streamed_and_saved(
     assert (await client.get("/agent/threads")).json() == []
 
 
+async def test_sensors_that_cant_be_checked_are_not_called_healthy(client: AsyncClient) -> None:
+    await add_sensor(client, "Roof PM-01")
+    events = await ask(client, "Which sensors drifted in the last 30 days?")
+    shown = "".join(e["text"] for e in events if e["type"] == "text")
+    assert shown == "No sensor has a calibration, so drift can't be checked."
+
+
 async def test_conversations_are_private(
     client: AsyncClient, new_client: NewClient, anonymous: AsyncClient, model: FakeModel
 ) -> None:

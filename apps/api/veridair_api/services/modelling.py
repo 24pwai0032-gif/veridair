@@ -20,12 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from veridair_ml import classify
 from veridair_ml.calibrate import (
     CalibrationConfig,
-    NotEnoughDataError,
+    CalibrationError,
     apply_calibration,
     fit_calibration,
 )
 from veridair_ml.drift import DriftEvent as Drift
-from veridair_ml.drift import error_drift, input_drift, rolling_error
+from veridair_ml.drift import Level, error_drift, input_drift, rolling_error
 from veridair_ml.experiment import run_experiment
 from veridair_ml.features import build_features
 from veridair_ml.tracking import data_hash, log_run
@@ -134,11 +134,17 @@ async def calibrate(
     used = {n: i for n, i in signals.items() if n == primary or overlap[n] >= MIN_OVERLAP}
     weather = [c for c in ("temp_c", "rh_pct") if overlap[c] >= MIN_OVERLAP]
     config = CalibrationConfig(
-        sensor.pollutant, reference.unit, primary, list(used), weather, confidence
+        sensor.pollutant,
+        reference.unit,
+        primary,
+        list(used),
+        weather,
+        same_unit=sensor.unit == reference.unit,
+        confidence=confidence,
     )
     try:
         result = await asyncio.to_thread(fit_calibration, wide, truth, config, progress)
-    except NotEnoughDataError as error:
+    except CalibrationError as error:
         raise JobError(str(error)) from error
 
     sample = result.test.iloc[
@@ -163,6 +169,7 @@ async def calibrate(
     artefact = {"model": result.model, "config": config, "signals": used}
     await asyncio.to_thread(joblib.dump, artefact, store.new(key), compress=3)
 
+    await readings.take_turn(db, workspace_id)
     await db.execute(
         update(Calibration)
         .where(Calibration.sensor_id == sensor.id, Calibration.status == "active")
@@ -200,6 +207,7 @@ async def apply_active(
     """Calibrate readings that arrived after ``since``, with each sensor's active model."""
     total = 0
     since -= timedelta(hours=2)  # the next hour decides whether the last outlier was a lone spike
+    await readings.take_turn(db, workspace_id)
     active = await db.scalars(
         select(Calibration).where(
             Calibration.workspace_id == workspace_id, Calibration.status == "active"
@@ -224,15 +232,12 @@ async def apply_active(
     return total
 
 
-def _validation_rmse(calibration: Calibration) -> float:
-    card = calibration.model_card
-    return float(card["validation_rmse"][card["algorithm"]])
+def _expected_error(calibration: Calibration) -> tuple[float, Level | None]:
+    return CalibrationCard.model_validate(calibration.model_card).expected_error()
 
 
-async def error_history(
-    db: AsyncSession, calibration: Calibration
-) -> tuple[pd.Series, pd.Series, float]:
-    """Calibrated and reference values since training ended, and the validation error."""
+async def error_history(db: AsyncSession, calibration: Calibration) -> tuple[pd.Series, pd.Series]:
+    """Calibrated and reference values since training ended."""
     calibrated = await readings.hourly_calibrated(
         db, [calibration.sensor_id], calibration.trained_to, None
     )
@@ -242,26 +247,25 @@ async def error_history(
     return (
         readings.one(calibrated, calibration.sensor_id)["value"],
         readings.one(truth, calibration.reference_sensor_id)["value"],
-        _validation_rmse(calibration),
     )
 
 
 async def error_series(db: AsyncSession, calibration: Calibration) -> pd.DataFrame:
-    estimate, truth, rmse = await error_history(db, calibration)
+    estimate, truth = await error_history(db, calibration)
     both = pd.concat([estimate, truth], axis=1, join="inner").dropna()
     if both.empty:
         return pd.DataFrame(columns=["rmse", "threshold", "alert"])
-    daily: pd.DataFrame = rolling_error(estimate, truth, rmse).dropna(subset=["rmse"])
-    return daily
+    daily = rolling_error(estimate, truth, *_expected_error(calibration))
+    return daily.dropna(subset=["rmse"])
 
 
 async def check_drift(db: AsyncSession, store: LocalStore, calibration: Calibration) -> int:
     """Compare with the reference when there is one, otherwise compare the inputs."""
-    estimate, truth, rmse = await error_history(db, calibration)
+    estimate, truth = await error_history(db, calibration)
     both = pd.concat([estimate, truth], axis=1, join="inner").dropna()
     found: list[Drift] = []
     if len(both) >= 24 * 5:
-        found = error_drift(estimate, truth, rmse)
+        found = error_drift(estimate, truth, *_expected_error(calibration))
     elif calibration.object_key and store.exists(calibration.object_key):
         signals = (await asyncio.to_thread(joblib.load, store.path(calibration.object_key)))[
             "signals"

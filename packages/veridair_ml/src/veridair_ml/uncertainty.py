@@ -12,22 +12,59 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 from mapie.classification import SplitConformalClassifier
+from mapie.conformity_scores import BaseRegressionScore
 from mapie.metrics.regression import regression_coverage_score, regression_mean_width_score
 from mapie.regression import SplitConformalRegressor
-from numpy.typing import ArrayLike
+from numpy.typing import ArrayLike, NDArray
 
 from .standards import Standard, categorize
 
 Confidence = Literal["high", "medium", "low"]
 
 
+class LevelScore(BaseRegressionScore):  # type: ignore[misc, unused-ignore]
+    """Errors as a share of the result, and never of less than the ``usual`` level (ADR-012).
+
+    A particle sensor errs more in dirty air. One width for every hour would be too wide on a clean
+    day and too narrow in smoke, so here the width grows with the result.
+    """
+
+    def __init__(self, usual: float):
+        super().__init__(sym=True)
+        self.usual = usual
+
+    def _size(self, y_pred: NDArray[np.float64]) -> NDArray[np.float64]:
+        return np.maximum(y_pred, self.usual)
+
+    def get_signed_conformity_scores(
+        self, y: ArrayLike, y_pred: ArrayLike, **_: Any
+    ) -> NDArray[np.float64]:
+        level = np.asarray(y_pred, dtype=float)
+        return np.asarray((np.asarray(y, dtype=float) - level) / self._size(level))
+
+    def get_estimation_distribution(
+        self, y_pred: ArrayLike, conformity_scores: ArrayLike, **_: Any
+    ) -> NDArray[np.float64]:
+        level = np.asarray(y_pred, dtype=float)
+        return np.asarray(level + np.asarray(conformity_scores) * self._size(level))
+
+
 def conformal_regressor(
-    model: Any, x: pd.DataFrame, y: pd.Series, confidence: float = 0.9
+    model: Any,
+    x: pd.DataFrame,
+    y: pd.Series,
+    confidence: float = 0.9,
+    usual: float | None = None,
 ) -> SplitConformalRegressor:
-    """Wrap a fitted model, using rows that come after its training period."""
-    return SplitConformalRegressor(model, confidence_level=confidence, prefit=True).conformalize(
-        x, y
-    )
+    """Wrap a fitted model, using rows that come after its training period.
+
+    With ``usual``, a level known before those rows, the width grows with the result. Without it,
+    every row gets the same width.
+    """
+    score = LevelScore(usual) if usual else "absolute"
+    return SplitConformalRegressor(
+        model, confidence_level=confidence, conformity_score=score, prefit=True
+    ).conformalize(x, y)
 
 
 def predict_interval(

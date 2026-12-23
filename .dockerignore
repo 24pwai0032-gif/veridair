@@ -2,6 +2,7 @@
 .venv
 **/node_modules
 **/.next
+**/.next-live
 **/__pycache__
 data
 mlruns

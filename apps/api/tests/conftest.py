@@ -1,6 +1,7 @@
 """Integration fixtures. They need the Postgres and Redis from docker compose or CI.
 
-Without a database the tests skip, unless VERIDAIR_REQUIRE_DB is set, as it is in CI.
+A plain Postgres will do, and REDIS_URL=memory:// replaces Redis. Without a database the tests skip,
+unless VERIDAIR_REQUIRE_DB is set, as it is in CI.
 """
 
 from __future__ import annotations
@@ -33,6 +34,8 @@ os.environ.setdefault(
 )
 os.environ.setdefault("REDIS_URL", "redis://localhost:6380/15")
 
+IN_MEMORY = os.environ["REDIS_URL"] == "memory://"
+
 NewClient = Callable[[], Awaitable[AsyncClient]]
 
 
@@ -60,13 +63,14 @@ def application(database: str) -> FastAPI:
 
 
 @pytest.fixture(scope="session")
-async def app(application: FastAPI) -> AsyncIterator[object]:
+async def app(application: FastAPI) -> AsyncIterator[FastAPI]:
     """The running app. Use ``application`` to replace one of its dependencies."""
-    redis = Redis.from_url(os.environ["REDIS_URL"])
-    await redis.flushdb()
-    await redis.aclose()
-    async with LifespanManager(application, startup_timeout=30) as manager:
-        yield manager.app
+    if not IN_MEMORY:
+        redis = Redis.from_url(os.environ["REDIS_URL"])
+        await redis.flushdb()
+        await redis.aclose()
+    async with LifespanManager(application, startup_timeout=30):
+        yield application
 
 
 @pytest.fixture
@@ -106,19 +110,20 @@ async def anonymous(app: object) -> AsyncIterator[AsyncClient]:
 
 
 @pytest.fixture
-def run_jobs(app: object) -> Callable[[], Awaitable[None]]:
-    """Run every queued job with the real worker, then stop."""
-    from arq.worker import create_worker
+def printer() -> None:
+    """For tests that make a PDF: skip where nothing can print one."""
+    from veridair_api.report.render import find_browser
 
-    from veridair_api.worker import WorkerSettings
+    if find_browser() is None:
+        pytest.importorskip("weasyprint", exc_type=OSError)
+
+
+@pytest.fixture
+def run_jobs(app: FastAPI) -> Callable[[], Awaitable[None]]:
+    """Run every queued job with the real worker, then stop."""
+    from veridair_api.worker import run_here
 
     async def run() -> None:
-        worker = create_worker(
-            WorkerSettings, burst=True, cron_jobs=None, handle_signals=False, poll_delay=0.05
-        )
-        try:
-            await worker.async_run()
-        finally:
-            await worker.close()
+        await run_here(app.state.queue, burst=True, cron_jobs=None, poll_delay=0.05)
 
     return run

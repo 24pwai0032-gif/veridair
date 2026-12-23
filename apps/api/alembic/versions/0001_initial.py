@@ -2,9 +2,14 @@
 
 Written as SQL because hypertables, continuous aggregates, roles and tenant-filtered views have no
 Alembic operations.
+
+A server without TimescaleDB, such as a laptop's, gets ordinary tables and views with the same names
+(ADR-011), so no query in the API has to know which one it is talking to.
 """
 
 from __future__ import annotations
+
+from sqlalchemy import text
 
 from alembic import op
 
@@ -227,6 +232,22 @@ TENANT_TABLES = [
 HYPERTABLES = ["readings", "calibrated_readings"]
 
 AGGREGATES = {"1h": ("1 hour", "3 days", "30 minutes"), "1d": ("1 day", "10 days", "1 hour")}
+ROLL_UP = """
+SELECT sensor_id, time_bucket(INTERVAL '{bucket}', ts) AS bucket,
+       avg(value) AS avg, min(value) AS min, max(value) AS max, count(value) AS n,
+       max(quality_flag) AS worst_flag
+FROM readings GROUP BY 1, 2
+"""
+
+# What the API uses of TimescaleDB. Roll-ups are worked out when read, so refreshing does nothing.
+PLAIN_POSTGRES = """
+CREATE FUNCTION time_bucket(width interval, ts timestamptz) RETURNS timestamptz
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    RETURN date_bin(width, ts, timestamptz '2000-01-03 00:00:00+00');
+
+CREATE PROCEDURE refresh_continuous_aggregate(roll_up regclass, first timestamptz, last timestamptz)
+    LANGUAGE sql AS 'SELECT 1';
+"""
 
 VIEWS = """
 CREATE VIEW v_sensor_summary WITH (security_barrier) AS
@@ -283,12 +304,29 @@ def _run(script: str) -> None:
             op.execute(statement)
 
 
+def _available() -> list[str]:
+    offered = set(op.get_bind().scalars(text("SELECT name FROM pg_available_extensions")))
+    return [name for name in EXTENSIONS if name in offered]
+
+
 def upgrade() -> None:
-    for extension in EXTENSIONS:
+    found = _available()
+    for extension in found:
         op.execute(f"CREATE EXTENSION IF NOT EXISTS {extension}")
-    _run(TABLES)
+    _run(TABLES if "vector" in found else TABLES.replace("vector(1024)", "real[]"))
     for table in TENANT_TABLES:
         op.execute(f"CREATE INDEX ON {table} (workspace_id)")
+    if "timescaledb" in found:
+        _timescale()
+    else:
+        _run(PLAIN_POSTGRES)
+        for name, (bucket, _, _) in AGGREGATES.items():
+            op.execute(f"CREATE VIEW readings_{name} AS {ROLL_UP.format(bucket=bucket)}")
+    _run(VIEWS)
+    _run(READONLY_ROLE)
+
+
+def _timescale() -> None:
     for table in HYPERTABLES:
         op.execute(
             f"SELECT create_hypertable('{table}', 'ts', chunk_time_interval => INTERVAL '7 days')"
@@ -297,10 +335,7 @@ def upgrade() -> None:
         op.execute(f"""
             CREATE MATERIALIZED VIEW readings_{name}
             WITH (timescaledb.continuous, timescaledb.materialized_only = false) AS
-            SELECT sensor_id, time_bucket(INTERVAL '{bucket}', ts) AS bucket,
-                   avg(value) AS avg, min(value) AS min, max(value) AS max, count(value) AS n,
-                   max(quality_flag) AS worst_flag
-            FROM readings GROUP BY sensor_id, bucket
+            {ROLL_UP.format(bucket=bucket)}
             WITH NO DATA
         """)
         op.execute(f"""
@@ -308,15 +343,18 @@ def upgrade() -> None:
                 start_offset => INTERVAL '{refresh_from}', end_offset => INTERVAL '{bucket}',
                 schedule_interval => INTERVAL '{every}')
         """)
-    _run(VIEWS)
-    _run(READONLY_ROLE)
 
 
 def downgrade() -> None:
     for view in ("v_exceedances", "v_drift_events", "v_sensor_summary"):
         op.execute(f"DROP VIEW IF EXISTS {view}")
+    timescale = "timescaledb" in _available()
     for name in reversed(AGGREGATES):
-        op.execute(f"DROP MATERIALIZED VIEW IF EXISTS readings_{name}")
+        kind = "MATERIALIZED VIEW" if timescale else "VIEW"
+        op.execute(f"DROP {kind} IF EXISTS readings_{name}")
+    if not timescale:
+        op.execute("DROP FUNCTION time_bucket(interval, timestamptz)")
+        op.execute("DROP PROCEDURE refresh_continuous_aggregate")
     op.execute(
         "DROP TABLE IF EXISTS standards, rag_chunks, agent_messages, agent_threads, reports, "
         "classifier_runs, datasets, jobs, drift_events, calibrated_readings, calibrations, "

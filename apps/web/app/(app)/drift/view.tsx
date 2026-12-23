@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { axis, Chart, tooltip, type Palette } from "@/components/charts/chart";
+import { axis, Chart, Legend, timeAxis, tooltip, type Palette } from "@/components/charts/chart";
 import { DriftList } from "@/components/sensor/drift-list";
 import { useStandard } from "@/components/ui/air";
 import { Empty, Loaded, PageHeader, Panel, Select, Skeleton } from "@/components/ui/primitives";
@@ -28,7 +28,13 @@ export function DriftPage() {
       </Panel>
       <Panel title="Alerts" flush>
         <Loaded query={events} skeleton={<Skeleton className="m-4 h-48" />}>
-          {(list) => <DriftList events={list} named />}
+          {(list) => (
+            <DriftList
+              events={list}
+              checked={sensors.data?.some((s) => s.calibration_id) ?? true}
+              named
+            />
+          )}
         </Loaded>
       </Panel>
     </div>
@@ -77,17 +83,22 @@ function ErrorOverTime({ sensors }: { sensors: Sensor[] }) {
   );
 }
 
+const LINES = [
+  { key: "error", label: "Seven-day error", color: "var(--chart-calibrated)" },
+  { key: "limit", label: "Alert after three days above", color: "var(--danger)", dashed: true },
+];
+
 function ErrorChart({ data, name }: { data: Schemas["ErrorSeriesOut"]; name: string }) {
   const unit = unitLabel(data.unit);
   const option = useMemo(
     () => (c: Palette) => ({
       grid: { left: 52, right: 16, top: 28, bottom: 28 },
-      xAxis: { type: "time", ...axis(c), splitLine: { show: false } },
+      xAxis: timeAxis(c),
       yAxis: {
         type: "value",
         name: unit,
         min: 0,
-        max: (v: { max: number }) => roundUp(Math.max(v.max, data.threshold) * 1.1),
+        max: (v: { max: number }) => roundUp(v.max * 1.1),
         ...axis(c),
       },
       tooltip: {
@@ -97,7 +108,8 @@ function ErrorChart({ data, name }: { data: Schemas["ErrorSeriesOut"]; name: str
           const point = hit && data.points[hit.dataIndex];
           if (!point) return "";
           const note = point.alert ? "<br/>Too high for three days" : "";
-          return `${day(point.day)}<br/>Error <b>${number(point.rmse)}</b> ${unit}${note}`;
+          const limit = `<br/>Alert above ${number(point.threshold)}`;
+          return `${day(point.day)}<br/>Error <b>${number(point.rmse)}</b> ${unit}${limit}${note}`;
         },
       },
       series: [
@@ -110,34 +122,42 @@ function ErrorChart({ data, name }: { data: Schemas["ErrorSeriesOut"]; name: str
           lineStyle: { color: c.calibrated, width: 2 },
           itemStyle: { color: c.danger, borderColor: c.surface, borderWidth: 1 },
           data: data.points.map((p) => [p.day, p.rmse]),
-          markLine: {
-            silent: true,
-            symbol: "none",
-            animation: false,
-            lineStyle: { color: c.danger, type: "dashed", width: 1.5 },
-            label: {
-              formatter: `Alert above ${number(data.threshold)}`,
-              position: "insideEndTop",
-              color: c.text,
-              fontSize: 11,
-            },
-            data: [{ yAxis: data.threshold }],
-          },
+        },
+        {
+          type: "line",
+          symbol: "none",
+          silent: true,
+          lineStyle: { color: c.danger, type: "dashed", width: 1.5 },
+          data: data.points.map((p) => [p.day, p.threshold]),
         },
       ],
     }),
     [data, unit],
   );
+  const limits = data.points.map((p) => p.threshold);
   return (
-    <Chart
-      option={option}
-      label={`Seven-day error of ${name} against its reference`}
-      legend={<p className="text-muted text-xs">Seven-day error against the reference</p>}
-      exportName={`${name} error`}
-      table={() => ({
-        head: ["Day", `Error, ${unit}`, "Alert"],
-        rows: data.points.map((p) => [p.day, number(p.rmse), p.alert ? "Yes" : "No"]),
-      })}
-    />
+    <div>
+      <Chart
+        option={option}
+        label={`Seven-day error of ${name} against its reference`}
+        legend={<Legend items={LINES} />}
+        exportName={`${name} error`}
+        table={() => ({
+          head: ["Day", `Error, ${unit}`, `Alert above, ${unit}`, "Alert"],
+          rows: data.points.map((p) => [
+            p.day,
+            number(p.rmse),
+            number(p.threshold),
+            p.alert ? "Yes" : "No",
+          ]),
+        })}
+      />
+      {Math.max(...limits) > Math.min(...limits) * 1.01 && (
+        <p className="text-muted mt-2 max-w-[75ch] text-xs">
+          The limit rises in weeks with dirtier air, because a healthy particle sensor errs more
+          then too.
+        </p>
+      )}
+    </div>
   );
 }

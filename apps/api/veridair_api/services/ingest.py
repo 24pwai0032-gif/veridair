@@ -19,7 +19,7 @@ from ..db.models import Sensor, Site
 from . import readings
 from .csv_format import CsvError, SensorRows, read_csv, split_sensors
 from .modelling import JobError, apply_active
-from .sources import POLLUTANTS, UNITS, OpenAQ, licence_of, weather
+from .sources import POLLUTANTS, UNITS, OpenAQ, each_once, licence_of, weather
 from .storage import LocalStore
 
 Update = Callable[[str, float], Awaitable[None]]
@@ -71,7 +71,43 @@ async def _sensor(db: AsyncSession, workspace_id: UUID, rows: SensorRows) -> Sen
     return sensor
 
 
-async def _finish(
+async def received_before(db: AsyncSession, sensor_id: UUID, first: datetime) -> pd.Series:
+    """The week of readings before ``first``, as they arrived."""
+    rows = await db.execute(
+        text("""
+            SELECT ts, raw_value FROM readings
+            WHERE sensor_id = :id AND ts >= :since AND ts < :first AND raw_value IS NOT NULL
+            ORDER BY ts
+        """),
+        {"id": sensor_id, "since": first - timedelta(days=7), "first": first},
+    )
+    found = {row.ts: row.raw_value for row in rows}
+    return pd.Series(found.values(), pd.DatetimeIndex(found.keys(), tz=UTC), dtype=float)
+
+
+def cleaned(new: pd.DataFrame, before: pd.Series, freq: str, is_reference: bool) -> pd.DataFrame:
+    """New readings, checked against the week before them and ready to save.
+
+    Without that week, an outlier that was flagged yesterday would lose its flag at the next update.
+    ``new`` has value, temp_c and rh_pct.
+    """
+    first = new.index.min()
+    received = pd.concat([before[before.index < first], new["value"]])
+    result = clean(
+        received.to_frame("value"),
+        sentinel=None,
+        max_missing=1.0,
+        no_interpolation=["value"] if is_reference else [],
+        freq=freq,
+    )
+    data = result.data.assign(
+        raw_value=received.reindex(result.data.index), quality_flag=result.flags["value"]
+    )
+    data = data.loc[first:].join(new[["temp_c", "rh_pct"]])
+    return data[data["quality_flag"] != Flag.MISSING]
+
+
+async def finish(
     db: AsyncSession,
     engine: AsyncEngine,
     store: LocalStore,
@@ -106,6 +142,7 @@ async def ingest_csv(
         raise JobError("The file has no usable readings")
 
     # One transaction: a file is stored completely or not at all.
+    await readings.take_turn(db, workspace_id)
     total = 0
     for i, rows in enumerate(sensors):
         await update("Save readings", 0.2 + 0.6 * i / len(sensors))
@@ -114,7 +151,7 @@ async def ingest_csv(
     await update("Update charts", 0.85)
     first = min(s.readings.index.min() for s in sensors).to_pydatetime()
     last = max(s.readings.index.max() for s in sensors).to_pydatetime()
-    calibrated = await _finish(db, engine, store, workspace_id, first, last)
+    calibrated = await finish(db, engine, store, workspace_id, first, last)
     flags = pd.concat([s.readings["quality_flag"] for s in sensors])
     return {
         "sensors": len(sensors),
@@ -141,6 +178,7 @@ async def ingest_openaq(
     start = end - timedelta(days=days)
     total, found = 0, 0
     first, last = end, start
+    await readings.take_turn(db, workspace_id)
     async with httpx.AsyncClient() as client:
         source = OpenAQ(api_key, client)
         for i, location_id in enumerate(location_ids):
@@ -157,22 +195,14 @@ async def ingest_openaq(
                 if not rows:
                     continue
                 frame = pd.DataFrame(rows, columns=["ts", "value"]).drop_duplicates("ts")
-                frame = frame.set_index("ts").sort_index().astype(float)
-                result = clean(
-                    frame,
-                    sentinel=None,
-                    max_missing=1.0,
-                    no_interpolation=["value"] if location["isMonitor"] else [],
-                )
-                data = result.data.assign(
-                    raw_value=frame["value"].reindex(result.data.index),
-                    quality_flag=result.flags["value"],
+                frame = frame.set_index("ts").sort_index()
+                frame = frame.assign(
                     temp_c=None if conditions is None else conditions["temp_c"],
                     rh_pct=None if conditions is None else conditions["rh_pct"],
-                )
-                data = data[data["quality_flag"] != Flag.MISSING]
-                data[["temp_c", "rh_pct"]] = data[["temp_c", "rh_pct"]].astype(float)
+                ).astype(float)
                 sensor = await _openaq_sensor(db, workspace_id, site, location, item, unit)
+                before = await received_before(db, sensor.id, frame.index.min().to_pydatetime())
+                data = cleaned(frame, before, "h", bool(location["isMonitor"]))
                 total += await readings.save_readings(db, sensor.id, data)
                 found += 1
                 first = min(first, data.index.min().to_pydatetime())
@@ -180,7 +210,7 @@ async def ingest_openaq(
     if not total:
         raise JobError("OpenAQ has no PM2.5, NO2, CO or O3 readings there for this period")
     await update("Update charts", 0.85)
-    await _finish(db, engine, store, workspace_id, first, last)
+    await finish(db, engine, store, workspace_id, first, last)
     return {"sites": len(location_ids), "sensors": found, "readings": total}
 
 
@@ -200,7 +230,9 @@ async def _openaq_site(db: AsyncSession, workspace_id: UUID, location: dict[str,
             is_reference=bool(location["isMonitor"]),
         )
         db.add(site)
-    site.license, site.attribution = licence, attribution
+    # A site by this name can also hold sensors from someone else.
+    site.license = "; ".join(each_once([site.license, licence])) or None
+    site.attribution = "; ".join(each_once([site.attribution, attribution]))
     await db.flush()
     return site
 

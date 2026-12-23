@@ -24,6 +24,10 @@ dependencies = [
   "weasyprint>=66",
 ]
 
+[project.optional-dependencies]
+# Stands in for Redis when the whole app runs in one process (REDIS_URL=memory://).
+laptop = ["fakeredis>=2.30"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

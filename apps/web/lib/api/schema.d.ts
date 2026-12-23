@@ -348,6 +348,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/connectors/airgradient/nearby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Live Sensors
+         * @description Find live PM2.5 sensors around a place, on AirGradient's open map
+         */
+        get: operations["find_live_sensors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connectors/airgradient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Airgradient
+         * @description Add live sensors. Their history is imported now, and new readings every 15 minutes
+         */
+        post: operations["connect_airgradient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -810,6 +850,21 @@ export interface components {
             /** Unofficial Translation */
             unofficial_translation: boolean;
         };
+        /** AirGradientIn */
+        AirGradientIn: {
+            /** Location Ids */
+            location_ids: number[];
+            /**
+             * Days
+             * @default 90
+             */
+            days: number;
+            /**
+             * Timezone
+             * @description Time zone of new sites. Default: the one on the map, which can be wrong
+             */
+            timezone?: string | null;
+        };
         /** ApiKeyCreated */
         ApiKeyCreated: {
             /**
@@ -896,6 +951,19 @@ export interface components {
             baseline_metrics: {
                 [key: string]: number;
             };
+            /** Sensor Metrics */
+            sensor_metrics?: {
+                [key: string]: number;
+            } | null;
+            /** Learned Range */
+            learned_range?: [
+                number,
+                number
+            ] | null;
+            /** Usual Level */
+            usual_level?: number | null;
+            /** Validation Level */
+            validation_level?: number | null;
             /** Uncertainty */
             uncertainty: {
                 [key: string]: number;
@@ -1252,6 +1320,12 @@ export interface components {
              * @description True when the whole interval gives the same answer
              */
             certain: boolean;
+            /**
+             * Start
+             * Format: date-time
+             * @description When the day began at the site
+             */
+            start: string;
         };
         /** DoneEvent */
         DoneEvent: {
@@ -1333,6 +1407,11 @@ export interface components {
             day: string;
             /** Rmse */
             rmse: number;
+            /**
+             * Threshold
+             * @description An alert starts after three days above it. It rises in dirtier weeks for particle sensors, which then err more
+             */
+            threshold: number;
             /** Alert */
             alert: boolean;
         };
@@ -1340,10 +1419,43 @@ export interface components {
         ErrorSeriesOut: {
             /** Unit */
             unit: string;
-            /** Threshold */
-            threshold: number;
             /** Points */
             points: components["schemas"]["ErrorPoint"][];
+        };
+        /** FoundSensor */
+        FoundSensor: {
+            /** Location Id */
+            location_id: number;
+            /** Name */
+            name: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Distance Km */
+            distance_km: number;
+            /** Is Reference */
+            is_reference: boolean;
+            /**
+             * Pm25
+             * @description Newest value in µg/m³, as the map gives it
+             */
+            pm25: number;
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+            /**
+             * Source
+             * @description Network the reading comes from, such as AirGradient or OpenAQ
+             */
+            source: string;
+            /**
+             * Linked
+             * @description Already in this workspace
+             */
+            linked: boolean;
         };
         /** Health */
         Health: {
@@ -1404,6 +1516,7 @@ export interface components {
             /**
              * Ts
              * Format: date-time
+             * @description Time of the newest reading in this value. A calibrated value covers an hour
              */
             ts: string;
             /** Value */
@@ -1506,6 +1619,24 @@ export interface components {
             /** Retrained */
             retrained: number;
         };
+        /**
+         * NearbyOut
+         * @description Live sensors around a place, nearest first.
+         */
+        NearbyOut: {
+            /** Place */
+            place: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Timezone */
+            timezone: string;
+            /** Total */
+            total: number;
+            /** Sensors */
+            sensors: components["schemas"]["FoundSensor"][];
+        };
         /** OpenAQIn */
         OpenAQIn: {
             /** Location Ids */
@@ -1526,7 +1657,15 @@ export interface components {
             sensors_drifting: number;
             /** Completeness Pct */
             completeness_pct: number | null;
-            /** Exceedance Days */
+            /**
+             * Days Measured
+             * @description Days with enough readings, added up over the sites
+             */
+            days_measured: number;
+            /**
+             * Exceedance Days
+             * @description How many of those days were over the limit
+             */
             exceedance_days: number;
             /** Exceedance Days Low */
             exceedance_days_low: number;
@@ -1573,8 +1712,13 @@ export interface components {
             category: string | null;
             /** Updated At */
             updated_at: string | null;
-            /** Attribution */
+            /**
+             * Attribution
+             * @description Who measured this. Show it with the data
+             */
             attribution: string | null;
+            /** License */
+            license: string | null;
         };
         /** PublicStatusOut */
         PublicStatusOut: {
@@ -1582,8 +1726,18 @@ export interface components {
             workspace: string;
             /** Data Notice */
             data_notice: string | null;
+            /**
+             * Live
+             * @description True when new readings come in by themselves
+             */
+            live: boolean;
             /** Standard */
             standard: string;
+            /**
+             * Worst
+             * @description The site with the worst air now
+             */
+            worst: string | null;
             /** Sites */
             sites: components["schemas"]["PublicSite"][];
         };
@@ -1752,6 +1906,11 @@ export interface components {
             category_hours?: number | null;
             /** Calibration Id */
             calibration_id?: string | null;
+            /**
+             * Feed
+             * @description Where new readings come from by themselves. Empty for uploads
+             */
+            feed?: ("airgradient" | "openaq") | null;
         };
         /** SensorPatch */
         SensorPatch: {
@@ -3638,6 +3797,157 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OpenAQIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    find_live_sensors: {
+        parameters: {
+            query: {
+                place: string;
+                radius_km?: number;
+            };
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearbyOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    connect_airgradient: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AirGradientIn"];
             };
         };
         responses: {

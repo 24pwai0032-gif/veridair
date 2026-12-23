@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import subprocess
 import zlib
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import replace
@@ -16,9 +17,18 @@ import pytest
 
 from veridair_agents.llm import AssistantTurn, LLMError, Reply, ToolSpec, Turn
 from veridair_api.report.facts import Calibrated, Drifted, Facts, Limit, Received
-from veridair_api.report.render import actions, summary, to_html, to_pdf, words
+from veridair_api.report.render import (
+    actions,
+    find_browser,
+    print_in_browser,
+    summary,
+    to_html,
+    to_pdf,
+    words,
+)
 from veridair_api.report.summary import write_summary
 from veridair_api.schemas import Language
+from veridair_api.services.modelling import JobError
 
 LANGUAGES = get_args(Language)
 FIRST = date(2026, 11, 1)
@@ -49,6 +59,8 @@ FACTS = Facts(
     chart=[(FIRST + timedelta(days=d), 14 + (d * 7) % 31) for d in range(30) if d not in (11, 12)],
     standard="WHO Air Quality Guidelines 2021",
     standard_url="https://iris.who.int/handle/10665/345329",
+    credits=["City <i>Office</i>, via AirGradient", "AirNow, via OpenAQ and AirGradient"],
+    licences=["CC BY-SA 4.0", "US Public Domain"],
 )
 EMPTY = replace(
     FACTS,
@@ -61,6 +73,8 @@ EMPTY = replace(
     drifting_now=[],
     uncalibrated=[],
     chart=[],
+    credits=[],
+    licences=[],
 )
 
 
@@ -105,6 +119,16 @@ def test_the_wording_is_honest_about_uncalibrated_sensors() -> None:
         "Place these beside a reference for four weeks and calibrate them",
     ]
     assert actions(EMPTY, "en") == ["Nothing needs action now."]
+    # Without a reference in the network, there is nothing to calibrate against.
+    alone = replace(EMPTY, reference=0, uncalibrated=["Roof PM-01"])
+    assert actions(alone, "en") == ["Nothing needs action now."]
+
+
+def test_the_owners_of_the_data_are_named() -> None:
+    html = to_html(FACTS, "en")
+    assert "Data: City &lt;i&gt;Office&lt;/i&gt;, via AirGradient; AirNow, via OpenAQ" in html
+    assert "CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0); US Public Domain." in html
+    assert "Data:" not in to_html(EMPTY, "en")
 
 
 def test_the_chart_leaves_gaps_open_and_carries_its_own_colours() -> None:
@@ -146,6 +170,42 @@ def test_the_pdf_prints(language: Language, caplog: pytest.LogCaptureFixture) ->
     if folder := os.environ.get("REPORT_SAMPLES"):
         Path(folder).mkdir(parents=True, exist_ok=True)
         (Path(folder) / f"report-{language}.pdf").write_bytes(pdf)
+
+
+def test_edge_prints_it_where_pango_is_missing() -> None:
+    if (browser := find_browser()) is None:
+        pytest.skip("Edge isn't here")
+    pdf = print_in_browser(to_html(FACTS, "ur"), browser)
+    assert pdf.startswith(b"%PDF-")
+    assert len(pdf) > 50_000
+
+
+@pytest.mark.parametrize("works_at", [1, 3, None])
+def test_edge_is_asked_again_when_it_prints_nothing(
+    works_at: int | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[Path] = []
+
+    def edge(command: list[str], **_: Any) -> subprocess.CompletedProcess[bytes]:
+        [pdf] = [Path(part.partition("=")[2]) for part in command if "--print-to-pdf=" in part]
+        asked.append(pdf)
+        if len(asked) == works_at:
+            pdf.write_bytes(b"%PDF-")
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+    monkeypatch.setattr("veridair_api.report.render.subprocess.run", edge)
+    monkeypatch.setattr("veridair_api.report.render.time.sleep", lambda seconds: None)
+    if works_at:
+        assert print_in_browser("<p>", Path("msedge.exe")) == b"%PDF-"
+    else:
+        with pytest.raises(JobError, match="Try again"):
+            print_in_browser("<p>", Path("msedge.exe"))
+    assert len(asked) == (works_at or 3)
+    assert len({pdf.parent for pdf in asked}) == len(asked)  # a stuck Edge keeps its own folder
+
+
+def test_the_page_may_load_nothing_from_outside() -> None:
+    assert "content=\"default-src 'none'; style-src 'unsafe-inline'\"" in to_html(FACTS, "en")
 
 
 class Writer:

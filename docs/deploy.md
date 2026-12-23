@@ -20,6 +20,7 @@ This takes one Linux server with Docker and a domain name. [ADR-008](adr/008-one
    DB_PASSWORD=$(openssl rand -hex 24)
    DB_RO_PASSWORD=$(openssl rand -hex 24)
    COMPOSE_FILE=docker-compose.yml:infra/compose.prod.yml
+   STATUS_PAGE=peshawar
    END
    chmod 600 .env
    ```
@@ -30,10 +31,10 @@ This takes one Linux server with Docker and a domain name. [ADR-008](adr/008-one
    docker compose up --build --detach --wait caddy worker
    ```
 
-5. Load the simulated demo network. The last line it prints is the demo account's password.
+5. Load two networks with real sensors, in Peshawar and in Hampton, Virginia. New readings then arrive every 15 minutes. The last line it prints is the demo account's password.
 
    ```bash
-   docker compose exec api python -m veridair_api.seed --read-only
+   docker compose exec api python -m veridair_api.seed --live --read-only
    ```
 
 6. Check it from your own computer:
@@ -44,14 +45,17 @@ This takes one Linux server with Docker and a domain name. [ADR-008](adr/008-one
 
    The check creates an account and an empty workspace called "Smoke test".
 
-Visitors can now open `/status/demo` without signing in, or sign in as `demo@example.com` with the password from step 5.
+Visitors can now open `/status/peshawar` without signing in, or sign in as `demo@example.com` with the password from step 5.
+
+**To show the simulated network instead,** leave out `STATUS_PAGE` in step 3 and `--live` in step 5. Its page is `/status/demo`.
 
 ## Before you share the address
 
 - **Anyone can create an account** and upload files of up to 50 MB. Watch the disk with `df -h`.
 - **The demo account is shared.** It can't change the network, but people using it see each other's conversations with the agent, and share its limit of 10 questions a minute.
 - **The agent gives scripted answers** until you choose a language model. Set `LLM_PROVIDER` and `LLM_API_KEY` in `.env`, then run step 4 again. Every question then costs money, so set a spending limit with the provider first.
-- **The demo's dates don't move.** Its data ends on the day you loaded it. Run step 5 again to bring it up to date. This replaces the demo network, and makes a new password unless you pass one with `exec -e DEMO_PASSWORD=...`.
+- **Live readings come from a free service without promises,** AirGradient's open map. When it doesn't answer, the pages show how old the last reading is.
+- **The simulated network's dates don't move.** Its data ends on the day you loaded it. Run step 5 again to replace it with a fresh one. This also makes a new password, unless you pass one with `exec -e DEMO_PASSWORD=...`.
 
 ## Look after it
 

@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     environment: Literal["dev", "test", "prod"] = "dev"
     database_url: str = "postgresql+asyncpg://veridair:veridair@localhost:5433/veridair"
     database_ro_url: str = ""
+    # "memory://" needs no Redis and no separate worker: this process does both, as on a laptop.
     redis_url: str = "redis://localhost:6380/0"
     object_store_path: Path = Path("data/objects")
     web_origin: str = "http://localhost:3000"

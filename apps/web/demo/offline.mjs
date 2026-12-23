@@ -75,20 +75,14 @@ async function record() {
   ])
     await save(path);
   await save("/v1/trends", { days: 7 });
-  const { sites } = await save("/v1/public/demo/status");
-  await save("/v1/agent/threads");
+  const status = await save("/v1/public/demo/status");
   const [report] = await save("/v1/reports");
   if (report) {
     const path = `/v1/reports/${report.id}/download`;
     const pdf = await (await fetch(`${origin}${path}`, { headers })).arrayBuffer();
     answers[path] = { pdf: Buffer.from(pdf).toString("base64") };
   }
-  const order = answers["/v1/standards"]
-    .find((s) => s.code === STANDARDS[0])
-    .categories.map((c) => c.code);
-  const [worst] = sites
-    .filter((s) => s.category)
-    .sort((a, b) => order.indexOf(b.category) - order.indexOf(a.category));
+  const worst = status.sites.find((s) => s.name === status.worst); // the page advises on this one
   for (const persona of worst ? PERSONAS : [])
     for (const language of LANGUAGES)
       await save("/v1/public/advice", {
@@ -97,6 +91,7 @@ async function record() {
         persona,
         language,
       });
+  const asked = new Set();
   for (const message of JSON.parse(await readFile(QUESTIONS))) {
     const response = await fetch(`${origin}/v1/agent/chat`, {
       method: "POST",
@@ -109,7 +104,11 @@ async function record() {
       .map((line) => JSON.parse(line.slice(6)));
     answers[`ask ${message}`] = events;
     await save(`/v1/agent/threads/${events[0].thread.id}`);
+    asked.add(events[0].thread.id);
   }
+  // Other conversations aren't recorded, so nobody could open them.
+  const threads = await save("/v1/agent/threads");
+  answers["/v1/agent/threads"] = threads.filter((thread) => asked.has(thread.id));
   let sensors = [];
   for (const standard of STANDARDS) {
     await save("/v1/overview", { standard });
@@ -152,7 +151,7 @@ function shift(value, days) {
 
 async function serve() {
   const { recorded, answers } = JSON.parse(gunzipSync(await readFile(FILE)));
-  const days = Math.floor((Date.now() - Date.parse(recorded)) / DAY);
+  const days = () => Math.floor((Date.now() - Date.parse(recorded)) / DAY);
   const port = Number(process.env.PORT ?? 8000);
   async function chat(request, response, reply) {
     const body = [];
@@ -164,7 +163,7 @@ async function serve() {
       });
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
     for (const event of events) {
-      response.write(`event: ${event.type}\ndata: ${JSON.stringify(shift(event, days))}\n\n`);
+      response.write(`event: ${event.type}\ndata: ${JSON.stringify(shift(event, days()))}\n\n`);
       await new Promise((resolve) => setTimeout(resolve, event.type === "tool_start" ? 250 : 15));
     }
     response.end();
@@ -189,7 +188,7 @@ async function serve() {
       return response
         .writeHead(200, { "Content-Type": "application/pdf" })
         .end(Buffer.from(answer.pdf, "base64"));
-    reply(200, shift(answer, days));
+    reply(200, shift(answer, days()));
   }).listen(port, "127.0.0.1", () => console.log(`Recorded demo on http://localhost:${port}`));
 }
 

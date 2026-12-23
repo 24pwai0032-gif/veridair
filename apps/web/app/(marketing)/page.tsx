@@ -1,9 +1,12 @@
+import { AirNow } from "@/components/marketing/air-now";
 import { DemoWeek } from "@/components/marketing/demo-week";
 import { Stream } from "@/components/three/stream";
 import { ButtonLink } from "@/components/ui/primitives";
 import demo from "@/lib/demo-week.json";
 import { number, percent } from "@/lib/format";
 
+/** The network whose public page is shown as the example. Next puts the value in at build time. */
+const EXAMPLE = process.env.NEXT_PUBLIC_STATUS_PAGE || "demo";
 const { exceeds, at_least, at_most, days } = demo.over_who;
 const last = demo.points.at(-1)!;
 // Every figure here is worked out by scripts/landing_data.py from the simulated demo network.
@@ -29,7 +32,7 @@ const PROMISES = [
 ];
 
 const STEPS = [
-  ["Collect", "Upload a CSV or link public OpenAQ stations."],
+  ["Collect", "Follow live public sensors in any city, or upload your own readings."],
   ["Clean", "Faults and gaps are flagged. Nothing is deleted."],
   ["Calibrate", "Models learn from the past and are tested on later weeks."],
   ["Watch", "Each sensor is checked nightly for drift."],
@@ -42,9 +45,12 @@ export default function Landing() {
       <section className="relative">
         <Stream className="pointer-events-none absolute inset-x-0 top-28 h-[340px] md:top-40 md:h-[420px] lg:top-10 lg:h-[620px]" />
         <div className="relative mx-auto flex min-h-[740px] max-w-6xl flex-col justify-between px-5 pt-6 pb-10 md:min-h-[800px] lg:min-h-[690px] lg:pt-10">
-          <h1 className="max-w-[12ch] text-3xl leading-[1.02] font-light md:text-4xl lg:text-5xl">
-            Verified air data, from any sensor.
-          </h1>
+          <div className="grid gap-6">
+            <h1 className="max-w-[12ch] text-3xl leading-[1.02] font-light md:text-4xl lg:text-5xl">
+              Verified air data, from any sensor.
+            </h1>
+            <AirNow slug={EXAMPLE} />
+          </div>
           <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
             <p className="max-w-[46ch] text-base">
               Low-cost air sensors react to heat and humidity, and they fade with age. Veridair
@@ -55,7 +61,7 @@ export default function Landing() {
               <ButtonLink href="/login?new=1" variant="primary" className="h-12 px-6">
                 Start with your data
               </ButtonLink>
-              <ButtonLink href="/status/demo" className="h-12 px-6">
+              <ButtonLink href={`/status/${EXAMPLE}`} className="h-12 px-6">
                 See a public status page
               </ButtonLink>
             </div>

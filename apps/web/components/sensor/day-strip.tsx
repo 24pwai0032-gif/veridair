@@ -4,8 +4,11 @@ import { useStandard } from "@/components/ui/air";
 import { cx } from "@/components/ui/primitives";
 import type { Schemas } from "@/lib/api/client";
 import { day, number } from "@/lib/format";
+import type { Range } from "@/lib/scope";
 
-export type Day = Schemas["DayCategory"];
+export type Day = Omit<Schemas["DayCategory"], "start">;
+
+const DAY = 86_400_000;
 
 /** A day's colour: its category, or within/above the limit when the standard is a guideline. */
 export function useDayLook() {
@@ -23,37 +26,43 @@ export function useDayLook() {
   };
 }
 
-export function DayStrip({ days }: { days: Day[] }) {
+/** The days under a chart of the same dates, each below its own hours. Days without data stay open. */
+export function DayStrip({ days, range }: { days: Schemas["DayCategory"][]; range: Range }) {
   const look = useDayLook();
-  const [first, last] = [days[0], days.at(-1)];
-  if (!first || !last)
-    return <p className="text-muted text-xs">No full days under this standard.</p>;
+  const [from, to] = [Date.parse(range.from), Date.parse(range.to)];
+  const at = (time: number) => Math.min(Math.max((time - from) / (to - from), 0), 1) * 100;
+  if (!days.length)
+    return <p className="text-muted text-xs">No full days to judge under this standard.</p>;
   return (
     <div>
-      <ol className="flex gap-px" aria-label="Daily category">
+      <ol
+        className="bg-surface-2 relative h-5 overflow-hidden rounded-sm"
+        aria-label="Daily category"
+      >
         {days.map((d) => {
           const { color, label } = look(d);
+          const start = Date.parse(d.start);
+          const left = at(start);
           return (
             <li
               key={d.day}
               title={label}
-              className={cx(
-                "h-5 min-w-0 flex-1 first:rounded-l-sm last:rounded-r-sm",
-                !d.certain && "hatched",
-              )}
-              style={{ backgroundColor: color }}
+              className={cx("absolute inset-y-0", !d.certain && "hatched")}
+              style={{
+                left: `${left}%`,
+                width: `calc(${at(start + DAY) - left}% - 1px)`,
+                backgroundColor: color,
+              }}
             >
               <span className="sr-only">{label}</span>
             </li>
           );
         })}
       </ol>
-      <p className="text-muted mt-1 flex justify-between gap-3 text-xs">
-        <span>{day(first.day)}</span>
-        {days.some((d) => !d.certain) && (
-          <span className="text-center">Striped: could be either side of the limit</span>
-        )}
-        <span>{day(last.day)}</span>
+      <p className="text-muted mt-1 text-xs">
+        One block per day.
+        {days.length < Math.floor((to - from) / DAY) && " Open: fewer than 18 hours of readings."}
+        {days.some((d) => !d.certain) && " Striped: could be either side of the limit."}
       </p>
     </div>
   );

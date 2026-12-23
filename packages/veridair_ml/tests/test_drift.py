@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from veridair_ml.classify import knn_pipeline, lgbm_classifier
-from veridair_ml.drift import error_drift, input_drift, rolling_error
+from veridair_ml.drift import Level, error_drift, input_drift, rolling_error
 from veridair_ml.explain import permutation, shap_importance
 
 
@@ -33,6 +33,21 @@ def test_drift_raises_one_alert_after_three_days(truth: pd.Series) -> None:
     first_over = daily.index[daily["rmse"] > 7.5][0]
     assert day == first_over + pd.Timedelta(days=2)
     assert events[0].score > events[0].threshold == 7.5
+
+
+def test_smoke_raises_the_limit_but_does_not_hide_a_fading_sensor(truth: pd.Series) -> None:
+    """A particle sensor that errs by a tenth of the level, in a week of three times the smoke."""
+    smoky = truth.copy()
+    smoky["2024-02-01":"2024-02-08"] *= 3  # type: ignore[misc]
+    healthy = smoky * (1 + np.random.default_rng(3).normal(0, 0.1, len(smoky)))
+    level = Level(usual=40, then=50)
+    assert error_drift(healthy, smoky, validation_rmse=5)  # the plain rule blames the sensor
+    assert error_drift(healthy, smoky, 5, level) == []
+    assert error_drift(healthy * 0.8, smoky, 5, level)
+    limit = rolling_error(healthy, smoky, 5, level)["threshold"]
+    assert limit["2024-01-20"] == pytest.approx(7.5)
+    assert limit["2024-02-08"] == pytest.approx(22.5, rel=0.05)
+    assert rolling_error(healthy / 9, smoky / 9, 5, level)["threshold"].min() == 7.5
 
 
 def test_a_single_bad_day_is_ignored(truth: pd.Series) -> None:

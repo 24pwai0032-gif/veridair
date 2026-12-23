@@ -98,7 +98,7 @@ function Limits({ rows }: { rows: Row[] }) {
             <tr className="border-b">
               {["Site", "Limit", "Days over", "Possible range", "Days measured", "Based on"].map(
                 (h) => (
-                  <th key={h} scope="col" className="px-4 py-2 font-medium">
+                  <th key={h} scope="col" className="px-4 py-2 font-medium first:pl-5 last:pr-5">
                     {h}
                   </th>
                 ),
@@ -111,11 +111,11 @@ function Limits({ rows }: { rows: Row[] }) {
               const over = r.allowed_per_year != null && r.exceedance_days > r.allowed_per_year;
               return (
                 <tr key={`${r.site_id}${r.pollutant}`}>
-                  <th scope="row" className="px-4 py-2.5 font-medium">
+                  <th scope="row" className="py-2.5 pr-4 pl-5 font-medium">
                     {r.site_name}
                     <span className="text-muted ml-2 font-normal">{POLLUTANTS[r.pollutant]}</span>
                   </th>
-                  <td className="text-muted px-4 text-xs">
+                  <td className="text-muted px-4 text-xs whitespace-nowrap">
                     <span className="num text-text">{number(r.limit)}</span> {unitLabel(r.unit)},{" "}
                     {AVERAGING[r.averaging] ?? r.averaging}
                   </td>
@@ -129,7 +129,7 @@ function Limits({ rows }: { rows: Row[] }) {
                       </span>
                     )}
                   </td>
-                  <td className="w-56 px-4">
+                  <td className="w-40 px-4 xl:w-56">
                     {r.basis === "uncalibrated" ? (
                       <span className="text-muted text-xs">Unknown</span>
                     ) : (
@@ -149,7 +149,7 @@ function Limits({ rows }: { rows: Row[] }) {
                     )}
                   </td>
                   <td className="num px-4">{r.days_with_data}</td>
-                  <td className="px-4">
+                  <td className="pr-5 pl-4">
                     <Badge tone={basis.tone} icon={basis.icon}>
                       {basis.label}
                     </Badge>
@@ -161,7 +161,7 @@ function Limits({ rows }: { rows: Row[] }) {
         </table>
       </div>
       {rows.some((r) => r.basis === "uncalibrated") && (
-        <p className="text-muted border-t px-4 py-2.5 text-xs">
+        <p className="text-muted border-t px-5 py-2.5 text-xs">
           An uncalibrated sensor has no error range, so its count could be far off in either
           direction.
         </p>

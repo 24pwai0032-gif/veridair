@@ -7,6 +7,7 @@ import { air, hazeOf } from "@/components/sky/air";
 import { Valley } from "@/components/three/valley";
 import {
   averageName,
+  calibratable,
   CategoryLabel,
   CategoryMark,
   Reading,
@@ -15,14 +16,13 @@ import {
   useStandard,
   useSites,
 } from "@/components/ui/air";
+import { Age } from "@/components/ui/age";
 import { ButtonLink, Empty, Loaded, Panel, Skeleton, cx } from "@/components/ui/primitives";
 import type { Schemas } from "@/lib/api/client";
-import { ago, number, plural, POLLUTANTS, shortName, unitLabel } from "@/lib/format";
+import { number, plural, POLLUTANTS, unitLabel } from "@/lib/format";
 import { q, type Sensor } from "@/lib/queries";
-import { resolveRange, useScope } from "@/lib/scope";
+import { useRange, useScope } from "@/lib/scope";
 import { WeekCurve } from "./week-curve";
-
-const LAST_WEEK = new URLSearchParams("range=7d");
 
 export function Overview() {
   const { standard, href } = useScope();
@@ -49,13 +49,13 @@ export function Overview() {
               <Empty
                 title="No sensors yet"
                 action={
-                  <ButtonLink href={href("/network")} variant="primary" icon="upload">
-                    Add your data
+                  <ButtonLink href={href("/network")} variant="primary" icon="plus">
+                    Add sensors
                   </ButtonLink>
                 }
               >
-                Upload a CSV of readings or link public OpenAQ stations, and your network appears
-                here.
+                Follow live public sensors in any city, or upload a CSV of your own readings, and
+                your network appears here.
               </Empty>
             </Panel>
           ) : (
@@ -64,7 +64,7 @@ export function Overview() {
         }
       </Loaded>
       <Loaded query={overview} skeleton={<Figures />}>
-        {(data) => <Figures data={data} standard={chosen && shortName(chosen.name)} />}
+        {(data) => <Figures data={data} calibrated={sensors.data?.some((s) => s.calibration_id)} />}
       </Loaded>
       {lists && lists.length > 0 && (
         <div className="grid items-start gap-5 lg:grid-cols-12">
@@ -114,7 +114,7 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
   const category = sensor?.category ? categories.get(sensor.category) : undefined;
   const dust = sensor?.pollutant === "pm25" ? sensor.category_value : null;
   useEffect(() => air.set(hazeOf(dust)), [dust]);
-  const [week] = useState(() => resolveRange(LAST_WEEK));
+  const week = useRange("range=7d");
   const days = useQuery({ ...q.days(sensor?.id ?? "", week, indexCode), enabled: Boolean(sensor) });
 
   const places = useMemo(
@@ -153,6 +153,12 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
               <CategoryMark category={category} size={12} />
               {POLLUTANTS[sensor.pollutant]}, {averageName(sensor.category_hours).toLowerCase()}
             </span>
+            {sensor.latest && (
+              <span className="text-muted mt-1 block">
+                Latest reading <span className="num text-text">{number(sensor.latest.value)}</span>,{" "}
+                <Age at={sensor.latest.ts} />
+              </span>
+            )}
           </p>
         )}
         {sensor && (
@@ -257,12 +263,20 @@ function Figure({
         </span>
         <Dial share={share} tone={tone} />
       </dd>
-      <dd className="text-muted mt-3 line-clamp-2 text-xs">{note}</dd>
+      <dd className="text-muted mt-3 line-clamp-3 text-xs">{note}</dd>
     </div>
   );
 }
 
-function Figures({ data, standard }: { data?: Schemas["OverviewOut"]; standard?: string }) {
+/** How sure the number of days over the limit is. */
+function doubt(data: Schemas["OverviewOut"]): string {
+  const { exceedance_days: days, exceedance_days_low: low, exceedance_days_high: high } = data;
+  const guessed = data.exceedance_days_uncalibrated;
+  if (guessed) return `${guessed === days ? "All" : guessed} from uncalibrated sensors`;
+  return low === high ? "" : `Could be ${low} to ${high}`;
+}
+
+function Figures({ data, calibrated }: { data?: Schemas["OverviewOut"]; calibrated?: boolean }) {
   const wait = <span className="skeleton inline-block h-8 w-16 align-middle" aria-hidden />;
   const of = (part = 0, whole = 0) => (whole ? part / whole : 0);
   const offline = data ? data.sensors_total - data.sensors_online : 0;
@@ -298,7 +312,9 @@ function Figures({ data, standard }: { data?: Schemas["OverviewOut"]; standard?:
           data
             ? data.sensors_drifting
               ? "Error well above its calibration"
-              : "No open alerts"
+              : calibrated === false
+                ? "Only calibrated sensors are checked"
+                : "No open alerts"
             : "Checking"
         }
       />
@@ -322,26 +338,18 @@ function Figures({ data, standard }: { data?: Schemas["OverviewOut"]; standard?:
       />
       <Figure
         label="Days over the limit"
-        share={of(data?.exceedance_days_uncalibrated, data?.exceedance_days)}
+        share={of(data?.exceedance_days, data?.days_measured)}
         value={
           data ? (
             <>
               <Count value={data.exceedance_days} />
-              {data.exceedance_days_low !== data.exceedance_days_high && (
-                <span className="text-muted ml-2 text-base font-normal">
-                  {data.exceedance_days_low}–{data.exceedance_days_high}
-                </span>
-              )}
+              <span className="text-muted text-lg">/{data.days_measured}</span>
             </>
           ) : (
             wait
           )
         }
-        note={
-          data?.exceedance_days_uncalibrated
-            ? `${data.exceedance_days_uncalibrated} from uncalibrated sensors`
-            : `All sites, last 30 days${standard ? `, ${standard}` : ""}`
-        }
+        note={["All sites, last 30 days", data && doubt(data)].filter(Boolean).join(". ")}
       />
     </dl>
   );
@@ -350,14 +358,15 @@ function Figures({ data, standard }: { data?: Schemas["OverviewOut"]; standard?:
 function Attention({ sensors }: { sensors: Sensor[] }) {
   const { href } = useScope();
   const active = sensors.filter((s) => s.status === "active");
+  const canCalibrate = calibratable(active);
   const urgent = [
     ...active.filter((s) => s.drifting),
     ...active.filter((s) => !s.online && !s.drifting),
-    ...active.filter((s) => s.online && !s.is_reference && !s.calibration_id),
+    ...active.filter((s) => s.online && !s.calibration_id && canCalibrate(s)),
   ];
   if (!urgent.length)
     return (
-      <div className="px-4">
+      <div className="px-5">
         <Empty title="Nothing needs you right now" />
       </div>
     );
@@ -367,17 +376,17 @@ function Attention({ sensors }: { sensors: Sensor[] }) {
         <li key={s.id}>
           <Link
             href={href(s.drifting ? `/drift?sensor=${s.id}` : `/sensors/${s.id}`)}
-            className="hover:bg-surface-2 flex items-center justify-between gap-3 px-4 py-2.5"
+            className="hover:bg-surface-2 flex items-center justify-between gap-3 px-5 py-2.5"
           >
             <span className="min-w-0">
-              <span className="block truncate">{s.name}</span>
+              <span className="line-clamp-2">{s.name}</span>
               <span className="text-muted block truncate text-xs">
                 {s.drifting
                   ? "Check it or recalibrate"
                   : s.online
                     ? "No error range until it's calibrated"
                     : s.latest
-                      ? `Last heard ${ago(s.latest.ts)}`
+                      ? ["Last heard ", <Age key="age" at={s.latest.ts} />]
                       : "Never reported"}
               </span>
             </span>
@@ -402,10 +411,10 @@ function Sites({ sensors }: { sensors: Sensor[] }) {
           <Link
             href={worst ? href(`/sensors/${worst.id}`) : href("/network")}
             onMouseEnter={() => worst && void client.prefetchQuery(q.sensor(worst.id, standard))}
-            className="hover:bg-surface-2 grid grid-cols-2 items-center gap-x-4 gap-y-1 px-4 py-3 md:grid-cols-[1.4fr_1.4fr_1fr_1.2fr]"
+            className="hover:bg-surface-2 grid grid-cols-2 items-center gap-x-4 gap-y-1 px-5 py-3 md:grid-cols-[1.4fr_1.4fr_1fr_1.2fr]"
           >
             <span className="min-w-0">
-              <span className="block truncate font-medium">{site.name}</span>
+              <span className="line-clamp-2 font-medium">{site.name}</span>
               <span className="text-muted block text-xs">{plural(here.length, "sensor")}</span>
             </span>
             <span className="justify-self-end md:justify-self-start">

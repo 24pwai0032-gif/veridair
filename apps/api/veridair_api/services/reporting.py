@@ -22,6 +22,7 @@ from ..schemas import (
     OverviewOut,
     PublicSite,
     PublicStatusOut,
+    SensorOut,
     TrendOut,
 )
 from . import network, readings
@@ -144,7 +145,11 @@ async def daily_categories(
         return []
     site = await db.get_one(Site, sensor.site_id)
     daily = daily_exceedances(hourly, standard, sensor.pollutant, unit, site.timezone)
-    return [DayCategory(**_day(day, row)) for day, row in daily.iterrows()]
+    starts = pd.DatetimeIndex(daily.index).tz_convert("UTC").to_pydatetime()
+    return [
+        DayCategory(**_day(day, row), start=start)
+        for start, (day, row) in zip(starts, daily.iterrows(), strict=True)
+    ]
 
 
 async def trends(db: AsyncSession, workspace_id: UUID, now: datetime, days: int) -> list[TrendOut]:
@@ -193,6 +198,7 @@ async def overview(
         sensors_online=sum(s.online for s in active),
         sensors_drifting=sum(s.drifting for s in active),
         completeness_pct=round(min(100 * (hours or 0) / expected, 100), 1) if expected else None,
+        days_measured=sum(r.days_with_data for r in rows),
         exceedance_days=sum(r.exceedance_days for r in rows),
         exceedance_days_low=sum(r.exceedance_days_low for r in rows),
         exceedance_days_high=sum(r.exceedance_days_high for r in rows),
@@ -200,6 +206,10 @@ async def overview(
             r.exceedance_days for r in rows if r.basis == "uncalibrated"
         ),
     )
+
+
+def _trust(sensor: SensorOut) -> int:
+    return 2 if sensor.is_reference else 1 if sensor.calibration_id else 0
 
 
 async def public_status(db: AsyncSession, slug: str, standard: Standard) -> PublicStatusOut:
@@ -210,13 +220,15 @@ async def public_status(db: AsyncSession, slug: str, standard: Standard) -> Publ
         raise HTTPException(404, "This status page doesn't exist or isn't public")
     sensors = await network.list_sensors(db, workspace.id, standard=standard.code)
     order = {c: i for i, c in enumerate(standard.category_codes)}
-    sites = []
+    sites, worst_of = [], {}
     for site in await db.scalars(
         select(Site).where(Site.workspace_id == workspace.id).order_by(Site.name)
     ):
         here = [s for s in sensors if s.site_id == site.id and s.category and s.latest]
-        # A site shows its worst pollutant, as official indexes do.
-        worst = max(here, key=lambda s: order[s.category or ""], default=None)
+        # A site shows its worst pollutant, as official indexes do, from the best sensor for it.
+        worst = max(here, key=lambda s: (order[s.category or ""], _trust(s)), default=None)
+        if worst:
+            worst_of[site.name] = (order[worst.category or ""], worst.category_value or 0)
         sites.append(
             PublicSite(
                 name=site.name,
@@ -226,11 +238,14 @@ async def public_status(db: AsyncSession, slug: str, standard: Standard) -> Publ
                 category=worst.category if worst else None,
                 updated_at=worst.latest.ts if worst and worst.latest else None,
                 attribution=site.attribution,
+                license=site.license,
             )
         )
     return PublicStatusOut(
         workspace=workspace.name,
         data_notice=workspace.data_notice,
+        live=any(s.feed and s.status == "active" for s in sensors),
         standard=standard.code,
+        worst=max(worst_of, key=lambda name: worst_of[name], default=None),
         sites=sites,
     )

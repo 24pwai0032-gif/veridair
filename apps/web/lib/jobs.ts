@@ -1,7 +1,9 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, stream, type Schemas } from "./api/client";
+import { DATA_KEYS } from "./queries";
 
 export type Job = Schemas["JobOut"];
 const FINAL = new Set<Job["status"]>(["succeeded", "failed"]);
@@ -47,4 +49,17 @@ export function useJob(jobId: string | null, onEnd?: (job: Job) => void) {
 
   const current = state && state.id === jobId ? state : null;
   return { job: current?.job ?? null, error: current?.error ?? null };
+}
+
+/** A job that brings readings or calibrations. When it succeeds, every page loads its data again. */
+export function useDataJob(alsoChanged?: string) {
+  const client = useQueryClient();
+  const [jobId, setJobId] = useState<string | null>(null);
+  const state = useJob(jobId, (job) => {
+    if (job.status !== "succeeded") return;
+    for (const key of alsoChanged ? [...DATA_KEYS, alsoChanged] : DATA_KEYS)
+      void client.invalidateQueries({ queryKey: [key] });
+  });
+  const busy = Boolean(jobId) && !state.error && !FINAL.has(state.job?.status ?? "queued");
+  return { ...state, jobId, setJobId, busy };
 }

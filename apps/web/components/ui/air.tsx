@@ -23,6 +23,12 @@ export function useStandard() {
   }, [all.data, standard]);
 }
 
+/** Tells which sensors could be calibrated: a reference has to measure the same pollutant. */
+export function calibratable(network: Sensor[] = []) {
+  const measured = new Set(network.filter((s) => s.is_reference).map((s) => s.pollutant));
+  return (s: Sensor) => !s.is_reference && measured.has(s.pollutant);
+}
+
 /** One entry per site: its worst current category, as official indexes report it. */
 export function useSites(sensors: Sensor[]) {
   const sites = useQuery(q.sites());

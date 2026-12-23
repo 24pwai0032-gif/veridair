@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 import math
+import os
+import re
+import subprocess
+import time
+from contextlib import redirect_stdout, suppress
 from datetime import UTC, date, datetime
 from functools import lru_cache, partial
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import yaml
@@ -13,7 +20,10 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
 
 from ..schemas import Language
+from ..services.modelling import JobError
 from .facts import Facts
+
+log = logging.getLogger(__name__)
 
 HERE = Path(__file__).parent
 POLLUTANTS = {"pm25": "PM2.5", "no2": "NO₂", "co": "CO", "o3": "O₃", "nox": "NOₓ", "nmhc": "NMHC"}
@@ -84,7 +94,8 @@ def actions(facts: Facts, language: Language) -> list[str]:
     needed = {
         "drifting": facts.drifting_now,
         "gaps": facts.gaps,
-        "uncalibrated": facts.uncalibrated,
+        # With no reference in the network, there is nothing to place a sensor beside.
+        "uncalibrated": facts.uncalibrated if facts.reference else [],
     }
     return [
         fill(language, text[k], names=_names(names)) for k, names in needed.items() if names
@@ -102,6 +113,13 @@ def _plain(value: float) -> str:
 def _share(value: float) -> str:
     """99.6% of the hours is not all of them, so it never shows as 100%."""
     return f"{min(round(value * 100), 99) if value < 1 else 100}%"
+
+
+def _licence(name: str) -> str:
+    """Creative Commons asks for the address of the licence, which follows from its name."""
+    match = re.fullmatch(r"CC (BY[A-Z-]*) (\d\.\d)", name)
+    page = match and f"creativecommons.org/licenses/{match[1].lower()}/{match[2]}"
+    return f"{name} ({page})" if page else name
 
 
 def _ceiling(value: float) -> float:
@@ -173,6 +191,7 @@ def to_html(
         own=partial(isolate, language),
         unit=lambda u: UNITS.get(u, u),
         gas=POLLUTANTS.__getitem__,
+        licence=_licence,
     )
     text = words(language)
     worst = facts.limits[0] if facts.limits else None
@@ -207,8 +226,54 @@ def _refuse(url: str, *_: Any, **__: Any) -> Any:
 
 
 def to_pdf(html: str) -> bytes:
-    # Imported here because it needs the Pango library, which a Windows laptop rarely has.
-    from weasyprint import HTML  # type: ignore[import-untyped, unused-ignore]
-
+    # Imported here because it needs the Pango library, which a Windows laptop rarely has. Then it
+    # prints a page of advice, which would alarm people for nothing: Edge can do the job.
+    try:
+        with redirect_stdout(None):
+            from weasyprint import HTML  # type: ignore[import-untyped, unused-ignore]
+    except OSError:
+        if browser := find_browser():
+            return print_in_browser(html, browser)
+        raise
     pdf: bytes = HTML(string=html, url_fetcher=_refuse).write_pdf(pdf_variant="pdf/ua-1")
     return pdf
+
+
+def find_browser() -> Path | None:
+    """Edge, which comes with Windows but isn't on the path."""
+    folders = [os.environ.get(name) for name in ("ProgramFiles(x86)", "ProgramFiles")]
+    edge = [Path(f, "Microsoft/Edge/Application/msedge.exe") for f in folders if f]
+    return next((path for path in edge if path.exists()), None)
+
+
+def print_in_browser(html: str, browser: Path) -> bytes:
+    """The page's own security policy keeps the browser from loading anything from outside."""
+    with suppress(subprocess.TimeoutExpired):
+        for pause in (0, 5, 20):  # Edge prints nothing in the moment it updates itself
+            time.sleep(pause)
+            if pdf := _print(html, browser):
+                return pdf
+    raise JobError("Edge didn't print the report. It may be updating. Try again in a few minutes.")
+
+
+def _print(html: str, browser: Path) -> bytes | None:
+    # Edge can hold a file of its profile for a moment after it has finished.
+    with TemporaryDirectory(ignore_cleanup_errors=True) as name:
+        folder = Path(name)
+        page, pdf = folder / "report.html", folder / "report.pdf"
+        page.write_text(html, encoding="utf-8")
+        command = [
+            str(browser),
+            "--headless",
+            "--disable-gpu",
+            "--no-first-run",
+            "--no-pdf-header-footer",
+            f"--user-data-dir={folder / 'profile'}",
+            f"--print-to-pdf={pdf}",
+            page.as_uri(),
+        ]
+        done = subprocess.run(command, check=False, timeout=90, capture_output=True)
+        if done.returncode == 0 and pdf.exists():
+            return pdf.read_bytes()
+    log.warning("Edge printed nothing (exit code %s): %s", done.returncode, done.stderr[-500:])
+    return None

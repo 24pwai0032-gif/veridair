@@ -15,6 +15,7 @@ from veridair_ml.standards import load_standard
 from ..db.models import Calibration, DriftEvent, Sensor, Site, Workspace
 from ..schemas import CalibrationCard, ComplianceDay
 from ..services import network, reporting
+from ..services.sources import each_once
 
 STANDARD = "who_aqg_2021"
 LOW_COMPLETENESS = 0.75  # the share EPA asks for before it trusts a day's average
@@ -76,6 +77,8 @@ class Facts:
     chart: list[tuple[date, float]]  # daily averages of the site in the first row of limits
     standard: str
     standard_url: str
+    credits: list[str]
+    licences: list[str]
 
     @property
     def days_over(self) -> int:
@@ -92,7 +95,7 @@ class Facts:
     def for_model(self) -> dict[str, Any]:
         """The figures a language model may use in its summary."""
         data = asdict(self)
-        for key in ("chart", "received", "notice", "standard_url"):
+        for key in ("chart", "received", "notice", "standard_url", "credits", "licences"):
             data.pop(key)
         return data | {"days_over_in_total": self.days_over, "sensors_with_gaps": self.gaps}
 
@@ -124,6 +127,13 @@ async def gather(db: AsyncSession, workspace_id: UUID, start: date, end: date) -
     hours = await _hours(db, workspace_id, begin, finish)
     expected = max((finish - begin) / timedelta(hours=1), 1)
     active = [s for s in sensors if s.status == "active"]
+    owners = (
+        await db.execute(
+            select(Site.attribution, Site.license)
+            .where(Site.workspace_id == workspace_id)
+            .order_by(Site.name)
+        )
+    ).all()
     received = sorted(
         (Received(s.name, s.site_name, min(hours.get(s.id, 0) / expected, 1.0)) for s in active),
         key=lambda r: (r.share, r.sensor),
@@ -145,6 +155,8 @@ async def gather(db: AsyncSession, workspace_id: UUID, start: date, end: date) -
         chart=_daily(result.days, rows[0].site_id, rows[0].pollutant) if rows else [],
         standard=standard.name,
         standard_url=str(standard.source_url),
+        credits=each_once(credit for credit, _ in owners),
+        licences=each_once(licence for _, licence in owners),
     )
 
 
