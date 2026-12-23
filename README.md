@@ -8,6 +8,7 @@ Low-cost air-quality sensors are everywhere, but their readings are biased, they
 
 ## What it does
 
+- **Follows live sensors** in any city on [AirGradient's open map](https://www.airgradient.com/map/), with new readings every 15 minutes. You can also upload a CSV file or link OpenAQ stations.
 - **Calibrates** a sensor against a reference beside it, and gives every value a 90% range.
 - **Watches for drift**, and says whether the sensor or the weather is the likely cause.
 - **Checks limits** from US EPA and WHO. It shows how many days *could* be over, not only how many look over. More standards can be added as settings files.
@@ -21,38 +22,59 @@ Low-cost air-quality sensors are everywhere, but their readings are biased, they
 | ![A calibration compared with the reference](docs/screenshots/calibration.jpg) | ![Drift alerts](docs/screenshots/drift.jpg) |
 | ![An answer from the agent, with a chart](docs/screenshots/answer.jpg) | ![The public status page](docs/screenshots/status.jpg) |
 
-The pictures show a simulated network around Peshawar, not real measurements.
+The pictures above show a simulated network around Peshawar, not real measurements.
 
-## Try it
+## See live air on your own computer
 
-You need [Docker](https://docs.docker.com/get-docker/) with about 4 GB of free memory.
+![Peshawar's overview with live readings: unhealthy air, seven sites, and a note that no official monitor checks these sensors](docs/screenshots/live.jpg)
+
+Peshawar on the evening of 23 December 2026. Data: The Urban Unit, via AirGradient, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+This shows real sensors, as they report. It needs [Python 3.12](https://www.python.org/downloads/), [PostgreSQL](https://www.postgresql.org/download/) 14 or newer and [Node](https://nodejs.org/) 22 or newer, but no Docker and no keys.
+
+On Windows, double-click `live.cmd`. On Linux or macOS, install [uv](https://docs.astral.sh/uv/) and run `make live`.
+
+The first start loads three months of readings and builds the web app, which takes a few minutes. Then <http://localhost:3000> opens. Sign in as `demo@example.com` with the password `peshawar`. There are two networks:
+
+- **Peshawar:** every live sensor within 25 km. The city has no official monitor to check them against, and the pages say so.
+- **Hampton, Virginia:** four low-cost sensors beside an official monitor, calibrated against it.
+
+To follow another city, open Network and look for a place under "Add live sensors". To stop, close the window. The readings stay in `data/live`, and the next start fetches what it missed.
+
+## Run it in Docker
+
+This is the whole product, as on a server. You need [Docker](https://docs.docker.com/get-docker/) with about 4 GB of free memory.
 
 ```bash
 docker compose up --build --detach --wait web worker
 docker compose exec api python -m veridair_api.seed
 ```
 
-Open <http://localhost:3000> and sign in with the account that the second command prints. The whole thing took under 6 minutes on a GitHub Actions machine.
+Open <http://localhost:3000> and sign in with the account that the second command prints. You get the simulated network from the pictures, which has more kinds of sensor and one that drifts. To add the live networks, run the second command again with `--live` at the end.
 
-**Without Docker,** the web app can run on recorded answers. It needs Node 24: `./tasks.ps1 offline` on Windows, or `make offline`. Sign in as `demo@example.com` with the password `recorded`.
+**Without a database,** the web app can run on recorded answers from the simulated network: `./tasks.ps1 offline` on Windows, or `make offline`. Sign in as `demo@example.com` with the password `recorded`.
 
 **To use a real language model,** copy `.env.example` to `.env` and set `LLM_PROVIDER` and `LLM_API_KEY`. Without one, the agent uses a small script that only understands common questions.
 
 ## What we found
 
-The first notebook is course project I26, air-quality category prediction with K-NN. All scores come from later months that the models never saw, in the [UCI Air Quality data](https://archive.ics.uci.edu/dataset/360/air+quality).
+The first notebook is course project I26, air-quality category prediction with K-NN. All scores come from later hours that the models never saw. The last row is from the live sensors in Hampton, the others are from the [UCI Air Quality data](https://archive.ics.uci.edu/dataset/360/air+quality).
 
 | Question | Result |
 |---|---|
 | Can five cheap sensors predict the NO₂ category? | Partly. K-NN scores 0.57 macro-F1 with EPA bands, against 0.12 for always guessing the most common one. But it finds only 10% of the "High" hours. |
-| Does calibration beat a simple line fit? | Yes. The error falls from 0.73 to 0.54 mg/m³ for CO, and from 100 to 59 µg/m³ for NO₂. |
+| Does calibration beat a simple line fit? | Yes. The error falls from 0.73 to 0.56 mg/m³ for CO, and from 100 to 59 µg/m³ for NO₂. |
 | Does a calibration last? | CO, yes. NO₂, no: by winter its 90% range held the true value only 64% of the time. |
 | Does recalibrating every month help? | For NO₂, yes. The error halves to 31 µg/m³, and the range holds 88% of the time. |
+| Does it also work in today's air? | In Hampton, yes. Over four test periods, one of them a very polluted week in July, the PM2.5 error was 1.9 µg/m³. The sensors' own values were off by 3.4, and a line fit by 3.9. But in one of the four, the line fit was just as good. |
+
+To repeat the last one, start the live version once, then run `uv run python scripts/hampton_scores.py --until 2026-12-23`.
 
 ## Limits
 
 - Calibration needs some weeks beside a reference. Veridair makes that go further, but doesn't replace reference monitors.
-- Our evidence comes from one site in Italy in 2004 and 2005, plus simulated data. We haven't tested a calibration at a second real site.
+- Our evidence comes from two real places, one in Italy in 2004 and 2005 and one in Virginia in 2026, plus simulated data.
+- An uncalibrated sensor can be far off, and Veridair can't say how far. That is the case for every sensor in Peshawar.
 - The agent has been tested with a scripted model, not yet with a real one.
 - The health advice is EPA's. The Urdu, Arabic and Spanish wording is unofficial and needs checking by native speakers.
 
@@ -85,5 +107,7 @@ You need Python 3.12 with [uv](https://docs.astral.sh/uv/), and Node 24. On Linu
 Tests that need a database skip themselves when there isn't one. GitHub Actions runs all of them, along with the full product in Docker.
 
 ## Data
+
+Live readings come from [AirGradient's open map](https://www.airgradient.com/map/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Every page names the people who run the sensors.
 
 The notebooks download the UCI dataset on first use. It is for research only, so it is never part of the product.

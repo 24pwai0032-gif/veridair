@@ -1,6 +1,6 @@
 # ADR-006: Keep the fixed drift rule, and show which way the sensor is off
 
-**Status:** accepted, 2026-12-19
+**Status:** accepted, 2026-12-19. For PM2.5 and PM10, [ADR-012](012-calibration-in-real-air.md) replaces the fixed threshold with one that rises in dirty weeks.
 
 ## Context
 

@@ -20,6 +20,7 @@
 
 | Task | What it does |
 |---|---|
+| live | live data on this computer, without Docker |
 | dev | docker compose up (core services) |
 | full | docker compose up with every service |
 | test | pytest and vitest |
