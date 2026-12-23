@@ -197,9 +197,10 @@ jobs:
           docker compose down --volumes
           export COMPOSE_FILE=docker-compose.yml:infra/compose.prod.yml
           infra/restore.sh backup
+          # Compared before the worker starts, because that makes last month's missing reports.
+          docker compose exec -T db psql -U veridair -qtAc "$COUNTS" | diff before.txt -
           docker compose up --detach --wait --wait-timeout 180 caddy worker
           docker compose ps --format 'table {{.Service}}\t{{.Ports}}'
-          docker compose exec -T db psql -U veridair -qtAc "$COUNTS" | diff before.txt -
           docker compose exec -T db psql -U veridair -qtAc "SELECT rolconfig FROM pg_roles WHERE rolname = 'veridair_ro'" | grep 'read_only=on.*timeout=3s'
           for port in 8000 3000 5433 6380; do ! nc -z localhost $port || { echo "Port $port is open"; exit 1; }; done
           infra/smoke.sh https://localhost
