@@ -14,7 +14,7 @@ import {
   Panel,
   Skeleton,
 } from "@/components/ui/primitives";
-import { number, plural, POLLUTANTS, shortName, unitLabel } from "@/lib/format";
+import { dateFormat, number, plural, POLLUTANTS, shortName, unitLabel } from "@/lib/format";
 import { q, type Compliance, type Standard } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 
@@ -211,6 +211,7 @@ function Calendar({ data }: { data: Compliance }) {
 }
 
 const DAY_MS = 86_400_000;
+const monthName = dateFormat({ month: "short" });
 
 /** Weeks run left to right and Monday is the top row, like a wall planner on its side. */
 function Weeks({ days, look }: { days: Day[]; look: ReturnType<typeof useDayLook> }) {
@@ -223,7 +224,7 @@ function Weeks({ days, look }: { days: Day[]; look: ReturnType<typeof useDayLook
   const weeks = Math.floor(place(last.day) / 7) + 1;
   const months = new Map<string, number>();
   for (const d of days) {
-    const month = new Date(d.day).toLocaleDateString("en-GB", { month: "short" });
+    const month = monthName(d.day);
     if (!months.has(month)) months.set(month, Math.floor(place(d.day) / 7) + 1);
   }
   // A month with only a week or two at the start has no room for its name.

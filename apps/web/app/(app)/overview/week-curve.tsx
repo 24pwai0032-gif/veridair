@@ -1,11 +1,10 @@
 import { CategoryMark, useStandard } from "@/components/ui/air";
 import type { Schemas } from "@/lib/api/client";
-import { number } from "@/lib/format";
+import { dateFormat, number } from "@/lib/format";
 import { smoothPath } from "@/lib/svg";
 
 const [W, H] = [1000, 120];
-const weekday = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+const weekday = dateFormat({ weekday: "long" });
 
 /** The last days as one line, each day under its own average. The newest day glows. */
 export function WeekCurve({ days, name }: { days: Schemas["DayCategory"][]; name: string }) {
