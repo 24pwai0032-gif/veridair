@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError, parseEvents, unwrap } from "./api/client";
 import { asMessages, begin, blocks, reduce, type ChatEvent } from "./chat";
 import { cutOff } from "./cut-off";
 import { explainDrift } from "./drift";
-import { ago, number, plural, roundUp, shortName } from "./format";
+import { ago, dateFormat, day, number, plural, roundUp, shortName } from "./format";
 import { months, periodName } from "./reports";
 import { safePath } from "./safe-path";
 import { resolveRange } from "./scope";
@@ -101,6 +101,14 @@ describe("format", () => {
       "–",
       "–",
     ]);
+  });
+  it("names dates", () => {
+    expect(day("2026-12-19T10:00:00Z")).toBe("19 Dec 2026");
+    for (const zone of ["America/Los_Angeles", "Asia/Karachi"]) {
+      vi.stubEnv("TZ", zone);
+      expect(dateFormat({ weekday: "long", day: "numeric" })("2026-12-19")).toBe("Saturday 19");
+    }
+    vi.unstubAllEnvs();
   });
   it("describes ages and counts", () => {
     expect(ago("2026-12-19T10:02:20Z", NOW)).toBe("just now");

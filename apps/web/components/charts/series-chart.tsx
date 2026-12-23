@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { cutOff } from "@/lib/cut-off";
-import { number, unitLabel } from "@/lib/format";
+import { dateFormat, number, unitLabel } from "@/lib/format";
 import type { Series } from "@/lib/queries";
 import { axis, Chart, escapeHtml, Legend, tooltip, type LegendItem, type Palette } from "./chart";
 
@@ -14,14 +14,14 @@ const FLAG = ["", "Filled in", "Outlier", "Missing"];
 type Hit = { seriesName: string; value: [number, number | null, number?]; marker: string };
 
 const line = (series: Series) => series.points.map((p) => [Date.parse(p.t), p.value]);
-const stamp = (time: number) =>
-  new Date(time).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const stamp = dateFormat({
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const dayMonth = dateFormat({ day: "numeric", month: "short" });
 
 function describe(hits: Hit[]): string {
   const first = hits[0];
@@ -210,8 +210,7 @@ export function SeriesChart({ data, name }: { data: Input; name: string }) {
             handleStyle: { color: c.surface2, borderColor: c.muted },
             moveHandleStyle: { color: c.border },
             textStyle: { color: c.muted, fontSize: 10 },
-            labelFormatter: (v: number) =>
-              new Date(v).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+            labelFormatter: (v: number) => dayMonth(v),
           },
         ],
         series,

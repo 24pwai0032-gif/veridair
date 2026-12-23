@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import io
 import json
 import time
@@ -185,6 +186,8 @@ async def test_series_is_capped_marked_and_fast(network: Network) -> None:
     p95 = float(np.percentile(timings, 95))
     print(f"\nseries p95 for 90 days, no cache: {p95:.0f} ms")
     assert p95 < 150, f"p95 was {p95:.0f} ms"
+    # Without this, one answer in 25 waits 200 ms, and the check above fails now and then.
+    assert gc.get_freeze_count() > 100_000
 
 
 async def test_daily_series_covers_old_uploads(network: Network) -> None:

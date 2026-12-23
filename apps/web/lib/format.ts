@@ -12,13 +12,35 @@ const UNITS: Record<string, string> = { "ug/m3": "µg/m³", "mg/m3": "mg/m³", r
 
 export const unitLabel = (unit: string) => UNITS[unit] ?? unit;
 
+/** Creating a formatter is slow and using one is quick, so each is created once, when needed. */
+function once<T>(create: () => T) {
+  let made: T | undefined;
+  return () => (made ??= create());
+}
+const decimals = [0, 1, 2].map((most) =>
+  once(() => new Intl.NumberFormat("en", { maximumFractionDigits: most })),
+);
+export function dateFormat(options: Intl.DateTimeFormatOptions) {
+  const formatter = once(() => new Intl.DateTimeFormat("en-GB", options));
+  // A plain date such as 2026-12-01 is the same day everywhere. JavaScript would take it as
+  // midnight in Greenwich, which is still the day before in America.
+  return (when: string | number) => {
+    const plain = typeof when === "string" && when.length === 10;
+    return formatter().format(new Date(plain ? `${when}T00:00` : when));
+  };
+}
+
 /** Three significant figures suit sensor data; whole numbers keep their digits. */
 export function number(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return "–";
   const size = Math.abs(value);
   const digits = size >= 100 ? 0 : size >= 10 ? 1 : 2;
-  return value.toLocaleString("en", { minimumFractionDigits: 0, maximumFractionDigits: digits });
+  return decimals[digits]!().format(value);
 }
+
+// The first use makes the browser load its language data, which is slow on a slow computer. In a
+// turn of its own, that isn't added to the work of showing a page's data.
+if (typeof window !== "undefined") setTimeout(() => number(0));
 
 export const percent = (share: number, digits = 0) => `${(share * 100).toFixed(digits)}%`;
 
@@ -30,16 +52,13 @@ export function ago(iso: string, now = Date.now()): string {
   return `${Math.round(minutes / 1440)} days ago`;
 }
 
-export const day = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-
-export const dateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+export const day = dateFormat({ day: "numeric", month: "short", year: "numeric" });
+export const dateTime = dateFormat({
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 /** "US EPA AQI (2024 PM2.5 update)" without the part in brackets, for tight places. */
 export const shortName = (standard: string) => standard.replace(/ \(.*\)$/, "");

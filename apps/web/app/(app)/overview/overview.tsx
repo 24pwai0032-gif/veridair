@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { air, hazeOf } from "@/components/sky/air";
 import { Valley } from "@/components/three/valley";
 import {
@@ -36,6 +36,8 @@ export function Overview() {
     error: sensors.error ?? sites.error,
     refetch: () => Promise.all([sensors.refetch(), sites.refetch()]),
   };
+  // Showing everything at once holds up a slow computer, so the lists follow in small steps.
+  const lists = useDeferredValue(network.data);
 
   return (
     <div className="grid gap-5">
@@ -64,13 +66,13 @@ export function Overview() {
       <Loaded query={overview} skeleton={<Figures />}>
         {(data) => <Figures data={data} standard={chosen && shortName(chosen.name)} />}
       </Loaded>
-      {network.data && network.data.length > 0 && (
+      {lists && lists.length > 0 && (
         <div className="grid items-start gap-5 lg:grid-cols-12">
           <Panel title="Sites" flush className="lg:col-span-8">
-            <Sites sensors={network.data} />
+            <Sites sensors={lists} />
           </Panel>
           <Panel title="Needs attention" flush className="lg:col-span-4">
-            <Attention sensors={network.data} />
+            <Attention sensors={lists} />
           </Panel>
         </div>
       )}
