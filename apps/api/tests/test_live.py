@@ -368,6 +368,9 @@ async def test_two_real_networks_fill_an_empty_database(
         reports = (await anonymous.get("/reports", headers=headers)).json()
         status = (await anonymous.get(f"/public/{slug}/status")).json()
         assert all(s["feed"] == "airgradient" and s["online"] for s in sensors)
+        # Also a calibrated value, which covers an hour, has the time of its newest reading.
+        newest = [s["latest"]["ts"] for s in sensors if not s["is_reference"]]
+        assert all(NOW - datetime.fromisoformat(ts) < timedelta(minutes=15) for ts in newest)
         assert status["live"]
         assert "CC BY-SA 4.0" in status["sites"][0]["license"]
         calibrated = sum(s["calibration_id"] is not None for s in sensors)

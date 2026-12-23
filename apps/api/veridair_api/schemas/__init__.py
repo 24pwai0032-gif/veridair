@@ -139,7 +139,9 @@ class SensorIn(Schema):
 
 
 class LatestReading(Schema):
-    ts: datetime
+    ts: datetime = Field(
+        description="Time of the newest reading in this value. A calibrated value covers an hour"
+    )
     value: float
     calibrated: bool
     lo: float | None = None

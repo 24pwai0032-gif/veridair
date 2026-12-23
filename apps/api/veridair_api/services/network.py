@@ -46,8 +46,13 @@ _LIST = text("""
         ORDER BY ts DESC LIMIT 1
     ) r ON true
     LEFT JOIN LATERAL (
-        SELECT ts, value, lo, hi FROM calibrated_readings WHERE sensor_id = s.id
-        ORDER BY ts DESC LIMIT 1
+        SELECT value, lo, hi, coalesce((
+                   SELECT max(ts) FROM readings  -- the newest one in this calibrated hour
+                   WHERE sensor_id = s.id AND value IS NOT NULL
+                     AND ts >= h.ts AND ts < h.ts + interval '1 hour'
+               ), h.ts) AS ts
+        FROM calibrated_readings h WHERE sensor_id = s.id
+        ORDER BY h.ts DESC LIMIT 1
     ) k ON true
     WHERE s.workspace_id = :workspace
       AND (cast(:sensor AS uuid) IS NULL OR s.id = :sensor)

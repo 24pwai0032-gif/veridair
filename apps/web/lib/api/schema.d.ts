@@ -1516,6 +1516,7 @@ export interface components {
             /**
              * Ts
              * Format: date-time
+             * @description Time of the newest reading in this value. A calibrated value covers an hour
              */
             ts: string;
             /** Value */
