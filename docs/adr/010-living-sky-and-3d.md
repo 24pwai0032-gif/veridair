@@ -23,6 +23,8 @@ How it stays fast:
 - 3D scenes wait for the sky, because the first use of WebGL on a page is the slow one. Their shaders compile in the background. They stop drawing when they are off screen.
 - Without a graphics card, or when the visitor prefers reduced motion, the sky and the 3D views are single still pictures.
 - Without a graphics card, those pictures redraw only after a click has been shown and there was time for the next one. On a computer with two processor cores a redraw held up that next click.
+- When Overview's data arrives, the lists at the bottom follow in small steps, and the browser has already loaded its language data for numbers. Doing everything at once held up slow computers.
+- The sky doesn't wait for that data. We tried it: loading got no smoother, and the sky and the 3D view came 0.2 s later for everyone.
 - Panels have no blur behind them. Only the bars that content scrolls under do, and those are plain without a graphics card.
 - The 3D view fades out at its edges in its own shader, because CSS masks are slow to draw.
 - Switching theme changes every colour at once. When each button and link faded by itself, the page was redrawn about twice as many times.

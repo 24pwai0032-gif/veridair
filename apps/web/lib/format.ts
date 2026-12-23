@@ -38,6 +38,10 @@ export function number(value: number | null | undefined): string {
   return decimals[digits]!().format(value);
 }
 
+// The first use makes the browser load its language data, which is slow on a slow computer. In a
+// turn of its own, that isn't added to the work of showing a page's data.
+if (typeof window !== "undefined") setTimeout(() => number(0));
+
 export const percent = (share: number, digits = 0) => `${(share * 100).toFixed(digits)}%`;
 
 export function ago(iso: string, now = Date.now()): string {
