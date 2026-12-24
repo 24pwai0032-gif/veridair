@@ -135,9 +135,17 @@ test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async
 
 for (const width of [375, 1280]) {
   test(`sites can be picked in the 3D view from the keyboard, at ${width} px`, async ({ page }) => {
+    // One site always has the longest category name and note, whatever the demo's air is like now.
+    await page.route(/\/v1\/sensors(\?|$)/, async (route) => {
+      const response = await route.fetch();
+      const sensors = await response.json();
+      const longest = { category: "usg", category_value: 54.3, calibration_id: null };
+      Object.assign(sensors[0], longest, { pollutant: "pm25", is_reference: false });
+      await route.fulfill({ response, json: sensors });
+    });
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/overview");
-    await settled(page, /./);
+    await settled(page, "Unhealthy for Sensitive Groups");
     const below = () =>
       page.locator("dl").evaluate((tiles) => tiles.getBoundingClientRect().top + scrollY);
     const start = await below();

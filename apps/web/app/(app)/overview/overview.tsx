@@ -80,9 +80,9 @@ export function Overview() {
   );
 }
 
-// Tall enough for the longest category name, so picking another site moves nothing below.
+// Tall enough for the longest category name and note, so picking another site moves nothing below.
 const HERO =
-  "relative grid min-h-[904px] content-between gap-6 md:min-h-[996px] lg:min-h-[690px] xl:min-h-[730px]";
+  "relative grid min-h-[928px] content-between gap-6 md:min-h-[1020px] lg:min-h-[690px] xl:min-h-[754px]";
 const WEEK = "min-h-34 md:min-h-45";
 
 function HeroSkeleton() {
@@ -138,7 +138,7 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
   if (!shown) return <h1 className="py-6 text-3xl font-light">No sites yet</h1>;
   return (
     <section className={HERO}>
-      <div className="pointer-events-none relative z-1 min-h-[21.5rem] max-w-[26rem] pt-4 lg:min-h-0 lg:max-w-[15rem] lg:pt-8 xl:max-w-[26rem] [&_a]:pointer-events-auto">
+      <div className="pointer-events-none relative z-1 min-h-[23rem] max-w-[26rem] pt-4 lg:min-h-0 lg:max-w-[15rem] lg:pt-8 xl:max-w-[26rem] [&_a]:pointer-events-auto">
         <h1 className="text-3xl leading-[1.05] font-light xl:text-4xl">
           {category?.label ?? "No current reading"}
           <span className="text-muted mt-2 block text-lg xl:text-xl">at {shown.site.name}</span>
