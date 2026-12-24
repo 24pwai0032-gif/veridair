@@ -1,6 +1,6 @@
 # Architecture
 
-Veridair turns raw readings from low-cost sensors into calibrated values with a known uncertainty, and tells operators which sensors to stop trusting. These diagrams describe the whole design. [What's built](#whats-built) lists what exists today.
+Veridair turns raw readings from low-cost sensors into calibrated values with a known uncertainty, and tells operators which sensors to stop trusting. These diagrams describe the whole design. [What's built](#whats-built) lists what exists today. Each diagram is also a picture in [diagrams](diagrams).
 
 ## Context
 
@@ -287,6 +287,8 @@ stateDiagram-v2
 
 Everything runs on one server with Docker. [ADR-008](adr/008-one-server.md) gives the reasons, and [deploy.md](deploy.md) the steps.
 
+The live demo at [veridair.amplify.app](https://veridair.amplify.app) is only the web app, on [AWS Amplify](deploy.md#only-show-the-demo-on-aws-amplify). It answers from recorded data.
+
 ```mermaid
 flowchart TB
   user([Browser]) -->|HTTPS| caddy
@@ -370,4 +372,5 @@ sequenceDiagram
 | Running on one computer without Docker | Built and used on Windows. CI tests its parts on Linux |
 | Web app | Built and tested |
 | Analyst agent, health advice, PDF reports | Built; tested with a scripted model, not yet with a real one |
+| Recorded demo on AWS Amplify | Live. Every push to `main` updates it |
 | Public server setup, HTTPS, backups | Built; tested in CI, not yet on a real server |

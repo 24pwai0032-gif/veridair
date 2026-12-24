@@ -11,7 +11,7 @@ This takes one Linux server with Docker and a domain name. [ADR-008](adr/008-one
 ## Set it up
 
 1. Install Docker by following [its guide for Ubuntu](https://docs.docker.com/engine/install/ubuntu/).
-2. Clone the repository on the server. While it's private, add a read-only [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) first.
+2. Clone the repository on the server.
 3. In the repository folder, create `.env`. Put your own domain in the first line.
 
    ```bash
@@ -85,7 +85,7 @@ A backup only restores into the TimescaleDB version it came from, which is the o
 
 [Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html) runs the web app, but not the Python API or its database. So there it answers from the recorded demo: the simulated network, where nothing can be changed. The free Basic plan is enough. For live sensors, use a server as above.
 
-The Amplify app is connected to this repository, so a push to `main` updates its main address and a push to any other branch updates its preview. To see your own changes in the preview without a push, sign in with `aws login` and run this at the top of the repository:
+The Amplify app is connected to this repository, so a push to `main` updates [veridair.amplify.app](https://veridair.amplify.app) and a push to any other branch updates its preview. To see your own changes in the preview without a push, sign in with `aws login` and run this at the top of the repository:
 
 ```bash
 aws amplifygen3 deploy --filter apps/web

@@ -2,6 +2,8 @@
 
 **Verified air data, from any sensor.**
 
+**Live demo: [veridair.amplify.app](https://veridair.amplify.app).** Sign in as `demo@example.com` with any password. It runs on recorded, simulated data, so look around freely: nothing can be changed.
+
 Low-cost air-quality sensors are everywhere, but their readings are biased, they drift, and every country labels them differently. Veridair is a trust layer on top of them. It calibrates sensors of any brand against a reference, spots the ones going wrong, and puts readings into official categories with an honest confidence level.
 
 ![The overview page: the air now, a 3D view of the network with one glass column per site, and the past week](docs/screenshots/overview.jpg)
@@ -90,7 +92,7 @@ To repeat the last one, start the live version once, then run `uv run python scr
 | [`docs/architecture.md`](docs/architecture.md) | Diagrams of the system |
 | [`docs/api.md`](docs/api.md) | API reference. With the API running, see also <http://localhost:8000/docs> |
 | [`docs/adr`](docs/adr) | Why the main decisions were made |
-| [`docs/deploy.md`](docs/deploy.md) | How to put it on a public server |
+| [`docs/deploy.md`](docs/deploy.md) | How to put it on a public server, or only the demo on AWS Amplify |
 | [`docs/demo-script.md`](docs/demo-script.md) | Script for a 3-minute demo video |
 
 ## Develop
@@ -105,6 +107,8 @@ You need Python 3.12 with [uv](https://docs.astral.sh/uv/), and Node 24. On Linu
 ```
 
 Tests that need a database skip themselves when there isn't one. GitHub Actions runs all of them, along with the full product in Docker.
+
+Every push to `main` also updates the [live demo](https://veridair.amplify.app) by itself, within a few minutes. It doesn't wait for the tests, so try bigger changes on another branch first.
 
 ## Data
 
