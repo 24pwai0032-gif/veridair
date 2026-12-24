@@ -1,0 +1,13 @@
+{
+  // The web app on AWS Amplify. See the end of docs/deploy.md.
+  "name": "veridair",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs@1.1.0",
+    "output_directory": ".amplify"
+  },
+  "env": {
+    "production": {},
+    "preview": {}
+  }
+}

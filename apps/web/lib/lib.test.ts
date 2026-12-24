@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { answer } from "../demo/recording.mjs";
 import { ApiError, parseEvents, unwrap } from "./api/client";
 import { asMessages, begin, blocks, reduce, type ChatEvent } from "./chat";
 import { eachOnce, withLinks } from "./credits";
@@ -317,5 +318,42 @@ describe("report periods", () => {
   it("names a whole month and spells out anything else", () => {
     expect(periodName("2026-02-01", "2026-02-28")).toBe("February 2026");
     expect(periodName("2026-02-01", "2026-02-27")).toBe("2026-02-01 to 2026-02-27");
+  });
+});
+
+describe("the recorded demo", () => {
+  const ask = (path: string, init?: RequestInit) =>
+    answer(new Request(`http://localhost${path}`, init));
+  const post = (path: string, body = {}) =>
+    ask(path, { method: "POST", body: JSON.stringify(body) });
+
+  it("moves its dates up to today, and says that the data is simulated", async () => {
+    const status = await (await ask("/v1/public/demo/status")).json();
+    expect(status.data_notice).toMatch(/^Simulated data/);
+    const age = Date.now() - Date.parse(status.sites[0].updated_at);
+    expect(age).toBeLessThan(2 * 86_400_000);
+  });
+  it("answers for any dates that cover the same number of days", async () => {
+    const week = (from: string, to: string) =>
+      ask(`/v1/compliance?standard=who_aqg_2021&from=${from}&to=${to}`).then((r) => r.text());
+    const answers = await Promise.all([
+      week("2026-01-01T00:00:00Z", "2026-01-08T00:00:00Z"),
+      week("2027-05-01T10:05:00Z", "2027-05-08T10:05:00Z"),
+    ]);
+    expect(answers[0]).toContain("site");
+    expect(answers[0]).toBe(answers[1]);
+  });
+  it("lets anyone look, and nobody change anything", async () => {
+    expect((await post("/v1/auth/login")).status).toBe(200);
+    expect((await post("/v1/auth/register")).status).toBe(503);
+    expect((await ask("/v1/sensors/1", { method: "DELETE" })).status).toBe(503);
+    expect((await ask("/v1/nothing")).status).toBe(404);
+  });
+  it("answers a suggested question step by step, and no other", async () => {
+    const response = await post("/v1/agent/chat", { message: "How accurate is Campus PM-01?" });
+    const events = [];
+    for await (const { event } of parseEvents(response.body!)) events.push(event);
+    expect([events[0], events.at(-1)]).toEqual(["thread", "done"]);
+    expect((await post("/v1/agent/chat", { message: "Hello" })).status).toBe(503);
   });
 });

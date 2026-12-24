@@ -10,6 +10,7 @@ mlflow.db
 node_modules/
 .next/
 .next-live/
+.amplify/
 .ruff_cache/
 .mypy_cache/
 .pytest_cache/

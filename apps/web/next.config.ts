@@ -8,8 +8,11 @@ const config: NextConfig = {
   distDir: process.env.BUILD_DIR || ".next",
   reactStrictMode: true,
   poweredByHeader: false,
-  // The browser talks to one origin, so the session cookie can stay SameSite=Lax.
-  rewrites: async () => [{ source: "/v1/:path*", destination: `${api}/v1/:path*` }],
+  // The browser talks to one origin, so the session cookie can stay SameSite=Lax. Where only the
+  // web app runs, set RECORDED=1: then app/v1 gives recorded answers of the simulated network.
+  rewrites: async () =>
+    process.env.RECORDED ? [] : [{ source: "/v1/:path*", destination: `${api}/v1/:path*` }],
+  outputFileTracingIncludes: { "/v1/*": ["./demo/recording.json.gz"] },
   headers: async () => [
     {
       source: "/:path*",

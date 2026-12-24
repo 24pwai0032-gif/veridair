@@ -1,1 +1,5 @@
-{ "printWidth": 100, "plugins": ["prettier-plugin-tailwindcss"] }
+{
+  "printWidth": 100,
+  "plugins": ["prettier-plugin-tailwindcss"],
+  "overrides": [{ "files": "*.jsonc", "options": { "trailingComma": "none" } }]
+}

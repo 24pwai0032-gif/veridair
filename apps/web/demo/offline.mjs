@@ -8,32 +8,15 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { gzipSync } from "node:zlib";
+import { answer, DAY, FILE, keyOf, SPANS } from "./recording.mjs";
 
-const FILE = new URL("./recording.json.gz", import.meta.url);
-const DAY = 86_400_000;
 const QUESTIONS = new URL("../lib/questions.json", import.meta.url);
 const PERSONAS = ["general", "sensitive_group", "outdoor_worker", "school"];
 const LANGUAGES = ["en", "ur", "ar", "es"];
-const SPANS = [1, 7, 30, 90, 365];
 const STANDARDS = ["us_epa_2024", "who_aqg_2021"];
-const ISO_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DATES = /\b\d{4}-\d{2}-\d{2}\b/g;
-
-/** The same question always gets the same key. Dates count only by how many days they cover. */
-function keyOf(path, params) {
-  const query = new URLSearchParams(params);
-  const [from, to] = [query.get("from"), query.get("to")];
-  if (from && to) {
-    const days = (Date.parse(to) - Date.parse(from)) / DAY;
-    query.set("days", String(SPANS.find((span) => span >= days - 0.1) ?? SPANS.at(-1)));
-  }
-  query.delete("from");
-  query.delete("to");
-  query.sort();
-  return query.size ? `${path}?${query}` : path;
-}
 
 async function record() {
   const origin = process.env.API_URL ?? "http://localhost:8000";
@@ -135,60 +118,17 @@ async function record() {
   console.log(`${Object.keys(answers).length} answers, ${Math.round(packed.length / 1024)} KB`);
 }
 
-/** Move every timestamp by whole days, so morning peaks stay in the morning. */
-function shift(value, days) {
-  if (Array.isArray(value)) return value.map((v) => shift(v, days));
-  if (value && typeof value === "object")
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shift(v, days)]));
-  if (typeof value !== "string") return value;
-  if (ISO_TIME.test(value.slice(0, 19)) && !Number.isNaN(Date.parse(value)))
-    return new Date(Date.parse(value) + days * DAY).toISOString();
-  if (ISO_DATE.test(value))
-    return new Date(Date.parse(value) + days * DAY).toISOString().slice(0, 10);
-  if (value.startsWith("http")) return value;
-  return value.replace(DATES, (date) => shift(date, days)); // dates inside a sentence
-}
-
 async function serve() {
-  const { recorded, answers } = JSON.parse(gunzipSync(await readFile(FILE)));
-  const days = () => Math.floor((Date.now() - Date.parse(recorded)) / DAY);
   const port = Number(process.env.PORT ?? 8000);
-  async function chat(request, response, reply) {
-    const body = [];
-    for await (const chunk of request) body.push(chunk);
-    const events = answers[`ask ${JSON.parse(Buffer.concat(body)).message}`];
-    if (!events)
-      return reply(503, {
-        detail: "This is a recording. It only answers the suggested questions.",
-      });
-    response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
-    for (const event of events) {
-      response.write(`event: ${event.type}\ndata: ${JSON.stringify(shift(event, days()))}\n\n`);
-      await new Promise((resolve) => setTimeout(resolve, event.type === "tool_start" ? 250 : 15));
-    }
-    response.end();
-  }
-  createServer((request, response) => {
-    const url = new URL(request.url, "http://localhost");
-    const reply = (status, body) => {
-      const type = status < 400 ? "application/json" : "application/problem+json";
-      response.writeHead(status, { "Content-Type": type }).end(JSON.stringify(body));
-    };
-    if (request.method === "POST" && url.pathname === "/v1/agent/chat")
-      return void chat(request, response, reply).catch(() => response.destroy());
-    request.resume();
-    if (request.method === "POST" && url.pathname === "/v1/auth/login")
-      return reply(200, answers["/v1/me"]);
-    if (request.method !== "GET")
-      return reply(503, { detail: "This is a recording, so nothing can be changed here." });
-    const answer = answers[keyOf(url.pathname, url.searchParams)];
-    if (answer === undefined) return reply(404, { detail: "This wasn't recorded." });
-    if (answer.missing) return reply(404, answer.missing);
-    if (answer.pdf)
-      return response
-        .writeHead(200, { "Content-Type": "application/pdf" })
-        .end(Buffer.from(answer.pdf, "base64"));
-    reply(200, shift(answer, days()));
+  createServer((incoming, outgoing) => {
+    const { method, url } = incoming;
+    const body = method === "GET" || method === "HEAD" ? undefined : Readable.toWeb(incoming);
+    answer(new Request(new URL(url, "http://localhost"), { method, body, duplex: "half" }))
+      .then((response) => {
+        outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+        return pipeline(response.body, outgoing);
+      })
+      .catch(() => outgoing.destroy());
   }).listen(port, "127.0.0.1", () => console.log(`Recorded demo on http://localhost:${port}`));
 }
 

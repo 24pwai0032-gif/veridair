@@ -80,3 +80,24 @@ docker compose up --build --detach --wait caddy worker
 ```
 
 A backup only restores into the TimescaleDB version it came from, which is the one named in `docker-compose.yml`. Use the same version of this repository as when you made the backup, and update afterwards.
+
+## Only show the demo, on AWS Amplify
+
+[Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html) runs the web app, but not the Python API or its database. So there it answers from the recorded demo: the simulated network, where nothing can be changed. The free Basic plan is enough. For live sensors, use a server as above.
+
+The Amplify app is connected to this repository, so a push to `main` updates its main address and a push to any other branch updates its preview. To see your own changes in the preview without a push, sign in with `aws login` and run this at the top of the repository:
+
+```bash
+aws amplifygen3 deploy --filter apps/web
+```
+
+The build settings are in `apps/web/amplify.jsonc`, but Amplify builds with the copy stored in the app. If you change the file, change the app too, with `aws amplifygen3 app edit`. The adapter stays at version 1.1.0: 1.1.1 adds a routing rule that Amplify then refuses for this site.
+
+**To set it up in another AWS account,** you need the latest [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). `RECORDED` turns the recorded answers on.
+
+```bash
+aws login
+aws amplifygen3 create --filter apps/web
+aws amplifygen3 var set RECORDED 1 --env preview --env production --app veridair
+aws amplifygen3 deploy --filter apps/web
+```
