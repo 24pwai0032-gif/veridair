@@ -5,6 +5,8 @@ import { SESSION } from "../playwright.config";
 const SENSOR = "/sensors/first";
 const PAGES = [
   "/",
+  "/login",
+  "/login?new=1",
   "/status/demo",
   "/world",
   "/overview",

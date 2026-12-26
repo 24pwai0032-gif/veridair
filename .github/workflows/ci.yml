@@ -206,7 +206,7 @@ jobs:
           for port in 8000 3000 5433 6380; do ! nc -z localhost $port || { echo "Port $port is open"; exit 1; }; done
           infra/smoke.sh https://localhost
       - if: failure()
-        run: docker ps -a; docker compose logs --tail 80; docker logs --tail 40 veridair-caddy-1
+        run: docker ps -a; sudo ss -ltnup; docker compose logs --tail 80; docker logs --tail 40 veridair-caddy-1
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: playwright-report, path: apps/web/playwright-report, retention-days: 7 }
