@@ -10,10 +10,18 @@ import type { Schemas } from "@/lib/api/client";
 import { day, number, roundUp, unitLabel } from "@/lib/format";
 import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
+import { ErrorRibbons } from "./ribbons";
+
+const NONE: Sensor[] = [];
 
 export function DriftPage() {
   const { indexCode } = useStandard();
+  const { set } = useScope();
   const sensors = useQuery(q.sensors(indexCode));
+  const calibrated = useMemo(
+    () => sensors.data?.filter((s) => s.calibration_id) ?? NONE,
+    [sensors.data],
+  );
   const events = useQuery(q.drift());
   return (
     <div className="grid gap-5">
@@ -21,19 +29,22 @@ export function DriftPage() {
         title="Drift"
         lead="Low-cost sensors age. Calibrated sensors are compared with their reference every night, and you hear about it when the error stays too high for three days."
       />
+      {(sensors.isPending || calibrated.length > 0) && (
+        <ErrorRibbons
+          sensors={calibrated}
+          onPick={(id) => set({ sensor: id })}
+          className="-mt-6 h-[300px] sm:h-[400px] lg:-mt-24 lg:h-[470px]"
+        />
+      )}
       <Panel title="Error over time">
         <Loaded query={sensors} skeleton={<Skeleton className="h-80" />}>
-          {(list) => <ErrorOverTime sensors={list.filter((s) => s.calibration_id)} />}
+          {() => <ErrorOverTime sensors={calibrated} />}
         </Loaded>
       </Panel>
       <Panel title="Alerts" flush>
         <Loaded query={events} skeleton={<Skeleton className="m-4 h-48" />}>
           {(list) => (
-            <DriftList
-              events={list}
-              checked={sensors.data?.some((s) => s.calibration_id) ?? true}
-              named
-            />
+            <DriftList events={list} checked={!sensors.data || calibrated.length > 0} named />
           )}
         </Loaded>
       </Panel>
@@ -54,7 +65,7 @@ function ErrorOverTime({ sensors }: { sensors: Sensor[] }) {
       </Empty>
     );
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <Select
         aria-label="Sensor"
         value={sensor.id}

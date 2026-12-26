@@ -57,7 +57,7 @@ test.describe("advice on the public page", () => {
     await expect(advice).toContainText("غیر سرکاری ترجمہ");
     await advice.getByRole("combobox").selectOption("school");
     await expect(advice.getByRole("listitem").first()).toBeVisible();
-    const { violations } = await new AxeBuilder({ page }).exclude(".maplibregl-map").analyze();
+    const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join("\n")}`)).toEqual([]);
   });
 });

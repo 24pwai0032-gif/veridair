@@ -27,6 +27,18 @@ export function Question({ text }: { text: string }) {
   );
 }
 
+/** Browsers like to end a line in the middle of a date, at one of its hyphens. */
+const unbroken = (text: string) =>
+  text.split(/(\d{4}-\d\d-\d\d)/).map((part, i) =>
+    i % 2 ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 export function Answer({
   text,
   steps,
@@ -55,11 +67,11 @@ export function Answer({
             block.kind === "list" ? (
               <ul key={i} className="grid list-disc gap-1 pl-5">
                 {block.items.map((item, j) => (
-                  <li key={j}>{item}</li>
+                  <li key={j}>{unbroken(item)}</li>
                 ))}
               </ul>
             ) : (
-              <p key={i}>{block.text}</p>
+              <p key={i}>{unbroken(block.text)}</p>
             ),
           )}
         </div>
@@ -114,7 +126,7 @@ function Steps({ steps }: { steps: Live["steps"] }) {
         ))}
       </ul>
       {shown?.display && (
-        <div className="glass min-w-0 rounded-md px-3 py-2">
+        <div className="min-w-0 rounded-sm border px-3 py-2">
           <StepDisplay display={shown.display} />
         </div>
       )}

@@ -39,3 +39,16 @@ export function stack(boxes: Box[], order: number[]): number[] {
   });
   return out;
 }
+
+/**
+ * How long the line under a raised label is. It ends at the label's column, or at the next label on
+ * the way. `low` is where the label went, `y` the top of its column, `lean` how far aside that is.
+ */
+export function tether<T extends Box & { low: number; lean?: number }>(label: T, all: T[]): number {
+  const column = label.x + (label.lean ?? 0);
+  const below = all.filter(
+    (o) => o.low > label.low + 1 && Math.abs(o.x - column) < o.width / 2 + 2,
+  );
+  const line = Math.min(label.y, ...below.map((o) => o.low - o.height)) - label.low;
+  return line > 8 ? line : 0;
+}

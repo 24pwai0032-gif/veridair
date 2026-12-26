@@ -23,6 +23,7 @@ import { day, percent, POLLUTANTS, score } from "@/lib/format";
 import { useJob } from "@/lib/jobs";
 import { q, type ClassifierRun, type Sensor } from "@/lib/queries";
 import { useCanEdit } from "@/lib/session";
+import { Towers } from "./towers";
 
 type Report = ClassifierRun["result"]["reports"][string];
 const MODELS = ["K-NN", "LightGBM"];
@@ -34,12 +35,30 @@ export function ClassifierPage() {
   const sensors = useQuery(q.sensors(indexCode));
   const canEdit = useCanEdit();
   const [chosen, setChosen] = useState<string | null>(null);
+  const run = runs.data?.find((r) => r.id === chosen) ?? runs.data?.[0];
+  const compared = useMemo(
+    () =>
+      MODELS.flatMap((name) => {
+        const report = run?.result.reports[name];
+        return report ? [{ name, report }] : [];
+      }),
+    [run],
+  );
   return (
     <div className="grid gap-5">
       <PageHeader
         title="Classifier lab"
         lead="Predict low, medium or high pollution from low-cost signals alone. K-nearest neighbours, the course method, runs beside LightGBM on the same later test period."
       />
+      {(runs.isPending || compared.length > 0) && (
+        <div className="relative -mt-4 h-[320px] sm:h-[400px] lg:-mt-28 lg:h-[500px]">
+          {compared.length > 0 && <Towers reports={compared} className="h-full" />}
+          <p className="halo pointer-events-none absolute bottom-24 left-0 hidden max-w-56 text-sm lg:block">
+            Each row of bars is what the air really was, each column what the model said. The blue
+            bars are right answers, the orange ones mistakes.
+          </p>
+        </div>
+      )}
       {canEdit && (
         <Loaded query={sensors} skeleton={<Skeleton className="h-56" />}>
           {(list) => <Setup sensors={list} onDone={setChosen} />}
@@ -47,7 +66,6 @@ export function ClassifierPage() {
       )}
       <Loaded query={runs} skeleton={<Skeleton className="h-96" />}>
         {(list) => {
-          const run = list.find((r) => r.id === chosen) ?? list[0];
           if (!run)
             return (
               <Panel>
@@ -174,7 +192,7 @@ function Setup({ sensors, onDone }: { sensors: Sensor[]; onDone: (run: string) =
             <option value="tertile">Equal thirds of training hours</option>
           </Select>
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-3">
           <Field label="Tune from">
             <Input type="date" name="val" required defaultValue={newest ? back(48) : undefined} />
           </Field>

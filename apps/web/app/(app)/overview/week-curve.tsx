@@ -34,8 +34,8 @@ export function WeekCurve({ days, name }: { days: Schemas["DayCategory"][]; name
                 <CategoryMark category={category} size={10} />
                 <span className="sr-only">{category?.label ?? "No category"}, </span>
                 <span className={newest ? "" : "text-muted"}>
-                  <span className="md:hidden">{weekday(d.day).slice(0, 3)}</span>
-                  <span className="hidden md:inline">{weekday(d.day)}</span>
+                  <span className="lg:hidden">{weekday(d.day).slice(0, 3)}</span>
+                  <span className="hidden lg:inline">{weekday(d.day)}</span>
                 </span>
               </span>
             </li>
@@ -51,12 +51,17 @@ export function WeekCurve({ days, name }: { days: Schemas["DayCategory"][]; name
               <stop offset={endX / W} stopColor="var(--glow)" />
               <stop offset="1" stopColor="var(--glow)" stopOpacity="0" />
             </linearGradient>
+            <linearGradient id="week-air" x2="0" y2="1">
+              <stop offset="0.1" stopColor="var(--glow)" stopOpacity="0.26" />
+              <stop offset="1" stopColor="var(--glow)" stopOpacity="0" />
+            </linearGradient>
           </defs>
+          <path d={`${line}V${H}H0Z`} fill="url(#week-air)" />
           <path
             d={line}
             fill="none"
             stroke="url(#week-line)"
-            strokeWidth="2"
+            strokeWidth="2.5"
             vectorEffect="non-scaling-stroke"
           />
           <line

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Answer, Question } from "@/components/agent/answer";
-import { Icon } from "@/components/ui/icons";
+import { Icon, type IconName } from "@/components/ui/icons";
 import {
   Button,
   ConfirmDelete,
@@ -14,6 +14,7 @@ import {
   PageHeader,
   Skeleton,
 } from "@/components/ui/primitives";
+import { Tilt } from "@/components/ui/tilt";
 import { toastError } from "@/components/ui/toast";
 import { api, unwrap } from "@/lib/api/client";
 import { useChat, type Message } from "@/lib/chat";
@@ -23,16 +24,19 @@ import SUGGESTED from "@/lib/questions.json";
 import { useScope } from "@/lib/scope";
 
 const EXAMPLE = "Campus PM-01";
+/** What each question of questions.json is about. */
+const ABOUT: IconName[] = ["drift", "compliance", "calibration", "sensors", "info"];
 
 /** Questions about one sensor name a calibrated one of this network, or any if there is none. */
-function suggestionsFor(sensors: Sensor[] = []): string[] {
+function suggestionsFor(sensors: Sensor[] = []) {
   const names = [...sensors]
     .sort((a, b) => Number(Boolean(b.calibration_id)) - Number(Boolean(a.calibration_id)))
     .map((s) => s.name);
   const name = names.includes(EXAMPLE) ? EXAMPLE : names[0];
-  return SUGGESTED.flatMap((question) =>
-    name ? [question.replace(EXAMPLE, name)] : question.includes(EXAMPLE) ? [] : [question],
-  );
+  return SUGGESTED.flatMap((text, i) => {
+    const question = name ? text.replace(EXAMPLE, name) : text;
+    return question.includes(EXAMPLE) && !name ? [] : [{ question, icon: ABOUT[i] ?? "agent" }];
+  });
 }
 
 export function AgentPage() {
@@ -66,7 +70,7 @@ export function AgentPage() {
         {threadId && saved.isPending && !live && <Skeleton className="h-40" />}
         <Conversation messages={messages} />
         {live && (
-          <section ref={end} className="scroll-mt-32" aria-label="Your question">
+          <section ref={end} className={cx(TURN, "scroll-mt-32")} aria-label="Your question">
             <Question text={live.question} />
             <Answer {...live} />
           </section>
@@ -84,17 +88,25 @@ export function AgentPage() {
         />
         {fresh && (
           <div>
-            <h2 className="px-1 text-sm font-medium">You could ask</h2>
-            <ul className="glass mt-2 divide-y overflow-hidden rounded-md">
-              {suggestions.map((question) => (
-                <li key={question}>
-                  <button
-                    type="button"
-                    onClick={() => void ask(question)}
-                    className="hover:bg-surface-2 flex min-h-12 w-full items-center justify-between gap-3 px-5 py-2 text-left"
-                  >
-                    {question} <Icon name="arrow" size={16} className="text-muted" />
-                  </button>
+            <h2 className="halo px-1 text-base font-medium">You could ask</h2>
+            <ul className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-6 xl:*:col-span-2 xl:*:nth-[n+4]:col-span-3">
+              {suggestions.map(({ question, icon }) => (
+                <li key={question} className="grid">
+                  <Tilt className="glass group grid rounded-md">
+                    <button
+                      type="button"
+                      onClick={() => void ask(question)}
+                      className="relative z-1 grid grid-cols-[1fr_auto] items-end gap-x-3 gap-y-5 rounded-md p-5 text-left sm:min-h-40"
+                    >
+                      <Icon name={icon} size={26} className="text-link col-span-full self-start" />
+                      <span className="text-base leading-snug text-balance">{question}</span>
+                      <Icon
+                        name="arrow"
+                        size={18}
+                        className="mb-1 transition-transform duration-200 group-hover:translate-x-1"
+                      />
+                    </button>
+                  </Tilt>
                 </li>
               ))}
             </ul>
@@ -106,6 +118,9 @@ export function AgentPage() {
   );
 }
 
+/** A question with its answer. */
+const TURN = "glass min-w-0 rounded-md p-4 md:p-6";
+
 function Conversation({ messages }: { messages: Message[] }) {
   const turns: { question: Message; answer?: Message }[] = [];
   for (const message of messages) {
@@ -113,7 +128,7 @@ function Conversation({ messages }: { messages: Message[] }) {
     else if (turns.length) turns.at(-1)!.answer = message;
   }
   return turns.map(({ question, answer }) => (
-    <section key={question.id} className="border-b pb-6" aria-label="Earlier question">
+    <section key={question.id} className={TURN} aria-label="Earlier question">
       <Question text={question.text} />
       {answer ? (
         <Answer {...answer} />

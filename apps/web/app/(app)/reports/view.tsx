@@ -23,7 +23,8 @@ import { dateTime } from "@/lib/format";
 import { useJob } from "@/lib/jobs";
 import { q, type Report } from "@/lib/queries";
 import { LANGUAGES, months, periodName, type Language } from "@/lib/reports";
-import { useCanEdit } from "@/lib/session";
+import { useCanEdit, useSession } from "@/lib/session";
+import { Booklet } from "./booklet";
 
 const getFile = (id: string) =>
   unwrap(
@@ -43,25 +44,26 @@ export function ReportsPage() {
         title="Reports"
         lead="A PDF with the days over the limit, drift, calibration and missing data. Last month’s is made on the 1st."
       />
-      <div className="grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
         {canEdit && <NewReport onReady={setReading} />}
-        <Panel title="Finished reports" flush>
-          <Loaded query={reports} skeleton={<Skeleton className="m-4 h-32" />}>
+        <section>
+          <h2 className="halo text-base font-medium">Finished reports</h2>
+          <Loaded query={reports} skeleton={<Skeleton className="mt-6 h-64" />}>
             {(rows) =>
               rows.length ? (
-                <List rows={rows} canEdit={canEdit} onRead={setReading} />
+                <Shelf rows={rows} canEdit={canEdit} onRead={setReading} />
               ) : (
-                <div className="px-5">
+                <Panel className="mt-3">
                   <Empty title="No reports yet">
                     {canEdit
                       ? "Choose a month and a language to make the first one."
                       : "Someone who can edit this network can make one."}
                   </Empty>
-                </div>
+                </Panel>
               )
             }
           </Loaded>
-        </Panel>
+        </section>
       </div>
       <Reader report={reading} onClose={() => setReading(null)} />
     </div>
@@ -70,6 +72,7 @@ export function ReportsPage() {
 
 function NewReport({ onReady }: { onReady: (report: Report) => void }) {
   const client = useQueryClient();
+  const { workspace } = useSession();
   const options = useMemo(() => months(), []);
   const [month, setMonth] = useState(1);
   const [language, setLanguage] = useState<Language>("en");
@@ -97,6 +100,13 @@ function NewReport({ onReady }: { onReady: (report: Report) => void }) {
     (jobId !== null && !error && !["succeeded", "failed"].includes(job?.status ?? ""));
   return (
     <Panel title="New report">
+      <Booklet
+        start={options[month]!.start}
+        language={language}
+        network={workspace?.name ?? ""}
+        done={jobId === null || error ? 0 : job?.status === "succeeded" ? 1 : (job?.progress ?? 0)}
+        className="mx-auto mt-2 mb-8 w-36"
+      />
       <form
         className="grid gap-4"
         onSubmit={(event) => {
@@ -137,7 +147,8 @@ function NewReport({ onReady }: { onReady: (report: Report) => void }) {
   );
 }
 
-function List({
+/** The finished reports as books on a glass ledge. */
+function Shelf({
   rows,
   canEdit,
   onRead,
@@ -147,6 +158,7 @@ function List({
   onRead: (report: Report) => void;
 }) {
   const client = useQueryClient();
+  const { workspace } = useSession();
   const remove = useMutation({
     mutationFn: (id: string) =>
       unwrap(api.DELETE("/v1/reports/{report_id}", { params: { path: { report_id: id } } })),
@@ -156,29 +168,39 @@ function List({
   const [doomed, setDoomed] = useState<Report | null>(null);
   return (
     <>
-      <ul className="divide-y">
+      <ul className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(230px,100%),1fr))] gap-y-10 overflow-x-clip">
         {rows.map((r) => (
-          <li key={r.id} className="flex items-center gap-2 px-5 py-2.5">
-            <div className="min-w-0 flex-1">
-              <button
-                type="button"
-                onClick={() => onRead(r)}
-                className="text-link text-left font-medium underline-offset-2 hover:underline"
-              >
-                {periodName(r.period_start, r.period_end)}
-              </button>
-              <p className="text-muted text-xs">
-                <span lang={r.language}>{LANGUAGES[r.language]}</span>, made{" "}
-                {dateTime(r.created_at)}
-              </p>
+          <li key={r.id} className="group relative">
+            <Booklet
+              start={r.period_start}
+              language={r.language}
+              network={workspace?.name ?? ""}
+              className="mx-auto w-40"
+            />
+            <div className="ledge" />
+            <div className="flex items-start justify-center gap-1 px-3 pt-3">
+              <div className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => onRead(r)}
+                  className="halo text-left font-medium after:absolute after:inset-0"
+                >
+                  {periodName(r.period_start, r.period_end)}
+                </button>
+                <p className="halo text-xs">
+                  <span lang={r.language}>{LANGUAGES[r.language]}</span>, made{" "}
+                  {dateTime(r.created_at)}
+                </p>
+              </div>
+              {canEdit && (
+                <IconButton
+                  icon="close"
+                  label={`Delete the report for ${periodName(r.period_start, r.period_end)}`}
+                  className="relative z-1"
+                  onClick={() => setDoomed(r)}
+                />
+              )}
             </div>
-            {canEdit && (
-              <IconButton
-                icon="close"
-                label={`Delete the report for ${periodName(r.period_start, r.period_end)}`}
-                onClick={() => setDoomed(r)}
-              />
-            )}
           </li>
         ))}
       </ul>

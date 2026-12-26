@@ -1,37 +1,62 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { Theme } from "@/components/shell/theme";
+import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
+import { scene } from "@/components/world/scene";
 import { loaded, prefersStill, quiet, wake } from "@/lib/graphics";
-import { air } from "./air";
 import type { FromPainter, ToPainter } from "./painter";
+import { SKY } from "./shader";
 
-/** The sky behind every page. Its dust follows the measured air (see air.ts). */
-export function Sky({ theme }: { theme: Theme }) {
+export type SkyHandle = {
+  look: (look: { haze: number; day: number; rest: boolean }) => void;
+  /** Puts the horizon this many pixels from the top, and the evening sun beside the middle. */
+  place: (horizon: number, sun: number, glide?: boolean) => void;
+};
+
+/** The sky behind the valley. Its dust follows the measured air. */
+export function Sky({ ref }: { ref: Ref<SkyHandle> }) {
   const box = useRef<HTMLDivElement>(null);
   const send = useRef<((message: ToPainter) => void) | null>(null);
-  const day = theme === "light" ? 1 : 0;
-  const latest = useRef(day);
-  useEffect(() => {
-    latest.current = day;
-    send.current?.({ day });
-  }, [day]);
+  const latest = useRef({ haze: 0.12, day: 0, rest: true, sun: 0 });
+
+  useImperativeHandle(ref, () => {
+    const tell = (part: Partial<typeof latest.current>) => {
+      const now = latest.current;
+      const news = Object.entries(part).filter(([k, v]) => now[k as keyof typeof now] !== v);
+      if (!news.length) return;
+      Object.assign(now, part);
+      send.current?.(Object.fromEntries(news));
+    };
+    return {
+      look: tell,
+      place(horizon, sun, glide) {
+        const { style } = box.current!;
+        style.transition = glide ? "transform 1.2s ease" : "";
+        style.transform = `translateY(${(horizon - SKY.horizon * innerHeight).toFixed(1)}px)`;
+        // The sky is drawn 20 times a second, so smaller steps than this can't be seen.
+        if (Math.abs(sun - latest.current.sun) > 0.002) tell({ sun });
+      },
+    };
+  }, []);
 
   useEffect(() => {
+    const known = (software: boolean) => {
+      document.documentElement.toggleAttribute("data-software", software);
+      scene.set({ software });
+      wake();
+    };
     // Without a worker to draw in, the plain gradient behind the canvas stays.
     if (!(
       "OffscreenCanvas" in window && "transferControlToOffscreen" in HTMLCanvasElement.prototype
     ))
-      return wake();
+      return known(false);
     const end = new AbortController();
     const look = () => ({
-      haze: air.get(),
+      ...latest.current,
       width: innerWidth,
       height: innerHeight,
-      hidden: document.hidden,
+      rest: latest.current.rest || document.hidden,
     });
     const update = () => send.current?.(look());
-    const unsubscribe = air.subscribe(update);
     addEventListener("resize", update, { signal: end.signal });
     document.addEventListener("visibilitychange", update, { signal: end.signal });
 
@@ -51,9 +76,8 @@ export function Sky({ theme }: { theme: Theme }) {
         canvas.remove();
       };
       painter.onmessage = ({ data }: MessageEvent<FromPainter>) => {
-        wake();
         software = data.software;
-        document.documentElement.toggleAttribute("data-software", software);
+        known(software);
         if (data.sky === "drawn") Object.assign(canvas.style, { opacity: "1", visibility: "" });
         if (data.sky !== "lost") return;
         // The graphics driver restarted, which laptops often do when they wake up. Asking for the
@@ -62,12 +86,9 @@ export function Sky({ theme }: { theme: Theme }) {
         setTimeout(begin, wait);
         wait *= 4;
       };
-      painter.onerror = () => wake();
+      painter.onerror = () => known(false);
       const offscreen = canvas.transferControlToOffscreen();
-      painter.postMessage(
-        { ...look(), day: latest.current, canvas: offscreen, still: prefersStill() },
-        [offscreen],
-      );
+      painter.postMessage({ ...look(), canvas: offscreen, still: prefersStill() }, [offscreen]);
       send.current = (message) => {
         if (!software) return painter.postMessage(message);
         // Text of the new theme is hard to read on the old sky, so the plain one shows until then.
@@ -78,10 +99,15 @@ export function Sky({ theme }: { theme: Theme }) {
     void loaded().then(begin);
     return () => {
       end.abort();
-      unsubscribe();
       stop();
     };
   }, []);
 
-  return <div ref={box} aria-hidden data-theme={theme} className="sky fixed inset-0 -z-10" />;
+  return (
+    <div
+      ref={box}
+      className="absolute inset-x-0 top-0"
+      style={{ height: `${SKY.tall * 100}lvh` }}
+    />
+  );
 }

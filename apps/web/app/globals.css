@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "./tokens.css";
 
+/* For what stands on the page itself, and not in a panel or dialog. */
+@custom-variant alone (&:not(:is(.glass, dialog) *));
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -87,21 +90,61 @@
 /* Text that stands in front of the 3D view, where a bright column can be behind it. */
 @utility halo {
   text-shadow:
-    0 0 3px var(--bg),
-    0 0 8px var(--bg),
-    0 0 14px var(--bg);
+    0 0 2px var(--bg),
+    0 0 4px var(--bg),
+    0 0 6px var(--bg),
+    0 0 10px var(--bg),
+    0 0 14px var(--bg),
+    0 0 22px var(--bg);
+  /* Without a graphics card each layer slows down longer texts, so only labels keep them all. */
+  [data-software] &:not(span, button) {
+    text-shadow:
+      0 0 6px var(--bg),
+      0 0 14px var(--bg);
+  }
 }
 
-/* A pane of glass: a lit top edge and a soft shadow. No blur, because the sky is already soft and
-   blurring a moving picture behind every panel is slow. */
+/* A soft shade behind a label, for where a column of light passes behind it. */
+@utility shaded {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--bg) 80%, transparent),
+    transparent
+  );
+}
+
+/* Lamps that are on: they glow, but only at night. */
+[data-theme="dark"] .lit {
+  filter: drop-shadow(0 0 4px currentColor);
+}
+
+/* A pane of frosted glass in front of the valley: light runs along its upper edge, and it throws a
+   soft shadow. Behind most pages the valley rests, so its blur is worked out only once. */
 @utility glass {
+  position: relative;
   background:
-    linear-gradient(160deg, color-mix(in srgb, var(--edge) 40%, transparent), transparent 42%),
+    linear-gradient(165deg, color-mix(in srgb, var(--edge) 34%, transparent), transparent 38%),
     var(--surface);
-  border: 1px solid var(--border);
-  box-shadow:
-    inset 0 1px 0 var(--edge),
-    var(--shade);
+  box-shadow: var(--shade);
+  backdrop-filter: blur(20px) saturate(1.35);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      170deg,
+      var(--edge),
+      var(--border) 28%,
+      var(--border) 70%,
+      var(--edge)
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
 }
 
 /* For bars that content scrolls under. */
@@ -113,8 +156,8 @@
     var(--shade);
   backdrop-filter: blur(18px);
 }
-/* Blurring is slow without a graphics card, so the bars are nearly solid there. */
-[data-software] .glass-blur {
+/* Blurring is slow without a graphics card, so the glass is nearly solid there. */
+[data-software] :is(.glass, .glass-blur) {
   background: color-mix(in srgb, var(--solid) 94%, transparent);
   backdrop-filter: none;
 }
@@ -127,6 +170,82 @@
 }
 .sky[data-theme="light"] {
   background: linear-gradient(#b4cad3, #dfe8ea);
+}
+
+/* The valley is far away, so it moves less than the page that scrolls over it. */
+@keyframes drift {
+  to {
+    transform: translateY(-30lvh);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .drift {
+      animation: drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100lvh;
+    }
+  }
+}
+
+/* Goes away while the page scrolls over it. */
+@keyframes fades {
+  to {
+    visibility: hidden;
+    scale: 0.96;
+    filter: opacity(0);
+  }
+}
+@utility fades {
+  @supports (animation-timeline: scroll()) {
+    animation: fades linear both;
+    animation-timeline: scroll(root);
+    animation-range: 4lvh 34lvh;
+  }
+}
+
+/* A card that leans towards the pointer (components/ui/tilt.tsx), with a light that follows it. */
+@utility tilt {
+  transition: transform 0.4s var(--ease-out);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      26rem circle at var(--lx, 50%) var(--ly, 0%),
+      color-mix(in srgb, var(--edge) 55%, transparent),
+      transparent 70%
+    );
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover {
+      transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+      transition-duration: 0.12s;
+    }
+    &:hover::after {
+      opacity: 1;
+    }
+  }
+}
+
+/* Panels lean back until they have come up from the lower edge of the window. */
+@keyframes arrives {
+  from {
+    transform: perspective(1400px) translateY(48px) rotateX(16deg) scale(0.95);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .arrives {
+      animation: arrives var(--ease-out) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
 }
 
 @utility skeleton {
@@ -179,30 +298,96 @@
   }
 }
 
-.map-dot {
+/* The city on the Network page. Its far end and its sides melt into the valley behind the page. */
+.city .maplibregl-canvas {
+  mask:
+    linear-gradient(transparent 4%, #000 46%, #000 86%, transparent),
+    linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-composite: intersect;
+  /* Until its streets have arrived, the sites stand in the valley behind it. */
+  opacity: 0;
+  transition: opacity 900ms ease-out;
+}
+.city[data-streets] .maplibregl-canvas {
+  opacity: 1;
+}
+/* A site: a glass tube of light on a pool of its own colour. Seen from above it is only a ring.
+   --up and --flat follow the tilt of the map, --tall is the site's share of the highest value. */
+.beam {
+  --width: 20px;
+  --round: calc(var(--width) * var(--flat, 0.5));
+  display: grid;
+  justify-items: center;
+  &:is(:hover, [aria-pressed="true"]) .tube {
+    filter: brightness(1.25);
+  }
+}
+/* Labels of neighbours stack up. A raised one has a line down to its tube. */
+.beam [data-label] {
+  translate: 0 calc(-1 * var(--raise, 0px));
+  transition: translate 0.25s;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    width: 1px;
+    height: var(--line, 0);
+    background: currentColor;
+    opacity: 0.4;
+  }
+}
+.beam .tube {
   position: relative;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--dot);
-  border: 2px solid var(--solid);
-  box-shadow: 0 0 0 1.5px var(--text);
+  width: var(--width);
+  height: calc(var(--round) + 190px * var(--tall) * var(--up, 0.85));
+  margin-bottom: calc(var(--round) / -2);
+  border-radius: calc(var(--width) / 2) / calc(var(--round) / 2);
+  background: linear-gradient(
+    90deg,
+    var(--dot),
+    color-mix(in srgb, var(--dot) 26%, transparent) 32%,
+    color-mix(in srgb, var(--dot) 14%, transparent) 62%,
+    color-mix(in srgb, var(--dot) 80%, transparent)
+  );
+  transition: filter 0.2s;
+  /* The lit surface at the top, and the light on the ground. */
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    border-radius: 50%;
+    translate: -50% 0;
+  }
+  &::before {
+    top: 0;
+    width: 100%;
+    height: var(--round);
+    background: color-mix(in srgb, var(--dot) 82%, white);
+    box-shadow: 0 0 18px var(--dot);
+  }
+  &::after {
+    z-index: -1;
+    bottom: calc(var(--round) * -1.6);
+    width: calc(var(--width) * 4.2);
+    height: calc(var(--round) * 4.2);
+    background: radial-gradient(closest-side, var(--dot), transparent);
+    opacity: 0.55;
+  }
 }
-.map-dot[data-alert]::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px solid var(--danger);
-  animation: ring 1.8s var(--ease-out) infinite;
+.beam[data-alert] .tube::after {
+  background: radial-gradient(
+    closest-side,
+    var(--dot) 10%,
+    transparent 60%,
+    var(--danger) 84%,
+    transparent 88%
+  );
+  opacity: 0.9;
 }
-/* The street map lies on the glass instead of covering it. */
-.maplibregl-canvas {
-  mix-blend-mode: multiply;
-}
-[data-theme="dark"] .maplibregl-canvas {
-  mix-blend-mode: screen;
-  filter: brightness(2.2) contrast(1.2);
+.city.maplibregl-map {
+  font: inherit;
 }
 /* The long selectors win over MapLibre's own sheet, whichever loads last. */
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
@@ -214,10 +399,117 @@
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-group button + button {
   border-color: var(--border);
 }
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  font-size: 11px;
+}
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib a {
   color: var(--text);
 }
 [data-theme="dark"] .maplibregl-ctrl-icon,
 [data-theme="dark"] .maplibregl-ctrl-attrib-button {
   filter: invert(1);
+}
+
+/* A report as a thin book (app/(app)/reports/booklet.tsx). It opens when its card is pointed at.
+   --way is 1 for a book with its spine on the left and -1 for one with it on the right. */
+.book-stand {
+  position: relative;
+  perspective: 900px;
+  /* Its shadow on the ledge. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -10px;
+    height: 20px;
+    background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent);
+  }
+}
+.book {
+  --deep: 16px;
+  --turn: 32deg;
+  --open: 0deg;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  transform-style: preserve-3d;
+  transform: rotateX(-7deg) rotateY(calc(var(--way) * var(--turn)));
+  transition: transform 0.7s var(--ease-out);
+  & > * {
+    position: absolute;
+    inset: 0;
+    border-radius: 3px;
+  }
+  :is(.page, .back, .top) {
+    opacity: calc(0.1 + 0.9 * var(--done));
+  }
+  .page {
+    padding: 14% 12%;
+    background: #f7f5ef;
+    transform: translateZ(calc(var(--deep) / 2 - 1px));
+  }
+  .back {
+    background: #d8d3c7;
+    transform: translateZ(calc(var(--deep) / -2));
+  }
+  .spine {
+    inset: 0 auto 0 calc(var(--deep) / -2);
+    width: var(--deep);
+    background: linear-gradient(90deg, #0d161a, #3a4d56);
+    transform: rotateY(-90deg);
+    opacity: calc(0.35 + 0.65 * var(--done));
+    &:dir(rtl) {
+      inset: 0 calc(var(--deep) / -2) 0 auto;
+      transform: rotateY(90deg);
+    }
+  }
+  .top {
+    inset: calc(var(--deep) / -2) 0 auto;
+    height: var(--deep);
+    background: repeating-linear-gradient(#f7f5ef 0 1px, #cdc7b9 1px 2px);
+    transform: rotateX(90deg);
+  }
+  .cover {
+    overflow: hidden;
+    background: linear-gradient(150deg, var(--edge), transparent 45%), var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    transform: translateZ(calc(var(--deep) / 2)) rotateY(calc(var(--way) * var(--open)));
+    transform-origin: 0 50%;
+    transition: transform 0.7s var(--ease-out);
+    &:dir(rtl) {
+      transform-origin: 100% 50%;
+    }
+  }
+  .ink {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    clip-path: inset(calc((1 - var(--done)) * 100%) 0 0);
+    transition: clip-path 0.5s;
+  }
+  .words {
+    position: absolute;
+    inset: 9% 10% auto;
+    display: grid;
+  }
+}
+@media (hover: hover) {
+  .group:hover .book {
+    --turn: 12deg;
+    --open: -62deg;
+  }
+}
+.group:focus-within .book {
+  --turn: 12deg;
+  --open: -62deg;
+}
+/* The glass ledge the books stand on. The last one runs on to the end of the row. */
+.ledge {
+  height: 10px;
+  border-top: 1px solid var(--edge);
+  background: linear-gradient(color-mix(in srgb, var(--edge) 60%, transparent), var(--surface));
+  box-shadow: var(--shade);
+  li:last-child > & {
+    margin-right: -100vw;
+  }
 }

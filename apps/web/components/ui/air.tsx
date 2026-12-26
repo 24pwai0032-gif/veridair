@@ -91,26 +91,60 @@ export function CategoryLabel({ code }: { code: string | null | undefined }) {
 }
 
 /** A value with the range it could really be. */
-export function Reading({
-  sensor,
-  large,
-}: {
-  sensor: Pick<Sensor, "latest" | "unit">;
-  large?: boolean;
-}) {
+export function Reading({ sensor }: { sensor: Pick<Sensor, "latest" | "unit"> }) {
   const { latest, unit } = sensor;
   if (!latest) return <span className="text-muted">No readings</span>;
   return (
     <span className="whitespace-nowrap">
-      <span className={cx("num", large && "text-3xl leading-none font-light")}>
-        {number(latest.value)}
-      </span>{" "}
+      <span className="num">{number(latest.value)}</span>{" "}
       <span className="text-muted text-xs">{unitLabel(unit)}</span>
       {latest.lo != null && latest.hi != null && (
         <span className="num text-muted ml-2 text-xs">
           {number(latest.lo)}–{number(latest.hi)}
         </span>
       )}
+    </span>
+  );
+}
+
+/** The range a reading could really be in, as a line with the reading as a light on it. */
+export function RangeLine({
+  low,
+  value,
+  high,
+  className,
+}: {
+  low: number;
+  value: number;
+  high: number;
+  className?: string;
+}) {
+  const share = (value - low) / (high - low || 1);
+  return (
+    <span className={cx("block", className)}>
+      <span aria-hidden className="relative my-2 block h-px bg-current/60">
+        {[0, 100].map((at) => (
+          <span
+            key={at}
+            className="absolute -top-1.5 h-3 w-0.5 -translate-x-1/2 bg-current"
+            style={{ left: `${at}%` }}
+          />
+        ))}
+        <span
+          className="absolute top-0 size-3 -translate-1/2 rounded-full bg-current shadow-[0_0_0_5px_color-mix(in_srgb,currentColor_22%,transparent),0_0_24px_6px_color-mix(in_srgb,currentColor_40%,transparent)]"
+          style={{ left: `${Math.min(Math.max(share, 0), 1) * 100}%` }}
+        />
+      </span>
+      <span className="num flex justify-between text-sm">
+        <span>
+          <span className="sr-only">Likely between </span>
+          {number(low)}
+        </span>
+        <span>
+          <span className="sr-only">and </span>
+          {number(high)}
+        </span>
+      </span>
     </span>
   );
 }

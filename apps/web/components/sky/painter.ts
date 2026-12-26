@@ -4,9 +4,19 @@
  * belongs on the page's thread.
  */
 import { compiled, isSoftware } from "@/lib/graphics";
-import { FRAGMENT, VERTEX } from "./shader";
+import { FRAGMENT, SKY, VERTEX } from "./shader";
 
-type Look = { haze: number; day: number; width: number; height: number; hidden: boolean };
+type Look = {
+  haze: number;
+  day: number;
+  /** How far the evening sun is from the middle, in window widths. */
+  sun: number;
+  /** The size of the window. */
+  width: number;
+  height: number;
+  /** Whether the clouds stand still, because panels lie over them or nobody can see them. */
+  rest: boolean;
+};
 /** The first message brings the canvas. Later ones bring only what changed. */
 export type ToPainter = Partial<Look> & { canvas?: OffscreenCanvas; still?: boolean };
 /** What became of the sky, and whether the processor had to draw it. */
@@ -14,7 +24,8 @@ export type FromPainter = { sky: "drawn" | "impossible" | "lost"; software: bool
 
 const FRAME_MS = 50; // clouds are slow, so 20 frames a second is plenty
 const STILL_AT = 40; // the moment shown when nothing may move
-const want: Look = { haze: 0, day: 0, width: 1, height: 1, hidden: false };
+const SETTLED = 80; // frames until the dust has reached its level
+const want: Look = { haze: 0, day: 0, sun: 0, width: 1, height: 1, rest: false };
 let changed = () => {};
 
 const tell = (sky: FromPainter["sky"], software = false) =>
@@ -51,14 +62,15 @@ async function start(canvas: OffscreenCanvas, reduced: boolean) {
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
   const at = (name: string) => gl.getUniformLocation(program, name);
   const [size, time, haze, day] = [at("size"), at("time"), at("haze"), at("day")];
+  const sun = at("sun");
 
   const software = isSoftware(gl);
   const still = reduced || software;
   const shown = { haze: want.haze, day: want.day };
   const draw = (seconds: number) => {
     // Clouds have no fine detail, so a small picture stretched over the screen looks the same.
-    const width = Math.round(Math.min(still ? 320 : 560, want.width));
-    const height = Math.round((width * want.height) / want.width);
+    const width = Math.round(Math.min(still ? 320 : 720, want.width));
+    const height = Math.round((width * want.height * SKY.tall) / want.width);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -68,6 +80,7 @@ async function start(canvas: OffscreenCanvas, reduced: boolean) {
     gl.uniform1f(time, seconds);
     gl.uniform1f(haze, shown.haze);
     gl.uniform1f(day, shown.day);
+    gl.uniform1f(sun, want.sun);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
@@ -88,16 +101,21 @@ async function start(canvas: OffscreenCanvas, reduced: boolean) {
     show();
   } else {
     let timer: ReturnType<typeof setInterval> | undefined;
+    let seconds = STILL_AT;
+    let calm = 0; // frames without a change
     const step = () => {
+      if (want.rest) calm++;
+      else [calm, seconds] = [0, seconds + FRAME_MS / 1000];
       shown.haze += (want.haze - shown.haze) * 0.05;
       shown.day += (want.day - shown.day) * 0.25;
-      draw(STILL_AT + performance.now() / 1000);
+      draw(seconds);
+      if (calm < SETTLED) return;
+      clearInterval(timer);
+      timer = undefined;
     };
     changed = () => {
-      if (want.hidden) {
-        clearInterval(timer);
-        timer = undefined;
-      } else timer ??= setInterval(step, FRAME_MS);
+      calm = 0;
+      timer ??= setInterval(step, FRAME_MS);
     };
     step();
     changed();

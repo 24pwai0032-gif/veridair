@@ -4,22 +4,22 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { air, hazeOf } from "@/components/sky/air";
-import { Sky } from "@/components/sky/sky";
 import { useStandard } from "@/components/ui/air";
-import { Credits } from "@/components/ui/credits";
+import { Credits, LandCredits } from "@/components/ui/credits";
 import { Icon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
 import { cx, Dialog, Failure, IconButton, Skeleton } from "@/components/ui/primitives";
 import { toastError } from "@/components/ui/toast";
-import { q } from "@/lib/queries";
+import { scene } from "@/components/world/scene";
+import { useBareValley, usePlaces } from "@/components/world/use-places";
+import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useSession } from "@/lib/session";
 import { LiveSign } from "./live-sign";
 import { NAV } from "./nav";
 import { Palette } from "./palette";
 import { ScopeControls } from "./scope-controls";
-import { ThemeToggle, useTheme } from "./theme";
+import { ThemeToggle } from "./theme";
 
 /** Pages where a date range and a standard would change nothing. */
 const UNSCOPED = ["/agent", "/reports", "/settings"];
@@ -106,14 +106,14 @@ function WorkspaceSwitcher() {
   const sign = <LiveSign workspace={workspace.id} />;
   if (workspaces.length === 1)
     return (
-      <span className="grid min-w-0 gap-1">
+      <span className="grid max-w-60 min-w-0 gap-1 xl:shrink-0">
         <span className="truncate leading-tight font-medium">{workspace.name}</span>
         {sign}
       </span>
     );
   // The sign lies on the lower part of the menu, so both together make one large target.
   return (
-    <span className="group relative grid max-w-52 min-w-0">
+    <span className="group relative grid max-w-52 min-w-0 xl:shrink-0">
       <select
         aria-label="Workspace"
         value={workspace.id}
@@ -135,7 +135,20 @@ function WorkspaceSwitcher() {
 function DataCredits() {
   const { workspace } = useSession();
   const { data } = useQuery({ ...q.sites(), enabled: Boolean(workspace) });
-  return <Credits sites={data ?? []} className="text-muted border-t pt-4 text-xs" />;
+  return (
+    <div className="halo grid gap-1 border-t pt-4 text-xs">
+      <Credits sites={data ?? []} />
+      <LandCredits />
+    </div>
+  );
+}
+
+function DataNotice({ children, className }: { children: ReactNode; className: string }) {
+  return (
+    <p className={cx("items-center gap-2 text-xs", className)}>
+      <Icon name="info" size={14} className="text-info shrink-0" /> {children}
+    </p>
+  );
 }
 
 function Account() {
@@ -166,20 +179,24 @@ function Account() {
   );
 }
 
-/** The sky's dust follows the dustiest site, wherever you are in the app. */
-function NetworkSky() {
-  const theme = useTheme();
-  const { workspace } = useSession();
+const NONE: Sensor[] = [];
+
+/** Puts this network into the valley behind every page, in the air of its dustiest site. */
+function NetworkScene() {
   const { indexCode } = useStandard();
-  const { data } = useQuery({ ...q.sensors(indexCode), enabled: Boolean(workspace) });
+  const sensors = useQuery(q.sensors(indexCode));
+  const sites = useQuery(q.sites());
+  const places = usePlaces(sensors.data ?? NONE);
+  const known = Boolean(sensors.data && sites.data);
+  useBareValley(!known && Boolean(sensors.error || sites.error));
   const pathname = usePathname();
   useEffect(() => {
-    const dust = data?.flatMap((s) =>
-      s.pollutant === "pm25" && s.category_value != null ? [s.category_value] : [],
-    );
-    if (dust && pathname !== "/overview") air.set(hazeOf(dust.length ? Math.max(...dust) : null));
-  }, [data, pathname]);
-  return <Sky theme={theme} />;
+    if (!known) return;
+    const dust = places.flatMap((p) => p.value ?? []);
+    scene.set({ places });
+    if (pathname !== "/overview") scene.set({ dust: dust.length ? Math.max(...dust) : null });
+  }, [places, known, pathname]);
+  return null;
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -194,6 +211,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const go = useCallback((path: string) => router.push(href(path)), [router, href]);
   useShortcuts(openPalette, go);
 
+  useBareValley(Boolean(me.error && !signedOut));
+
   if (me.error && !signedOut) {
     return (
       <main className="mx-auto grid min-h-dvh max-w-md content-center p-6">
@@ -203,7 +222,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   return (
     <div className="isolate flex min-h-dvh">
-      <NetworkSky />
+      {workspace && <NetworkScene />}
       <a
         href="#main"
         className="bg-primary text-on-primary sr-only z-50 rounded-sm px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -213,7 +232,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav
         aria-label="Main"
         className={cx(
-          "glass sticky top-4 my-4 ml-4 hidden h-[calc(100dvh-2rem)] shrink-0 flex-col rounded-md p-2.5 transition-[width] duration-200 ease-out md:flex",
+          "glass sticky top-4 z-10 my-4 ml-4 hidden h-[calc(100dvh-2rem)] shrink-0 flex-col rounded-md p-2.5 transition-[width] duration-200 ease-out md:flex",
           collapsed ? "w-[60px]" : "w-48",
         )}
       >
@@ -236,8 +255,13 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col pb-18 md:pb-0">
         <header className="glass-blur sticky top-3 z-20 mx-3 mt-3 rounded-md md:top-4 md:mx-6 md:mt-4">
           <div className="flex h-13 items-center gap-2 pr-2 pl-4">
-            <div className="flex min-w-0 flex-1 items-center">
+            <div className="flex min-w-0 flex-1 items-center gap-5">
               <WorkspaceSwitcher />
+              {workspace?.data_notice && (
+                <DataNotice className="text-muted hidden xl:flex">
+                  {workspace.data_notice}
+                </DataNotice>
+              )}
             </div>
             {scoped && (
               <div className="hidden lg:block">
@@ -270,16 +294,18 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           {children}
         </main>
-        <footer className="mx-auto w-full max-w-[1440px] px-4 pb-6 md:px-6">
+        <footer className="relative z-1 mx-auto w-full max-w-[1440px] px-4 pb-6 md:px-6">
           <DataCredits />
         </footer>
-        {/* At the bottom, so its arrival doesn't push the page down. */}
+        {/* At the bottom where the header has no room, so its arrival doesn't push the page down. */}
         {workspace?.data_notice && (
           <aside
             aria-label="About this data"
-            className="glass-blur sticky bottom-20 z-10 mx-auto mb-3 flex items-center gap-2 rounded-full px-4 py-1.5 text-xs md:bottom-3"
+            className="sticky bottom-20 z-10 mx-auto mb-3 md:bottom-3 xl:hidden"
           >
-            <Icon name="info" size={14} className="text-info shrink-0" /> {workspace.data_notice}
+            <DataNotice className="glass-blur flex rounded-full px-4 py-1.5">
+              {workspace.data_notice}
+            </DataNotice>
           </aside>
         )}
       </div>

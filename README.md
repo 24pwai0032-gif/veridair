@@ -6,7 +6,7 @@
 
 Low-cost air-quality sensors are everywhere, but their readings are biased, they drift, and every country labels them differently. Veridair is a trust layer on top of them. It calibrates sensors of any brand against a reference, spots the ones going wrong, and puts readings into official categories with an honest confidence level.
 
-![The overview page: the air now, a 3D view of the network with one glass column per site, and the past week](docs/screenshots/overview.jpg)
+![The overview page: the air now, above the real valley of Peshawar in 3D with a column of light at each site, and the past week](docs/screenshots/overview.jpg)
 
 ## What it does
 
@@ -20,8 +20,8 @@ Low-cost air-quality sensors are everywhere, but their readings are biased, they
 
 | | |
 |---|---|
-| ![The landing page: scattered readings pass through a bracket and leave as one line](docs/screenshots/landing.jpg) | ![The network on a street map, in the light theme](docs/screenshots/network.jpg) |
-| ![A calibration compared with the reference](docs/screenshots/calibration.jpg) | ![Drift alerts](docs/screenshots/drift.jpg) |
+| ![The landing page: the valley in thick haze, and clear inside a frame of calibrated readings](docs/screenshots/landing.jpg) | ![The network among the city's streets in 3D, in the light theme](docs/screenshots/network.jpg) |
+| ![Calibration: every test hour in 3D, above or below the reference](docs/screenshots/calibration.jpg) | ![Drift: the error of each sensor as a ribbon, and one that broke through its limit](docs/screenshots/drift.jpg) |
 | ![An answer from the agent, with a chart](docs/screenshots/answer.jpg) | ![The public status page](docs/screenshots/status.jpg) |
 
 The pictures above show a simulated network around Peshawar, not real measurements.
@@ -30,7 +30,7 @@ The pictures above show a simulated network around Peshawar, not real measuremen
 
 ![Peshawar's overview with live readings: unhealthy air, seven sites, and a note that no official monitor checks these sensors](docs/screenshots/live.jpg)
 
-Peshawar on the evening of 23 December 2026. Data: The Urban Unit, via AirGradient, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+Peshawar on the evening of 25 December 2026. Data: The Urban Unit, via AirGradient, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 This shows real sensors, as they report. It needs [Python 3.12](https://www.python.org/downloads/), [PostgreSQL](https://www.postgresql.org/download/) 14 or newer and [Node](https://nodejs.org/) 22 or newer, but no Docker and no keys.
 

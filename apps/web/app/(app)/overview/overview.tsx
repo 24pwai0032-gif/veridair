@@ -2,9 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { air, hazeOf } from "@/components/sky/air";
-import { Valley } from "@/components/three/valley";
+import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   averageName,
   calibratable,
@@ -18,6 +16,10 @@ import {
 } from "@/components/ui/air";
 import { Age } from "@/components/ui/age";
 import { ButtonLink, Empty, Loaded, Panel, Skeleton, cx } from "@/components/ui/primitives";
+import { Tilt } from "@/components/ui/tilt";
+import { Places } from "@/components/world/places";
+import { scene } from "@/components/world/scene";
+import { usePlaces } from "@/components/world/use-places";
 import type { Schemas } from "@/lib/api/client";
 import { number, plural, POLLUTANTS, unitLabel } from "@/lib/format";
 import { q, type Sensor } from "@/lib/queries";
@@ -40,7 +42,7 @@ export function Overview() {
   const lists = useDeferredValue(network.data);
 
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5 *:relative *:z-1 *:first:z-0">
       <Loaded query={network} skeleton={<HeroSkeleton />}>
         {(list) =>
           list.length === 0 ? (
@@ -80,10 +82,13 @@ export function Overview() {
   );
 }
 
-// Tall enough for the longest category name and note, so picking another site moves nothing below.
+// It fills the window, and is tall enough for the longest category name and note. So picking another
+// site moves nothing below.
 const HERO =
-  "relative grid min-h-[928px] content-between gap-6 md:min-h-[1020px] lg:min-h-[690px] xl:min-h-[754px]";
+  "relative grid min-h-[max(860px,calc(100svh-7rem))] content-between gap-6 lg:min-h-[max(660px,calc(100svh-9.5rem))]";
 const WEEK = "min-h-34 md:min-h-45";
+// "Unhealthy for Sensitive Groups" is set smaller, so that it never pushes the page down.
+const [SHORT, LONG] = ["text-3xl xl:text-4xl", "text-2xl xl:text-3xl"];
 
 function HeroSkeleton() {
   return (
@@ -112,36 +117,23 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
   const shown = sites.find((s) => s.site.id === chosen) ?? worst;
   const sensor = shown?.worst;
   const category = sensor?.category ? categories.get(sensor.category) : undefined;
-  const dust = sensor?.pollutant === "pm25" ? sensor.category_value : null;
-  useEffect(() => air.set(hazeOf(dust)), [dust]);
+  const title = category?.label ?? "No current reading";
+  const dust = sensor?.pollutant === "pm25" ? (sensor.category_value ?? null) : null;
+  const picked = shown?.site.id ?? null;
+  useEffect(() => scene.set({ dust, picked }), [dust, picked]);
+  useEffect(() => () => scene.set({ picked: null }), []);
   const week = useRange("range=7d");
   const days = useQuery({ ...q.days(sensor?.id ?? "", week, indexCode), enabled: Boolean(sensor) });
 
-  const places = useMemo(
-    () =>
-      sites.map(({ site, worst: s, drifting }) => {
-        const look = s?.category ? categories.get(s.category) : undefined;
-        const value = s?.pollutant === "pm25" ? (s.category_value ?? null) : null;
-        return {
-          id: site.id,
-          name: site.name,
-          lat: site.lat,
-          lon: site.lon,
-          value: value == null ? null : Number(value.toFixed(1)),
-          color: look?.color ?? null,
-          alert: drifting,
-          label: `${look?.label ?? "no current category"}${drifting ? ", a sensor is drifting" : ""}`,
-        };
-      }),
-    [sites, categories],
-  );
+  const places = usePlaces(sensors);
   if (!shown) return <h1 className="py-6 text-3xl font-light">No sites yet</h1>;
   return (
     <section className={HERO}>
-      <div className="pointer-events-none relative z-1 min-h-[23rem] max-w-[26rem] pt-4 lg:min-h-0 lg:max-w-[15rem] lg:pt-8 xl:max-w-[26rem] [&_a]:pointer-events-auto">
-        <h1 className="text-3xl leading-[1.05] font-light xl:text-4xl">
-          {category?.label ?? "No current reading"}
-          <span className="text-muted mt-2 block text-lg xl:text-xl">at {shown.site.name}</span>
+      <Places places={places} picked={picked} onPick={setChosen} />
+      <div className="halo pointer-events-none relative z-1 max-w-[26rem] pt-4 lg:max-w-[19rem] lg:pt-8 xl:max-w-[26rem] [&_a]:pointer-events-auto">
+        <h1 className={cx("leading-[1.05] font-light", title.length > 20 ? LONG : SHORT)}>
+          {title}
+          <span className="mt-2 block text-lg xl:text-xl">at {shown.site.name}</span>
         </h1>
         {sensor?.category_value != null && (
           <p className="mt-5">
@@ -177,19 +169,12 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
           </p>
         )}
       </div>
-      <div className="relative h-80 md:h-96 lg:absolute lg:inset-y-0 lg:right-0 lg:left-[15rem] lg:h-[510px] xl:left-[340px]">
-        <Valley places={places} picked={shown.site.id} onPick={setChosen} />
-      </div>
-      <div className="relative">
+      <div className="glass relative z-1 rounded-md px-3 py-4 md:px-5">
         <div className={`grid ${WEEK}`}>
           <Loaded query={days} skeleton={<Skeleton />}>
             {(list) => <WeekCurve days={list.slice(-7)} name={shown.site.name} />}
           </Loaded>
         </div>
-        <p className="text-muted mt-2 text-xs">
-          Column height is the 24-hour PM2.5 average. Drag to turn the view. The dust in the sky
-          follows the site shown. Hills are decorative.
-        </p>
       </div>
     </section>
   );
@@ -221,7 +206,11 @@ const TICKS = 25;
 /** A dial of ticks, lit up to the share. It repeats the number beside it, so it stays silent. */
 function Dial({ share, tone = "text-text" }: { share: number; tone?: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 84 52" className={cx("hidden h-13 w-21 shrink-0 sm:block", tone)}>
+    <svg
+      aria-hidden
+      viewBox="0 0 84 52"
+      className={cx("hidden h-13 w-21 shrink-0 overflow-visible sm:block", tone)}
+    >
       {Array.from({ length: TICKS }, (_, i) => (
         <line
           key={i}
@@ -232,7 +221,7 @@ function Dial({ share, tone = "text-text" }: { share: number; tone?: string }) {
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
-          opacity={i / (TICKS - 1) <= share && share > 0 ? 1 : 0.22}
+          className={i / (TICKS - 1) <= share && share > 0 ? "lit" : "opacity-22"}
           transform={`rotate(${-90 + (180 * i) / (TICKS - 1)} 42 46)`}
         />
       ))}
@@ -255,7 +244,7 @@ function Figure({
   share: number;
 }) {
   return (
-    <div className="glass min-w-0 rounded-md p-4 md:p-5">
+    <Tilt className="glass min-w-0 rounded-md p-4 md:p-5">
       <dt className="text-sm">{label}</dt>
       <dd className="mt-3 flex items-end justify-between gap-2">
         <span className={cx("num text-3xl leading-none font-light whitespace-nowrap", tone)}>
@@ -264,7 +253,7 @@ function Figure({
         <Dial share={share} tone={tone} />
       </dd>
       <dd className="text-muted mt-3 line-clamp-3 text-xs">{note}</dd>
-    </div>
+    </Tilt>
   );
 }
 

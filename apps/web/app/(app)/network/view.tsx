@@ -3,9 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type DragEvent } from "react";
-import { useSites, useStandard } from "@/components/ui/air";
+import { preload } from "react-dom";
+import { STREETS } from "@/components/map/style";
+import { useStandard } from "@/components/ui/air";
 import {
   Badge,
   Button,
@@ -25,6 +26,7 @@ import {
 import { Icon } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/stepper";
 import { toast } from "@/components/ui/toast";
+import { usePlaces } from "@/components/world/use-places";
 import { api, unwrap } from "@/lib/api/client";
 import { plural } from "@/lib/format";
 import { useDataJob } from "@/lib/jobs";
@@ -35,7 +37,7 @@ import { LiveSensors } from "./live-sensors";
 
 const NetworkMap = dynamic(() => import("@/components/map/network-map"), {
   ssr: false,
-  loading: () => <Skeleton className="size-full" />,
+  loading: () => null,
 });
 
 const MAX_MB = 50;
@@ -64,34 +66,6 @@ export function NetworkPage() {
 }
 
 const NONE: Sensor[] = [];
-
-function SiteMap({ sensors }: { sensors: Sensor[] }) {
-  const sites = useSites(sensors);
-  const { categories } = useStandard();
-  const { href } = useScope();
-  const router = useRouter();
-  const points = useMemo(
-    () =>
-      sites
-        .filter(({ site }) => site.lat !== 0 || site.lon !== 0)
-        .map(({ site, worst, drifting }) => {
-          const category = worst?.category ? categories.get(worst.category) : undefined;
-          return {
-            id: worst?.id ?? "",
-            name: site.name,
-            lat: site.lat,
-            lon: site.lon,
-            color: category?.color ?? null,
-            label: `${category?.label ?? "no current category"}${drifting ? ", a sensor is drifting" : ""}`,
-            alert: drifting,
-          };
-        }),
-    [sites, categories],
-  );
-  return (
-    <NetworkMap points={points} onSelect={(id) => id && router.push(href(`/sensors/${id}`))} />
-  );
-}
 
 function Upload() {
   const { job, error, jobId, setJobId, busy } = useDataJob();
@@ -309,22 +283,65 @@ function Sites() {
   const { href } = useScope();
   const canEdit = useCanEdit();
   const [editing, setEditing] = useState<Site | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const known = usePlaces(sensors.data ?? NONE);
+  const places = useMemo(() => known.filter(({ lat, lon }) => lat !== 0 || lon !== 0), [known]);
+  const pick = (id: string) => setPicked(id === picked ? null : id);
+  const [failed, setFailed] = useState(false);
+  // While the sensors load, the map's room is kept free, so that nothing moves when it comes.
+  const mapped = !failed && (places.length > 0 || !sensors.data);
+  // The streets come from another server, so ask for them while the sensors load.
+  if (mapped) preload(STREETS, { as: "fetch", crossOrigin: "anonymous" });
   return (
-    <Panel title="Sites" flush>
-      <Loaded query={sites} skeleton={<Skeleton className="m-4 h-48" />}>
-        {(list) =>
-          list.length ? (
-            <div className="grid lg:grid-cols-[minmax(0,1fr)_380px]">
-              <div className="h-72 overflow-hidden lg:h-auto lg:min-h-[420px] lg:rounded-bl-md">
-                <SiteMap sensors={sensors.data ?? NONE} />
-              </div>
-              <ul className="divide-y lg:border-l">
+    <section className={cx("relative", mapped && "xl:-mt-40 xl:h-[700px]")}>
+      {mapped && (
+        <div className="isolate h-[400px] md:h-[460px] xl:absolute xl:inset-0 xl:-mx-4 xl:h-auto">
+          {places.length > 0 && (
+            <NetworkMap
+              places={places}
+              picked={picked}
+              onPick={pick}
+              onFail={() => setFailed(true)}
+            />
+          )}
+        </div>
+      )}
+      {mapped && places.length > 0 && (
+        <p className="halo my-3 text-xs xl:absolute xl:bottom-16 xl:left-12 xl:my-0">
+          PM2.5 in µg/m³, averaged as the standard asks.
+          {places.some((p) => p.alert) && " A red ring marks a site with a drifting sensor."}
+        </p>
+      )}
+      <Panel
+        title="Sites"
+        flush
+        action={picked && <Button onClick={() => setPicked(null)}>See the whole network</Button>}
+        className={cx(
+          mapped &&
+            "xl:absolute xl:top-28 xl:right-0 xl:max-h-[540px] xl:w-[380px] xl:overflow-y-auto",
+        )}
+      >
+        <Loaded query={sites} skeleton={<Skeleton className="m-4 h-48" />}>
+          {(list) =>
+            list.length ? (
+              <ul className="divide-y">
                 {list.map((site) => {
                   const here = sensors.data?.filter((s) => s.site_id === site.id) ?? [];
                   return (
                     <li key={site.id} className="flex items-start justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
-                        <p className="font-medium">{site.name}</p>
+                        {mapped && places.some((p) => p.id === site.id) ? (
+                          <button
+                            type="button"
+                            aria-pressed={site.id === picked}
+                            onClick={() => pick(site.id)}
+                            className="font-medium hover:underline"
+                          >
+                            {site.name}
+                          </button>
+                        ) : (
+                          <p className="font-medium">{site.name}</p>
+                        )}
                         <p className="text-muted text-xs">
                           <span className="num">
                             {site.lat.toFixed(4)}, {site.lon.toFixed(4)}
@@ -364,21 +381,21 @@ function Sites() {
                   );
                 })}
               </ul>
-            </div>
-          ) : (
-            <div className="px-5">
-              <Empty title="No sites yet">
-                Sites are created from the live sensors you add, the “site” column of your CSV, or
-                the OpenAQ stations you link.
-              </Empty>
-            </div>
-          )
-        }
-      </Loaded>
-      <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit site">
-        {editing && <EditSite site={editing} onDone={() => setEditing(null)} />}
-      </Dialog>
-    </Panel>
+            ) : (
+              <div className="px-5">
+                <Empty title="No sites yet">
+                  Sites are created from the live sensors you add, the “site” column of your CSV, or
+                  the OpenAQ stations you link.
+                </Empty>
+              </div>
+            )
+          }
+        </Loaded>
+        <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit site">
+          {editing && <EditSite site={editing} onDone={() => setEditing(null)} />}
+        </Dialog>
+      </Panel>
+    </section>
   );
 }
 

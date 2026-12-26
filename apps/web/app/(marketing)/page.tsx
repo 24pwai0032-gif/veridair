@@ -1,7 +1,8 @@
 import { AirNow } from "@/components/marketing/air-now";
+import { ClearView } from "@/components/marketing/clear-view";
 import { DemoWeek } from "@/components/marketing/demo-week";
-import { Stream } from "@/components/three/stream";
 import { ButtonLink } from "@/components/ui/primitives";
+import { Tilt } from "@/components/ui/tilt";
 import demo from "@/lib/demo-week.json";
 import { number, percent } from "@/lib/format";
 
@@ -43,16 +44,13 @@ export default function Landing() {
   return (
     <main className="flex-1">
       <section className="relative">
-        <Stream className="pointer-events-none absolute inset-x-0 top-28 h-[340px] md:top-40 md:h-[420px] lg:top-10 lg:h-[620px]" />
-        <div className="relative mx-auto flex min-h-[740px] max-w-6xl flex-col justify-between px-5 pt-6 pb-10 md:min-h-[800px] lg:min-h-[690px] lg:pt-10">
-          <div className="grid gap-6">
-            <h1 className="max-w-[12ch] text-3xl leading-[1.02] font-light md:text-4xl lg:text-5xl">
-              Verified air data, from any sensor.
-            </h1>
-            <AirNow slug={EXAMPLE} />
-          </div>
-          <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
-            <p className="max-w-[46ch] text-base">
+        <div className="relative mx-auto flex max-w-7xl flex-col justify-between gap-8 px-5 pt-4 pb-10 lg:min-h-[max(620px,calc(100svh-9rem))] lg:gap-10 lg:pt-10">
+          <h1 className="halo max-w-[10ch] text-3xl leading-[1.02] font-light sm:text-4xl lg:text-5xl">
+            Verified air data, from any sensor.
+          </h1>
+          <ClearView className="mb-24 h-[30svh] w-full lg:absolute lg:top-[17%] lg:right-5 lg:mb-0 lg:h-[46svh] lg:w-[44%]" />
+          <div className="grid max-w-[30rem] gap-6">
+            <p className="halo text-base lg:text-lg lg:leading-relaxed">
               Low-cost air sensors react to heat and humidity, and they fade with age. Veridair
               corrects them against a reference, says how sure each reading is, and warns you when
               one can’t be trusted.
@@ -61,42 +59,50 @@ export default function Landing() {
               <ButtonLink href="/login?new=1" variant="primary" className="h-12 px-6">
                 Start with your data
               </ButtonLink>
-              <ButtonLink href={`/status/${EXAMPLE}`} className="h-12 px-6">
+              <ButtonLink href={`/status/${EXAMPLE}`} className="h-12 px-6 backdrop-blur-md">
                 See a public status page
               </ButtonLink>
             </div>
+            <AirNow slug={EXAMPLE} />
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="week" className="mx-auto max-w-6xl px-5 pb-16">
+      <section aria-labelledby="week" className="arrives relative mx-auto max-w-7xl px-5 pb-16">
         <h2 id="week" className="sr-only">
           One week, before and after calibration
         </h2>
         <DemoWeek />
       </section>
 
-      <section className="mx-auto max-w-6xl px-5">
+      <section className="relative mx-auto max-w-7xl px-5">
         <div className="grid gap-5 md:grid-cols-3">
           {PROMISES.map(({ title, text, figure, meaning }) => (
-            <div key={title} className="glass flex flex-col justify-between gap-10 rounded-md p-6">
-              <p>
-                <span className="num text-2xl font-light whitespace-nowrap">{figure}</span>
-                <span className="text-muted mt-1 block">{meaning}</span>
-              </p>
-              <div>
-                <h2 className="text-lg font-medium">{title}</h2>
-                <p className="text-muted mt-2">{text}</p>
-              </div>
+            <div
+              key={title}
+              className="arrives grid grid-cols-1 md:row-span-2 md:grid-rows-subgrid"
+            >
+              <Tilt className="glass grid gap-12 rounded-md p-7 md:row-span-2 md:grid-rows-subgrid">
+                <p className="lift">
+                  <span className="num text-3xl leading-none font-light whitespace-nowrap md:text-2xl lg:text-3xl">
+                    {figure}
+                  </span>
+                  <span className="text-muted mt-2 block">{meaning}</span>
+                </p>
+                <div>
+                  <h2 className="text-xl font-light">{title}</h2>
+                  <p className="text-muted mt-2">{text}</p>
+                </div>
+              </Tilt>
             </div>
           ))}
         </div>
-        <p className="text-muted mt-3 text-xs">Examples from the simulated demo network.</p>
+        <p className="mt-3 text-xs">Examples from the simulated demo network.</p>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-16">
-        <h2 className="text-2xl font-light">From raw signal to public page</h2>
-        <ol className="glass mt-6 grid gap-y-6 rounded-md p-6 md:grid-cols-5">
+      <section className="relative mx-auto max-w-7xl px-5 py-20">
+        <h2 className="text-3xl font-light">From raw signal to public page</h2>
+        <ol className="glass arrives mt-6 grid gap-y-6 rounded-md p-6 md:grid-cols-5">
           {STEPS.map(([title, text], i) => (
             <li key={title} className="relative pl-7 md:pt-7 md:pr-5 md:pl-0">
               <span

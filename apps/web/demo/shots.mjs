@@ -60,9 +60,11 @@ for (const view of VIEWS) {
       await page.getByRole("button", { name: QUESTIONS[3], exact: true }).click();
       await page.getByText("Its highest hour was").waitFor();
     }
-    if (["overview", "network", "status"].includes(name))
-      await page.locator("[data-drawn]").waitFor({ timeout: 20_000 }); // the map or the 3D view
+    if (["landing", "login", "status", "overview", "sensor"].includes(name))
+      await page.locator(".sky [data-drawn]").waitFor({ timeout: 20_000 }); // the valley
     await page.locator('.sky canvas[style*="opacity: 1"]').waitFor({ timeout: 20_000 });
+    if (["sensors", "calibration", "drift", "compliance", "classifier", "network"].includes(name))
+      await page.locator("main [data-drawn]").waitFor({ timeout: 20_000 }); // its own 3D view
     await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(800);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

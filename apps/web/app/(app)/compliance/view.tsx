@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useDayLook } from "@/components/sensor/day-strip";
 import { CategoryMark, RangeBar, useStandard } from "@/components/ui/air";
+import { Icon } from "@/components/ui/icons";
 import {
   Badge,
   ButtonLink,
@@ -17,6 +18,7 @@ import {
 import { dateFormat, number, plural, POLLUTANTS, shortName, unitLabel } from "@/lib/format";
 import { q, type Compliance, type Standard } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
+import { Skyline } from "./skyline";
 
 type Row = Compliance["rows"][number];
 type Day = Compliance["days"][number];
@@ -51,27 +53,33 @@ export function CompliancePage() {
         )}
       </PageHeader>
       {chosen && (
-        <p className="text-muted flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <a
             href={chosen.source_url}
             target="_blank"
             rel="noreferrer"
-            className="text-text underline decoration-dotted underline-offset-2"
+            className="text-text halo underline decoration-dotted underline-offset-2"
           >
             {chosen.name}
           </a>
-          <Badge
-            tone={chosen.verified ? "success" : "warning"}
-            icon={chosen.verified ? "check" : "alert"}
-          >
+          <span className="text-text halo inline-flex items-center gap-1">
+            <Icon
+              name={chosen.verified ? "check" : "alert"}
+              size={14}
+              className={chosen.verified ? "text-success" : "text-warning"}
+            />
             {chosen.verified ? "Checked against the official source" : "Unverified standard"}
-          </Badge>
+          </span>
         </p>
       )}
       <Loaded query={compliance} skeleton={<Skeleton className="h-96" />}>
         {(data) =>
           data.rows.length ? (
             <>
+              <Skyline
+                data={data}
+                className="-mt-6 h-[300px] sm:h-[400px] lg:-mt-16 lg:h-[460px]"
+              />
               <Limits rows={data.rows} />
               <Calendar data={data} />
             </>

@@ -1,23 +1,26 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { SeriesChart } from "@/components/charts/series-chart";
 import { CalibrationCard } from "@/components/sensor/calibration-card";
 import { DayStrip } from "@/components/sensor/day-strip";
 import { DriftList } from "@/components/sensor/drift-list";
 import { Age } from "@/components/ui/age";
-import { calibratable, CategoryNow, Reading, SensorState, useStandard } from "@/components/ui/air";
 import {
-  ButtonLink,
-  Empty,
-  Failure,
-  Loaded,
-  PageHeader,
-  Panel,
-  Skeleton,
-} from "@/components/ui/primitives";
-import { ago, POLLUTANTS } from "@/lib/format";
+  calibratable,
+  CategoryNow,
+  RangeLine,
+  SensorState,
+  useSites,
+  useStandard,
+} from "@/components/ui/air";
+import { ButtonLink, Empty, Failure, Loaded, Panel, Skeleton } from "@/components/ui/primitives";
+import { Places } from "@/components/world/places";
+import { scene } from "@/components/world/scene";
+import { usePlaces } from "@/components/world/use-places";
+import { ago, number, POLLUTANTS, unitLabel } from "@/lib/format";
 import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useCanEdit } from "@/lib/session";
@@ -30,8 +33,10 @@ export function SensorDetail({ id }: { id: string }) {
       query={sensor}
       skeleton={
         <div className="grid gap-5">
-          <Skeleton className="h-14 w-72" />
-          <Skeleton className="h-16" />
+          <div className="grid content-start gap-5 pt-6 lg:min-h-[max(26rem,calc(66svh-5rem))]">
+            <Skeleton className="h-16 w-72" />
+            <Skeleton className="h-24 w-56" />
+          </div>
           <Skeleton className="h-[480px]" />
         </div>
       }
@@ -50,33 +55,21 @@ function Detail({ sensor }: { sensor: Sensor }) {
   const network = useQuery(q.sensors(useStandard().indexCode));
   const possible = calibratable(network.data)(sensor);
   const active = calibrations.data?.find((c) => c.status === "active");
-  const about = [sensor.site_name, POLLUTANTS[sensor.pollutant], sensor.vendor, sensor.model];
 
   return (
-    <div className="grid gap-5">
-      <PageHeader title={sensor.name} lead={about.filter(Boolean).join(" · ")}>
+    <div className="grid gap-5 *:relative *:z-1 *:first:z-0">
+      <Hero sensor={sensor}>
         {possible && canEdit && (
           <ButtonLink
             href={href(`/calibration?sensor=${sensor.id}`)}
             icon="calibration"
             variant={active && !sensor.drifting ? "secondary" : "primary"}
+            className="backdrop-blur-md"
           >
             {active ? "Recalibrate" : "Calibrate"}
           </ButtonLink>
         )}
-      </PageHeader>
-
-      <div className="glass flex flex-wrap items-center gap-x-10 gap-y-3 rounded-md px-5 py-4">
-        <Reading sensor={sensor} large />
-        <CategoryNow sensor={sensor} />
-        <SensorState sensor={sensor} />
-        {sensor.latest && (
-          <span className="text-muted text-xs sm:ml-auto">
-            Newest reading <Age at={sensor.latest.ts} />
-          </span>
-        )}
-        {sensor.feed && <p className="text-muted w-full text-xs">{source(sensor)}</p>}
-      </div>
+      </Hero>
 
       <Panel title={`Readings, ${range.label.toLowerCase()}`}>
         <Readings sensor={sensor} referenceId={active?.reference_sensor_id} />
@@ -114,6 +107,72 @@ function Detail({ sensor }: { sensor: Sensor }) {
         </div>
       )}
     </div>
+  );
+}
+
+const NONE: Sensor[] = [];
+
+/** The sensor's newest reading, in front of the place where it stands. Its neighbours are a click away. */
+function Hero({ sensor, children }: { sensor: Sensor; children: ReactNode }) {
+  const { indexCode } = useStandard();
+  const { href } = useScope();
+  const router = useRouter();
+  const network = useQuery(q.sensors(indexCode));
+  const sites = useSites(network.data ?? NONE);
+  const places = usePlaces(network.data ?? NONE);
+  useEffect(() => scene.set({ picked: sensor.site_id }), [sensor.site_id]);
+  useEffect(() => () => scene.set({ picked: null }), []);
+  const { latest } = sensor;
+  const about = [sensor.site_name, POLLUTANTS[sensor.pollutant], sensor.vendor, sensor.model];
+  return (
+    <section className="min-h-[calc(86svh-8rem)] pb-56 lg:min-h-[max(26rem,calc(66svh-5rem))] lg:pb-0">
+      <Places
+        places={places}
+        picked={sensor.site_id}
+        sparse
+        onPick={(site) => {
+          const there = sites.find((s) => s.site.id === site)?.worst;
+          if (there && site !== sensor.site_id) router.push(href(`/sensors/${there.id}`));
+        }}
+      />
+      <div className="pointer-events-none relative z-1 grid max-w-md justify-items-start gap-5 pt-2 md:pt-6 [&_a]:pointer-events-auto">
+        <div>
+          <h1 className="halo text-3xl leading-[1.05] font-light lg:text-4xl">{sensor.name}</h1>
+          <p className="halo mt-3 text-base">{about.filter(Boolean).join(" · ")}</p>
+        </div>
+        <div className="halo">
+          {latest ? (
+            <p>
+              <span className="num text-5xl leading-none font-extralight tracking-tight">
+                {number(latest.value)}
+              </span>
+              <span className="ml-2 text-base">{unitLabel(sensor.unit)}</span>
+              {latest.lo != null && latest.hi != null && (
+                <RangeLine
+                  low={latest.lo}
+                  value={latest.value}
+                  high={latest.hi}
+                  className="mt-3 max-w-60"
+                />
+              )}
+            </p>
+          ) : (
+            <p className="text-xl font-light">No readings yet</p>
+          )}
+        </div>
+        <div className="halo flex flex-wrap items-center gap-x-6 gap-y-2">
+          <CategoryNow sensor={sensor} />
+          <SensorState sensor={sensor} />
+          {latest && (
+            <span className="text-xs">
+              Newest reading <Age at={latest.ts} />
+            </span>
+          )}
+        </div>
+        {sensor.feed && <p className="halo text-xs">{source(sensor)}</p>}
+        {children}
+      </div>
+    </section>
   );
 }
 

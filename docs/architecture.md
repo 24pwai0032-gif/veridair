@@ -329,35 +329,33 @@ flowchart TB
   pg -->|readings| store
 ```
 
-## Draw the sky and the 3D view
+## Draw the valley and the 3D views
 
-What the browser does on Overview, and in which order. [ADR-010](adr/010-living-sky-and-3d.md) gives the reasons.
+What the browser does on a page with a 3D view of its own, such as Compliance, and in which order. [ADR-010](adr/010-living-sky-and-3d.md) and [ADR-013](adr/013-the-valley-and-data-in-3d.md) give the reasons.
 
 ```mermaid
 sequenceDiagram
   participant page as Page
   participant sky as Sky worker
-  participant gpu as Graphics driver
-  participant view as 3D view
+  participant land as Land worker
+  participant valley as Valley
+  participant view as The page's 3D view
 
   page->>page: Load, show text and numbers
   page->>sky: Canvas, theme and dust level
-  sky->>gpu: Open WebGL, compile
-  Note over sky,gpu: The slow part, off the page's thread
-  sky-->>page: First sky is drawn
-  page->>view: Places, values and colours
-  view->>gpu: Compile in the background
-  view-->>page: First frame, labels in place
+  Note over sky: Opens WebGL, the slow part,<br/>off the page's thread
+  sky-->>page: Sky is drawn. Is there a graphics card?
+  page->>land: Middle of the network
+  land-->>valley: Hills, water, lamps along the streets
+  page->>valley: Sites, values and the PM2.5 in the air
+  valley-->>page: First frame, labels in place
+  page->>view: The same data as in the page's table
+  view-->>page: Everything rises once, then rests
   alt Graphics card, and motion is welcome
-    loop While on screen
-      sky->>gpu: 20 frames a second
-      view->>gpu: Every frame
-    end
+    page->>valley: Another page: fly there
   else No graphics card, or reduced motion
     Note over sky,view: One still picture each
   end
-  page->>sky: New dust level or theme
-  page->>view: Site picked or new theme
 ```
 
 ## What's built

@@ -22,6 +22,22 @@ async function settled(page: Page, heading: string | RegExp) {
   await expect(page.locator(".skeleton")).toHaveCount(0, { timeout: 15_000 });
 }
 
+/** The valley behind every page, and the 3D view that some pages have of their own. */
+const valley = (page: Page) => page.locator(".sky [data-drawn]");
+const ownView = (page: Page) => page.locator("main [data-drawn]");
+const VIEWS = ["/sensors", "/calibration", "/drift", "/compliance", "/classifier", "/network"];
+
+/** Where the labels of a page's own 3D view stand. They move along with what they name. */
+const labels = (page: Page) =>
+  ownView(page)
+    .locator("[data-tip][style*=opacity], .beam")
+    .evaluateAll((all) =>
+      all.map((one) => {
+        const { x, y } = one.getBoundingClientRect();
+        return `${Math.round(x)}, ${Math.round(y)}`;
+      }),
+    );
+
 for (const theme of ["dark", "light"]) {
   for (const [path, heading] of PAGES) {
     test(`${path} is accessible in ${theme}`, async ({ page }) => {
@@ -38,17 +54,21 @@ for (const theme of ["dark", "light"]) {
   }
 }
 
-test.describe("at 375 px", () => {
-  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
-  for (const [path, heading] of [...PAGES, ["/", /./], ["/status/demo", /./]] as typeof PAGES) {
-    test(`${path} fits`, async ({ page }) => {
-      await page.goto(path);
-      await settled(page, heading);
+// The window shrinks while the page is open, which also finds whatever keeps its old width.
+for (const [path, heading] of [...PAGES, ["/", /./], ["/status/demo", /./]] as typeof PAGES) {
+  test(`${path} fits a laptop, a tablet and a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(path);
+    await settled(page, heading);
+    if (VIEWS.includes(path)) await ownView(page).waitFor({ timeout: 20_000 }); // for its labels
+    for (const width of [1280, 1024, 820, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(250);
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      expect(extra).toBeLessThanOrEqual(0);
-    });
-  }
-});
+      expect(extra, `at ${width} px`).toBeLessThanOrEqual(0);
+    }
+  });
+}
 
 test("every page can be reached from the keyboard", async ({ page }) => {
   await page.goto("/overview");
@@ -87,7 +107,7 @@ type Script = PerformanceEntry & { invoker: string; sourceURL: string };
 test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async ({ page }) => {
   await page.goto("/overview");
   await settled(page, /./);
-  await page.locator("[data-drawn]").waitFor({ timeout: 15_000 });
+  await valley(page).waitFor({ timeout: 15_000 });
   await page.evaluate(() => {
     const w = window as Watched;
     w.slowest = 0;
@@ -123,8 +143,11 @@ test("the app answers within 200 ms of a key or click", { tag: "@speed" }, async
     .getByRole("button", { name: /theme|light|dark/i })
     .first()
     .click();
-  await page.getByRole("link", { name: "Sensors", exact: true }).click();
-  await settled(page, "Sensors");
+  // Each click comes while the 3D view of the page before is still being made.
+  for (const name of ["Sensors", "Compliance", "Drift", "Network", "Settings"]) {
+    await page.getByRole("link", { name, exact: true }).click();
+    await settled(page, name);
+  }
   const { slowest, notes } = await page.evaluate(() => {
     const { slowest = 0, notes = [] } = window as Watched;
     return { slowest, notes };
@@ -160,7 +183,7 @@ for (const width of [375, 1280]) {
 
 test("the 3D view stays filled while the window is resized", async ({ page }) => {
   await page.goto("/overview");
-  const view = page.locator("[data-drawn]");
+  const view = valley(page);
   await view.waitFor();
   const empty = await view.evaluate(async (box) => {
     const gl = box.querySelector("canvas")!.getContext("webgl2")!;
@@ -184,7 +207,57 @@ test("the 3D view stays filled while the window is resized", async ({ page }) =>
   expect(empty).toEqual({ blank: 0, enough: true });
 });
 
-test("leaving before the 3D view is ready closes it without errors", async ({ page }) => {
+for (const [path, heading] of PAGES.filter(([path]) => VIEWS.includes(path))) {
+  test(`${path} draws its own 3D view and can be turned`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(path);
+    await settled(page, heading);
+    await ownView(page).waitFor({ timeout: 20_000 });
+    const box = (await ownView(page).boundingBox())!;
+    const [x, y] = [box.x + box.width * 0.6, box.y + box.height * 0.6];
+    let before: string[] = [];
+    const atRest = async () => {
+      const last = before;
+      before = await labels(page);
+      return before.length > 0 && `${before}` === `${last}`;
+    };
+    await expect.poll(atRest, { intervals: [500], timeout: 15_000 }).toBe(true);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 120, y, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(() => labels(page)).not.toEqual(before);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("a click on a jar opens its sensor", async ({ page }) => {
+  await page.goto("/sensors");
+  await settled(page, "Sensors");
+  await ownView(page).waitFor({ timeout: 20_000 });
+  const name = "Market PM-03";
+  const label = ownView(page).getByText(name);
+  const [view, under] = [(await ownView(page).boundingBox())!, (await label.boundingBox())!];
+  await page.waitForTimeout(2500); // until the jars have risen
+  await page.mouse.move(under.x + under.width / 2, view.y + view.height * 0.55);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+});
+
+test("a site on the map is flown to, and back", async ({ page }) => {
+  await page.goto("/network");
+  await settled(page, "Network");
+  await ownView(page).waitFor({ timeout: 20_000 });
+  const site = ownView(page).getByRole("button", { name: /^Ring road/ });
+  await site.press("Enter");
+  await expect(site).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "See the whole network" }).click();
+  await expect(site).toHaveAttribute("aria-pressed", "false");
+});
+
+test("leaving before a 3D view is ready closes it without errors", async ({ page }) => {
   type Watched = Window & { view?: WebGL2RenderingContext };
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -193,34 +266,45 @@ test("leaving before the 3D view is ready closes it without errors", async ({ pa
     const gl = WebGL2RenderingContext.prototype;
     const find = gl.getExtension as (name: string) => unknown;
     const ask = gl.getProgramParameter;
+    const link = gl.linkProgram;
     const parallel = { COMPLETION_STATUS_KHR: 0x91b1 };
-    let start = 0;
+    const starts = new Map<WebGL2RenderingContext, number>();
     gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
       return name === "KHR_parallel_shader_compile" ? parallel : find.call(this, name);
     } as typeof gl.getExtension;
+    gl.linkProgram = function (program) {
+      // The valley stays when the page changes, so watch the view inside the page.
+      if ((this.canvas as HTMLElement).closest?.("main")) (window as Watched).view = this;
+      link.call(this, program);
+    };
     gl.getProgramParameter = function (program, name) {
       if (name !== parallel.COMPLETION_STATUS_KHR) return ask.call(this, program, name);
-      (window as Watched).view = this;
-      start ||= performance.now();
-      return performance.now() - start > 1000;
+      if (!starts.has(this)) starts.set(this, performance.now());
+      return performance.now() - starts.get(this)! > 1000;
     };
   });
-  await page.goto("/overview");
+  await page.goto("/compliance");
   await page.waitForFunction(() => (window as Watched).view);
-  await page.getByRole("link", { name: "Sensors", exact: true }).click();
-  await settled(page, "Sensors");
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await settled(page, "Settings");
   await page.waitForFunction(() => (window as Watched).view!.isContextLost());
   expect(errors).toEqual([]);
 });
 
-test("the sky comes back after the graphics driver restarts", async ({ page, browser }) => {
+test("sky and valley come back after the graphics driver restarts", async ({ page, browser }) => {
   await page.goto("/overview");
   const sky = page.locator('.sky canvas[style*="opacity: 1"]');
   await sky.evaluate((canvas) => (canvas.id = "first"));
+  await valley(page).waitFor({ timeout: 15_000 });
   // Laptops often do this when they wake up. Linux can take 6 s to notice, Windows under 0.1 s.
   await (await browser.newBrowserCDPSession()).send("Browser.crashGpuProcess");
   await expect(page.locator("#first")).toHaveCount(0, { timeout: 20_000 });
   await sky.waitFor();
+  const lost = () =>
+    valley(page).evaluate((box) =>
+      box.querySelector("canvas")!.getContext("webgl2")!.isContextLost(),
+    );
+  await expect.poll(lost, { timeout: 20_000 }).toBe(false);
 });
 
 test("nothing moves when the visitor asks for reduced motion", async ({ browser }) => {
@@ -235,9 +319,10 @@ test("nothing moves when the visitor asks for reduced motion", async ({ browser 
       return ask(draw);
     };
   });
-  await page.goto("/overview");
-  await settled(page, /./);
-  await page.locator("[data-drawn]").waitFor({ timeout: 15_000 });
+  // Its jars never rest for anyone else.
+  await page.goto("/sensors");
+  await settled(page, "Sensors");
+  await ownView(page).waitFor({ timeout: 15_000 });
   await page.waitForTimeout(1000);
   const frames = () => page.evaluate(() => (window as Window & { drawn?: number }).drawn!);
   const before = await frames();
@@ -264,4 +349,18 @@ test.describe("without an account", () => {
     await expect(page.getByText("These are not real measurements")).toBeVisible();
     await expect(page.getByText("University campus").first()).toBeVisible();
   });
+});
+
+test("an unknown page says so and leads back", async ({ page }) => {
+  await page.goto("/no-such-page");
+  await expect(page.getByRole("heading", { name: "This page doesn’t exist" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to the start" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("the valley is there even when the data can't be loaded", async ({ page }) => {
+  await page.route(/\/v1\/(sensors|sites|overview)/, (route) => route.fulfill({ status: 500 }));
+  await page.goto("/overview");
+  await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 15_000 });
+  await valley(page).waitFor({ timeout: 15_000 });
 });

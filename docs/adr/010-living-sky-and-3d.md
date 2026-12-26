@@ -1,6 +1,6 @@
 # ADR-010: A living sky and 3D views instead of "scientific calm"
 
-**Status:** accepted, 2026-12-23. Replaces sections 9.1 and 9.2 of the spec, except the rules on category colours and contrast.
+**Status:** accepted, 2026-12-23. Replaces sections 9.1 and 9.2 of the spec, except the rules on category colours and contrast. Parts of it are replaced by [ADR-013](013-the-valley-and-data-in-3d.md).
 
 ## Context
 

@@ -1,8 +1,17 @@
 const PAGES: Record<string, string> = {
   AirGradient: "https://www.airgradient.com",
   OpenAQ: "https://openaq.org",
+  "Terrain Tiles": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+  OpenFreeMap: "https://openfreemap.org",
+  OpenMapTiles: "https://www.openmaptiles.org",
+  OpenStreetMap: "https://www.openstreetmap.org/copyright",
 };
-const NAMED = /(AirGradient|OpenAQ|CC BY(?:-[A-Z]{2})* \d\.\d)/;
+const NAMED = new RegExp(`(${Object.keys(PAGES).join("|")}|CC BY(?:-[A-Z]{2})* \\d\\.\\d)`);
+
+/** The valley behind the pages is made of open data, which asks for these names. */
+export const LAND =
+  "Hills: Terrain Tiles, elevation data courtesy of the U.S. Geological Survey and others. " +
+  "Streets: OpenFreeMap © OpenMapTiles, data from OpenStreetMap.";
 
 /** Single credits or licences. A site has several when its readings have more than one owner. */
 export const eachOnce = (texts: (string | null | undefined)[]) => [

@@ -1,12 +1,17 @@
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
+import { heightAt, unpack } from "../components/world/land";
+import { hazeOf, tallOf } from "../components/world/scene";
+import { type Screen, settingOf } from "../components/world/views";
 import { answer } from "../demo/recording.mjs";
 import { ApiError, parseEvents, unwrap } from "./api/client";
 import { asMessages, begin, blocks, reduce, type ChatEvent } from "./chat";
-import { eachOnce, withLinks } from "./credits";
+import { eachOnce, LAND, withLinks } from "./credits";
 import { cutOff } from "./cut-off";
 import { explainDrift } from "./drift";
 import { ago, dateFormat, day, number, plural, roundUp, score, shortName } from "./format";
-import { stack } from "./labels";
+import { stack, tether } from "./labels";
 import { newestLive } from "./live";
 import { readStatus } from "./public-status";
 import { whenMoved, type Sensor } from "./queries";
@@ -17,6 +22,8 @@ import { linePath } from "./svg";
 
 const NOW = Date.parse("2026-12-19T10:02:30Z");
 const range = (query: string) => resolveRange(new URLSearchParams(query), NOW);
+
+const SCREENS: Screen[] = ["phone", "tablet", "laptop", "wide"];
 
 describe("resolveRange", () => {
   it("rounds a range that ends now, so the same view reuses its cached answer", () => {
@@ -119,6 +126,14 @@ describe("labels in the 3D view", () => {
     expect(stack([box(100, 198), box(110, 204)], order)[0]).toBe(198);
     expect(stack([box(100, 180), box(110, 220)], order)[1]).toBe(220); // now it is clearly lower
   });
+  it("ties a raised label to its column, or to the label under it", () => {
+    const boxes = [box(100, 200), box(100, 198), box(180, 199)];
+    const lows = stack(boxes, []);
+    const placed = boxes.map((b, i) => ({ ...b, low: lows[i]! }));
+    // The first stays on its column. The second is highest: its line passes the third, down to the
+    // first. The third reaches its own column.
+    expect(placed.map((one) => tether(one, placed))).toEqual([0, 42, 38]);
+  });
 });
 
 describe("credits", () => {
@@ -138,6 +153,54 @@ describe("credits", () => {
       text: "CC BY-SA 4.0",
       page: "https://creativecommons.org/licenses/by-sa/4.0/",
     });
+  });
+});
+
+describe("the valley behind the pages", () => {
+  const file = new URL("../components/world/land/peshawar.bin", import.meta.url);
+  const land = unpack(gunzipSync(readFileSync(file)));
+  const height = (lat: number, lon: number) =>
+    heightAt(
+      land,
+      (lon - land.west) / (land.east - land.west),
+      (land.north - lat) / (land.north - land.south),
+    );
+
+  it("has the real hills of Peshawar", () => {
+    expect(height(34.008, 71.578)).toBeGreaterThan(300); // Peshawar lies about 340 m up
+    expect(height(34.008, 71.578)).toBeLessThan(400);
+    expect(land.heights.reduce((a, b) => Math.max(a, b))).toBeGreaterThan(1200); // the hills of Khyber
+    expect(land.water).toContain(1);
+    expect(land.streets.length).toBeGreaterThan(100);
+  });
+  it("names whose land it is", () => {
+    const linked = withLinks(LAND).flatMap((part) => (part.page ? [part.text] : []));
+    expect(linked).toEqual(["Terrain Tiles", "OpenFreeMap", "OpenMapTiles", "OpenStreetMap"]);
+  });
+  it("gives an unknown value a lower column than any other", () => {
+    expect(tallOf(null, 50)).toBeLessThan(tallOf(0, 50));
+    expect(tallOf(50, 50)).toBe(1);
+    expect(tallOf(5, 5)).toBeLessThan(0.2); // clean air stays low, also at the worst site
+    expect(hazeOf(null)).toBeLessThan(hazeOf(35));
+    expect(hazeOf(500)).toBe(1);
+  });
+  it("lights up the sites only where the valley is part of the page", () => {
+    const glow = (path: string) => SCREENS.map((screen) => settingOf(path, screen).view.glow);
+    for (const path of ["/sensors", "/calibration", "/network", "/agent", "/reports", "/settings"])
+      expect(glow(path), path).toEqual([0, 0, 0, 0]);
+    for (const path of ["/overview", "/sensors/1"]) expect(glow(path), path).toEqual([1, 1, 1, 1]);
+    expect(settingOf("/sensors/1", "wide")).toMatchObject({ follow: true, main: true });
+    expect(settingOf("/login", "wide").bare).toBe(true);
+  });
+  it("keeps the sites clear of the menu on a tablet", () => {
+    for (const path of ["/overview", "/sensors/1"]) {
+      const { x, room } = settingOf(path, "tablet").view;
+      expect(x - room / 2, path).toBeGreaterThan(208 / 768); // the menu on the smallest one
+      expect(x + room / 2, path).toBeLessThan(1);
+    }
+    // Pages without the menu use the whole width.
+    for (const path of ["/", "/status/demo", "/login", "/missing"])
+      expect(settingOf(path, "tablet"), path).toEqual(settingOf(path, "phone"));
   });
 });
 

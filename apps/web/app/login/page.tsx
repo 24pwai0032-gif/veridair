@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Sky } from "@/components/sky/sky";
+import { LandCredits } from "@/components/ui/credits";
 import { Logo } from "@/components/ui/logo";
 import { LoginForm } from "./form";
 
@@ -13,7 +13,6 @@ export default function LoginPage() {
       data-theme="dark"
       className="text-text isolate grid min-h-dvh content-center justify-items-center gap-6 p-4"
     >
-      <Sky theme="dark" />
       <Link href="/" className="flex items-center gap-2.5 text-base font-semibold">
         <Logo size={26} /> Veridair
       </Link>
@@ -22,6 +21,7 @@ export default function LoginPage() {
           <LoginForm />
         </Suspense>
       </div>
+      <LandCredits className="halo max-w-sm text-center text-xs" />
     </main>
   );
 }

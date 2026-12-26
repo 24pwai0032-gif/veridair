@@ -24,6 +24,21 @@ export async function compiled(gl: WebGLRenderingContext, program: WebGLProgram)
   return Boolean(gl.getProgramParameter(program, gl.LINK_STATUS));
 }
 
+/** Once the graphics card is done with what it was sent. A scene's first picture takes a moment. */
+export async function finished(gl: WebGL2RenderingContext) {
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  const late = performance.now() + 3000;
+  while (
+    fence &&
+    !gl.isContextLost() &&
+    gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED &&
+    performance.now() < late
+  )
+    await new Promise((done) => setTimeout(done, 16));
+  gl.deleteSync(fence);
+}
+
 export const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Let clicks, keys and the first paint go before heavy set-up. */

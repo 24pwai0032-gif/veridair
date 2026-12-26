@@ -106,7 +106,7 @@ export function Field({
 }) {
   const id = useId();
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 grid-cols-1 gap-1.5">
       <label htmlFor={id} className="text-xs font-medium">
         {label}
       </label>
@@ -141,7 +141,7 @@ export function Panel({
           {action}
         </header>
       )}
-      <div className={flush ? "overflow-hidden rounded-b-md" : "p-5"}>
+      <div className={flush ? "overflow-hidden rounded-b-md [&>[role=alert]]:px-5" : "p-5"}>
         <ErrorBoundary>{children}</ErrorBoundary>
       </div>
     </section>
@@ -160,8 +160,8 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 pt-2 pb-3 md:pt-6">
       <div className="min-w-0">
-        <h1 className="text-2xl leading-tight font-light md:text-3xl">{title}</h1>
-        {lead && <p className="text-muted mt-2 max-w-[62ch] text-base">{lead}</p>}
+        <h1 className="halo text-3xl leading-[1.05] font-light lg:text-4xl">{title}</h1>
+        {lead && <p className="halo mt-3 max-w-[58ch] text-base text-balance">{lead}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
@@ -192,7 +192,10 @@ export function Empty({
 
 export function Failure({ error, retry }: { error: Error; retry?: () => void }) {
   return (
-    <div role="alert" className="grid justify-items-start gap-2 py-4">
+    <div
+      role="alert"
+      className="alone:glass alone:rounded-md alone:p-5 grid justify-items-start gap-2 py-4"
+    >
       <p className="text-danger flex items-center gap-2">
         <Icon name="alert" size={16} /> {error.message}
       </p>

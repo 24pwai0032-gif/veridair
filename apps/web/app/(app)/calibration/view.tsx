@@ -25,6 +25,7 @@ import { useDataJob } from "@/lib/jobs";
 import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useCanEdit } from "@/lib/session";
+import { ErrorCloud } from "./cloud";
 
 const STAGES = ["Prepare", "Train", "Validate", "Conformalize", "Score", "Check drift"];
 
@@ -105,108 +106,113 @@ function Studio({ sensors, all }: { sensors: Sensor[]; all: Sensor[] }) {
   });
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-12">
-      <Panel title="Set up" className="lg:col-span-4">
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            start.mutate(new FormData(event.currentTarget));
-          }}
-        >
-          <Field label="Sensor">
-            <Select
-              value={sensor.id}
-              disabled={busy}
-              onChange={(event) => {
-                set({ sensor: event.target.value });
-                setChosen(null);
-                setJobId(null);
-                start.reset();
-              }}
-            >
-              {sensors.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({POLLUTANTS[s.pollutant]})
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            label="Reference"
-            hint={
-              reference && reference.site_id !== sensor.site_id
-                ? "This reference is at another site. The result is only fair if both breathe the same air."
-                : undefined
-            }
+    <>
+      {active && active.model_card.scatter.length > 1 && (
+        <ErrorCloud key={active.id} calibration={active} />
+      )}
+      <div className="grid items-start gap-5 lg:grid-cols-12">
+        <Panel title="Set up" className="lg:col-span-4">
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              start.mutate(new FormData(event.currentTarget));
+            }}
           >
-            <Select
-              value={reference?.id}
-              disabled={busy}
-              onChange={(event) => setChosen(event.target.value)}
+            <Field label="Sensor">
+              <Select
+                value={sensor.id}
+                disabled={busy}
+                onChange={(event) => {
+                  set({ sensor: event.target.value });
+                  setChosen(null);
+                  setJobId(null);
+                  start.reset();
+                }}
+              >
+                {sensors.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({POLLUTANTS[s.pollutant]})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field
+              label="Reference"
+              hint={
+                reference && reference.site_id !== sensor.site_id
+                  ? "This reference is at another site. The result is only fair if both breathe the same air."
+                  : undefined
+              }
             >
-              {references.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                  {r.site_id === sensor.site_id ? "" : ` (${r.site_name})`}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="From" hint="Optional">
-              <Input type="date" name="from" disabled={busy} />
+              <Select
+                value={reference?.id}
+                disabled={busy}
+                onChange={(event) => setChosen(event.target.value)}
+              >
+                {references.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                    {r.site_id === sensor.site_id ? "" : ` (${r.site_name})`}
+                  </option>
+                ))}
+              </Select>
             </Field>
-            <Field label="To" hint="Optional">
-              <Input type="date" name="to" disabled={busy} />
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-3">
+              <Field label="From" hint="Optional">
+                <Input type="date" name="from" disabled={busy} />
+              </Field>
+              <Field label="To" hint="Optional">
+                <Input type="date" name="to" disabled={busy} />
+              </Field>
+            </div>
+            <Field label="Range should hold the true value" hint="A higher aim gives wider ranges.">
+              <Select name="confidence" defaultValue="0.9" disabled={busy}>
+                <option value="0.8">80% of the time</option>
+                <option value="0.9">90% of the time</option>
+                <option value="0.95">95% of the time</option>
+              </Select>
             </Field>
-          </div>
-          <Field label="Range should hold the true value" hint="A higher aim gives wider ranges.">
-            <Select name="confidence" defaultValue="0.9" disabled={busy}>
-              <option value="0.8">80% of the time</option>
-              <option value="0.9">90% of the time</option>
-              <option value="0.95">95% of the time</option>
-            </Select>
-          </Field>
-          {start.error && <Failure error={start.error} />}
-          <Button
-            type="submit"
-            variant="primary"
-            icon="calibration"
-            disabled={busy || start.isPending || !canEdit || !reference}
-          >
-            {active ? "Recalibrate" : "Calibrate"}
-          </Button>
-          {!canEdit && <p className="text-muted text-xs">Ask an editor to run calibrations.</p>}
-        </form>
-      </Panel>
-
-      <div className="grid gap-5 lg:col-span-8">
-        {jobId && (
-          <Panel title="Progress">
-            <Stepper stages={STAGES} job={job} error={error} />
-          </Panel>
-        )}
-        <Panel title="Before and after">
-          <Loaded query={calibrations} skeleton={<Skeleton className="h-[440px]" />}>
-            {() =>
-              active ? (
-                <BeforeAfter key={active.id} calibration={active} />
-              ) : (
-                <Empty title={`${sensor.name} isn’t calibrated yet`}>
-                  Its accuracy against the reference appears here once a calibration finishes. It
-                  usually takes under a minute.
-                </Empty>
-              )
-            }
-          </Loaded>
+            {start.error && <Failure error={start.error} />}
+            <Button
+              type="submit"
+              variant="primary"
+              icon="calibration"
+              disabled={busy || start.isPending || !canEdit || !reference}
+            >
+              {active ? "Recalibrate" : "Calibrate"}
+            </Button>
+            {!canEdit && <p className="text-muted text-xs">Ask an editor to run calibrations.</p>}
+          </form>
         </Panel>
-        {active && (
-          <Panel title="Model card">
-            <CalibrationCard calibration={active} />
+
+        <div className="grid gap-5 lg:col-span-8">
+          {jobId && (
+            <Panel title="Progress">
+              <Stepper stages={STAGES} job={job} error={error} />
+            </Panel>
+          )}
+          <Panel title="Before and after">
+            <Loaded query={calibrations} skeleton={<Skeleton className="h-[440px]" />}>
+              {() =>
+                active ? (
+                  <BeforeAfter key={active.id} calibration={active} />
+                ) : (
+                  <Empty title={`${sensor.name} isn’t calibrated yet`}>
+                    Its accuracy against the reference appears here once a calibration finishes. It
+                    usually takes under a minute.
+                  </Empty>
+                )
+              }
+            </Loaded>
           </Panel>
-        )}
+          {active && (
+            <Panel title="Model card">
+              <CalibrationCard calibration={active} />
+            </Panel>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

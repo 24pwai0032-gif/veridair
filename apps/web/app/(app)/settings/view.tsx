@@ -1,9 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { CategoryMark } from "@/components/ui/air";
+import { Hills } from "@/components/ui/hills";
 import {
   Button,
+  cx,
   Empty,
   Failure,
   Field,
@@ -16,21 +19,28 @@ import {
 import { toast, toastError } from "@/components/ui/toast";
 import { api, unwrap, type Schemas } from "@/lib/api/client";
 import { day } from "@/lib/format";
+import { readStatus } from "@/lib/public-status";
 import { q, type Me } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 
 export function SettingsPage() {
   const { workspace } = useSession();
   return (
-    <div className="grid max-w-3xl gap-5">
-      <PageHeader title="Settings" />
+    <div className="grid gap-5">
+      <PageHeader
+        title="Settings"
+        lead="The name of your network, what the public sees, and keys."
+      />
       {!workspace ? (
-        <Skeleton className="h-64" />
+        <Skeleton className="h-64 max-w-3xl" />
       ) : workspace.role === "owner" ? (
-        <>
-          <Workspace key={workspace.id} workspace={workspace} />
-          <ApiKeys />
-        </>
+        <div className="grid items-start gap-x-14 gap-y-5 xl:grid-cols-[minmax(0,48rem)_1fr]">
+          <div className="grid gap-5">
+            <Workspace key={workspace.id} workspace={workspace} />
+            <ApiKeys />
+          </div>
+          <Preview workspace={workspace} />
+        </div>
       ) : (
         <Panel>
           <Empty title="Only owners can change settings">
@@ -120,6 +130,46 @@ function Workspace({ workspace }: { workspace: Schemas["WorkspaceOut"] }) {
         )}
       </Panel>
     </>
+  );
+}
+
+/** The public status page as visitors see it now, on a sheet of glass beside its switch. */
+function Preview({ workspace }: { workspace: Schemas["WorkspaceOut"] }) {
+  const open = workspace.public_status;
+  const status = useQuery({ ...q.publicStatus(workspace.slug), enabled: open });
+  const standards = useQuery(q.standards());
+  const read = useMemo(
+    () => status.data && standards.data && readStatus(status.data, standards.data),
+    [status.data, standards.data],
+  );
+  const category = read?.worst?.category ? read.categories.get(read.worst.category) : undefined;
+  return (
+    <a
+      href={open ? `/status/${workspace.slug}` : undefined}
+      target="_blank"
+      className="group mx-auto w-full max-w-md [perspective:1200px] max-xl:hidden"
+    >
+      <div className="glass relative [transform:rotateY(-24deg)_rotateX(7deg)] overflow-hidden rounded-md transition-transform duration-500 ease-out group-hover:[transform:rotateY(-8deg)_rotateX(3deg)]">
+        <Hills
+          month={new Date().getUTCMonth() + 1}
+          className={cx("aspect-4/5 w-full", !open && "opacity-25 grayscale")}
+        />
+        <div className={cx("absolute inset-0 grid content-start p-6", open && "text-white")}>
+          <span className="text-sm">{workspace.name}</span>
+          <span className="mt-2 text-3xl leading-none font-light text-balance">
+            {!open ? "Private" : read ? (category?.label ?? "No current readings") : ""}
+          </span>
+          {open && read?.worst && (
+            <span className="mt-3 flex items-center gap-2">
+              <CategoryMark category={category} /> at {read.worst.name}
+            </span>
+          )}
+        </div>
+      </div>
+      <span className="halo mt-6 block text-center text-sm">
+        {open ? "What visitors see now" : "Nobody outside your network sees this page"}
+      </span>
+    </a>
   );
 }
 

@@ -1,4 +1,4 @@
-import { eachOnce, withLinks } from "@/lib/credits";
+import { eachOnce, LAND, withLinks } from "@/lib/credits";
 
 type Owned = { attribution?: string | null; license?: string | null };
 
@@ -18,6 +18,15 @@ const Linked = ({ text }: { text: string }) =>
       part.text
     ),
   );
+
+/** Whose hills and streets the valley behind the pages is made of. */
+export function LandCredits({ className }: { className?: string }) {
+  return (
+    <p className={className}>
+      <Linked text={LAND} />
+    </p>
+  );
+}
 
 /** Who measured the data, on what terms, and what was changed. Open licences ask for all three. */
 export function Credits({ sites, className }: { sites: Owned[]; className?: string }) {
