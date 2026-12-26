@@ -30,12 +30,15 @@ const BASIS = {
 } as const;
 const AVERAGING: Record<string, string> = { "1h": "hourly", "8h": "8-hour", "24h": "daily" };
 
+/** The room of the bars, which is kept while they load. */
+const BARS = "-mt-6 h-[300px] sm:h-[400px] lg:-mt-16 lg:h-[460px]";
+
 const question = (standard: Standard) =>
   `How many days were over the ${shortName(standard.name)} limit at each site, and how sure is each count?`;
 
 export function CompliancePage() {
   const { range, standard, href } = useScope();
-  const { chosen } = useStandard();
+  const { chosen, pending } = useStandard();
   const compliance = useQuery(q.compliance(standard, range));
   return (
     <div className="grid gap-5">
@@ -43,17 +46,20 @@ export function CompliancePage() {
         title="Compliance"
         lead="Days over the limit at each site, with the lowest and highest count the sensors’ error ranges allow."
       >
-        {chosen && (
+        {chosen ? (
           <ButtonLink
             icon="agent"
             href={href(`/agent?ask=${encodeURIComponent(question(chosen))}`)}
           >
             Explain
           </ButtonLink>
+        ) : (
+          pending && <Skeleton className="h-9 w-26 rounded-full" />
         )}
       </PageHeader>
+      {pending && <Skeleton className="h-9 max-w-72 sm:h-4" />}
       {chosen && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <p className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:min-h-4">
           <a
             href={chosen.source_url}
             target="_blank"
@@ -72,14 +78,19 @@ export function CompliancePage() {
           </span>
         </p>
       )}
-      <Loaded query={compliance} skeleton={<Skeleton className="h-96" />}>
+      <Loaded
+        query={compliance}
+        skeleton={
+          <>
+            <div className={BARS} />
+            <Skeleton className="h-96" />
+          </>
+        }
+      >
         {(data) =>
           data.rows.length ? (
             <>
-              <Skyline
-                data={data}
-                className="-mt-6 h-[300px] sm:h-[400px] lg:-mt-16 lg:h-[460px]"
-              />
+              <Skyline data={data} className={BARS} />
               <Limits rows={data.rows} />
               <Calendar data={data} />
             </>

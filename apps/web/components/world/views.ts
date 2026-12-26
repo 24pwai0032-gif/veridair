@@ -35,7 +35,7 @@ const PAGES: Record<string, [wide: Partial<View>, slim?: Partial<View>]> = {
   ],
   "/status": [
     { turn: 0.08, horizon: 0.4, y: 0.7, glow: 1 },
-    { horizon: 0.46, y: 0.62, glow: 0.3 },
+    { horizon: 0.56, y: 0.74, glow: 0.3 },
   ],
   "/overview": [{ glow: 1 }, { horizon: 0.69, y: 0.83, glow: 1 }],
   "/network": [{ turn: 0.35, horizon: 0.36, y: 0.7, near: 1.3 }],

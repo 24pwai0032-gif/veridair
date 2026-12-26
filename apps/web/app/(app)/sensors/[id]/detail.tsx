@@ -17,7 +17,7 @@ import {
   useStandard,
 } from "@/components/ui/air";
 import { ButtonLink, Empty, Failure, Loaded, Panel, Skeleton } from "@/components/ui/primitives";
-import { Places } from "@/components/world/places";
+import { PlaceRow, Places } from "@/components/world/places";
 import { scene } from "@/components/world/scene";
 import { usePlaces } from "@/components/world/use-places";
 import { ago, number, POLLUTANTS, unitLabel } from "@/lib/format";
@@ -32,7 +32,7 @@ export function SensorDetail({ id }: { id: string }) {
     <Loaded
       query={sensor}
       skeleton={
-        <div className="grid gap-5">
+        <div className="grid min-h-lvh content-start gap-5">
           <div className="grid content-start gap-5 pt-6 lg:min-h-[max(26rem,calc(66svh-5rem))]">
             <Skeleton className="h-16 w-72" />
             <Skeleton className="h-24 w-56" />
@@ -119,23 +119,25 @@ function Hero({ sensor, children }: { sensor: Sensor; children: ReactNode }) {
   const router = useRouter();
   const network = useQuery(q.sensors(indexCode));
   const sites = useSites(network.data ?? NONE);
-  const places = usePlaces(network.data ?? NONE);
+  const labels = {
+    places: usePlaces(network.data ?? NONE),
+    picked: sensor.site_id,
+    onPick(site: string) {
+      const there = sites.find((s) => s.site.id === site)?.worst;
+      if (there && site !== sensor.site_id) router.push(href(`/sensors/${there.id}`));
+    },
+  };
   useEffect(() => scene.set({ picked: sensor.site_id }), [sensor.site_id]);
   useEffect(() => () => scene.set({ picked: null }), []);
   const { latest } = sensor;
   const about = [sensor.site_name, POLLUTANTS[sensor.pollutant], sensor.vendor, sensor.model];
   return (
-    <section className="min-h-[calc(86svh-8rem)] pb-56 lg:min-h-[max(26rem,calc(66svh-5rem))] lg:pb-0">
-      <Places
-        places={places}
-        picked={sensor.site_id}
-        sparse
-        onPick={(site) => {
-          const there = sites.find((s) => s.site.id === site)?.worst;
-          if (there && site !== sensor.site_id) router.push(href(`/sensors/${there.id}`));
-        }}
-      />
-      <div className="pointer-events-none relative z-1 grid max-w-md justify-items-start gap-5 pt-2 md:pt-6 [&_a]:pointer-events-auto">
+    <section className="relative min-h-[calc(86svh-8rem)] pb-56 lg:min-h-[max(26rem,calc(66svh-5rem))] lg:pb-0">
+      <Places {...labels} sparse />
+      <div
+        data-clear="lines"
+        className="pointer-events-none relative z-1 grid max-w-md justify-items-start gap-5 pt-2 md:pt-6 [&_a]:pointer-events-auto"
+      >
         <div>
           <h1 className="halo text-3xl leading-[1.05] font-light lg:text-4xl">{sensor.name}</h1>
           <p className="halo mt-3 text-base">{about.filter(Boolean).join(" · ")}</p>
@@ -172,6 +174,10 @@ function Hero({ sensor, children }: { sensor: Sensor; children: ReactNode }) {
         {sensor.feed && <p className="halo text-xs">{source(sensor)}</p>}
         {children}
       </div>
+      <PlaceRow
+        {...labels}
+        className="absolute max-lg:-inset-x-4 max-lg:bottom-20 max-lg:px-4 lg:top-6 lg:right-0 lg:max-w-[calc(100%-29rem)]"
+      />
     </section>
   );
 }

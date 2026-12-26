@@ -62,8 +62,11 @@ export type Look = {
 
 /** A part of the picture without dust: its middle as shares of the window, and its size in pixels. */
 export type Lens = { x: number; y: number; width: number; height: number; clear: number };
-/** The top of a column in pixels. Its label is hidden behind the page's text, and until it stands. */
-export type Tip = { id: string; x: number; y: number; hidden: boolean };
+/**
+ * The top of a column in pixels, and whether it stands yet. A column that is behind the page's text
+ * or the camera has no place in the picture. Its tip is then where the text ends.
+ */
+export type Tip = { id: string; x: number; y: number; hidden: boolean; stands: boolean };
 
 const FOV = 30;
 /** The furthest the camera stands from the middle. The land reaches 38 km. */
@@ -249,7 +252,7 @@ export type World = {
 type Hooks = {
   /** Every column's tip in pixels, for each frame. */
   onTips: (tips: Tip[], still: boolean) => void;
-  /** Where the horizon is from the top in pixels, and how far the evening sun is from the middle. */
+  /** The horizon as a share of the window's height, and how far the evening sun is from the middle. */
   onSky: (horizon: number, sun: number) => void;
   /** Where the middle of the lens is in pixels. */
   onLens: (x: number, y: number) => void;
@@ -493,7 +496,7 @@ export function createWorld(
         size.height,
       );
       camera.updateMatrixWorld();
-      onSky(horizon * windowHigh, (Math.tan(west - a) * pixels) / size.width);
+      onSky(horizon, (Math.tan(west - a) * pixels) / size.width);
 
       shared.unit.value = far * 0.0052;
       const tips = beacons.map((b, i) => {
@@ -506,7 +509,9 @@ export function createWorld(
         tip.set(spot.x, y + height, spot.z).project(camera);
         const x = ((tip.x + 1) / 2) * size.width;
         const high = ((1 - tip.y) / 2) * size.height - 12;
-        return { id: b.id, x, y: high, hidden: now.risen < 0.2 || x < now.left * size.width };
+        const free = now.left * size.width;
+        const hidden = x < free || tip.z > 1;
+        return { id: b.id, x: hidden ? free : x, y: high, hidden, stands: now.risen > 0.2 };
       });
       each.spot.needsUpdate = each.mood.needsUpdate = true;
       onTips(tips, quick);

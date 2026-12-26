@@ -31,7 +31,7 @@ test.describe("the agent", () => {
 
   test("draws a chart for a question about one sensor", async ({ page }) => {
     await page.goto("/agent");
-    await page.getByRole("button", { name: QUESTIONS[3], exact: true }).click();
+    await page.getByRole("button", { name: QUESTIONS[4], exact: true }).click();
     await expect(page.getByText(/Campus PM-01 averaged [\d.]+ µg/)).toBeVisible();
     await expect(page.locator("main canvas")).toBeVisible();
   });

@@ -19,8 +19,9 @@ export function useStandard() {
     const index =
       chosen?.kind === "index" ? chosen : all.data?.find((s) => s.code === "us_epa_2024");
     const categories = new Map(index?.categories.map((c, i) => [c.code, { ...c, rank: i }]));
-    return { chosen, index, categories, indexCode: index?.code ?? "us_epa_2024" };
-  }, [all.data, standard]);
+    const indexCode = index?.code ?? "us_epa_2024";
+    return { chosen, index, categories, indexCode, pending: all.isPending };
+  }, [all.data, all.isPending, standard]);
 }
 
 /** Tells which sensors could be calibrated: a reference has to measure the same pollutant. */

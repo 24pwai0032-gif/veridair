@@ -181,6 +181,79 @@ for (const width of [375, 1280]) {
   });
 }
 
+test("a site keeps the focus of the keyboard while the valley appears", async ({ page }) => {
+  await page.goto("/overview");
+  const site = page.locator("[data-place]").nth(2);
+  await site.focus();
+  await valley(page).waitFor({ timeout: 15_000 });
+  await expect(page.locator("[data-stands]").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(site).toHaveAttribute("aria-pressed", "true");
+});
+
+test("labels keep off the text of a page on every screen", async ({ page }) => {
+  test.slow();
+  await page.goto("/sensors");
+  const sensor = await page.locator("main a[href*='/sensors/']").first().getAttribute("href");
+  for (const path of ["/overview", "/status/demo", sensor!]) {
+    await page.goto(path);
+    await settled(page, /./);
+    await valley(page).waitFor({ timeout: 15_000 });
+    for (const [width, height] of [
+      [360, 640],
+      [390, 844],
+      [768, 1024],
+      [1280, 720],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(1500); // the camera glides
+      const over = await page.evaluate(() => {
+        const shown = document.querySelectorAll(
+          "[data-place][data-stands]:not([data-covered], [data-outside])",
+        );
+        const lines: DOMRect[] = [];
+        for (const block of document.querySelectorAll("[data-clear=lines]")) {
+          const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+          const line = document.createRange();
+          while (texts.nextNode()) {
+            line.selectNode(texts.currentNode);
+            lines.push(...line.getClientRects());
+          }
+        }
+        const over = [...shown].filter((label) => {
+          const a = label.getBoundingClientRect();
+          return lines.some(
+            (b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+          );
+        });
+        return over.map((label) => label.getAttribute("aria-label"));
+      });
+      expect(over, `${path} at ${width} px`).toEqual([]);
+    }
+  }
+});
+
+test("the sky fills a phone's window, with its address bar and without", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 788 });
+  const browser = await page.context().newCDPSession(page);
+  await page.goto("/sensors");
+  const sensor = await page.locator("main a[href*='/sensors/']").first().getAttribute("href");
+  for (const path of ["/overview", sensor!]) {
+    await page.goto(path);
+    await valley(page).waitFor({ timeout: 15_000 });
+    const top = () =>
+      page.evaluate(() => {
+        const sky = document.querySelector(".sky > * > *")!;
+        return { sky: sky.getBoundingClientRect().top, tall: sky.clientHeight };
+      });
+    const { tall } = await top();
+    // The unit lvh counts the room under the bar. The window's own height doesn't.
+    await browser.send("Emulation.setSmallViewportHeightDifferenceOverride", { difference: 56 });
+    await expect.poll(async () => (await top()).tall).toBeGreaterThan(tall);
+    await expect.poll(async () => (await top()).sky, { message: path }).toBeLessThanOrEqual(0);
+  }
+});
+
 test("the 3D view stays filled while the window is resized", async ({ page }) => {
   await page.goto("/overview");
   const view = valley(page);

@@ -24,8 +24,8 @@ import SUGGESTED from "@/lib/questions.json";
 import { useScope } from "@/lib/scope";
 
 const EXAMPLE = "Campus PM-01";
-/** What each question of questions.json is about. */
-const ABOUT: IconName[] = ["drift", "compliance", "calibration", "sensors", "info"];
+/** What each question of questions.json is about. The last two wait for the name of a sensor. */
+const ABOUT: IconName[] = ["drift", "compliance", "info", "calibration", "sensors"];
 
 /** Questions about one sensor name a calibrated one of this network, or any if there is none. */
 function suggestionsFor(sensors: Sensor[] = []) {
@@ -109,6 +109,10 @@ export function AgentPage() {
                   </Tilt>
                 </li>
               ))}
+              {sensors.isPending &&
+                SUGGESTED.slice(suggestions.length).map((question) => (
+                  <li key={question} aria-hidden className="skeleton min-h-32 sm:min-h-40" />
+                ))}
             </ul>
           </div>
         )}

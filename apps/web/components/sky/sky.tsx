@@ -8,7 +8,7 @@ import { SKY } from "./shader";
 
 export type SkyHandle = {
   look: (look: { haze: number; day: number; rest: boolean }) => void;
-  /** Puts the horizon this many pixels from the top, and the evening sun beside the middle. */
+  /** Puts the horizon at this share of the window's height, and the evening sun beside the middle. */
   place: (horizon: number, sun: number, glide?: boolean) => void;
 };
 
@@ -31,7 +31,8 @@ export function Sky({ ref }: { ref: Ref<SkyHandle> }) {
       place(horizon, sun, glide) {
         const { style } = box.current!;
         style.transition = glide ? "transform 1.2s ease" : "";
-        style.transform = `translateY(${(horizon - SKY.horizon * innerHeight).toFixed(1)}px)`;
+        // A phone's window grows when its address bar goes away, but the valley and the sky don't.
+        style.transform = `translateY(${((horizon - SKY.horizon) * 100).toFixed(2)}lvh)`;
         // The sky is drawn 20 times a second, so smaller steps than this can't be seen.
         if (Math.abs(sun - latest.current.sun) > 0.002) tell({ sun });
       },

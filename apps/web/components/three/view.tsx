@@ -23,6 +23,13 @@ function follow(parent: HTMLElement) {
   };
 }
 
+/** Stands where a 3D view or a map can't be drawn. */
+export const Missing = ({ what = "3D" }: { what?: string }) => (
+  <p className="halo max-w-72 px-4 text-center text-sm">
+    {what} can’t be shown here. The rest of the page says the same.
+  </p>
+);
+
 /**
  * A 3D view of data that the page also shows as text. Its labels are ordinary elements with a
  * `data-tip`, which follow the anchor of that name. It turns by dragging.
@@ -135,7 +142,16 @@ export function View3D<T>({
     setOver(null);
     made.current?.light?.(null);
   };
-  if (flat) return null;
+  // It keeps its room, so nothing around it moves.
+  if (flat)
+    return (
+      <div
+        style={style}
+        className={cx(className, "grid min-w-0! place-content-center opacity-100!")}
+      >
+        <Missing />
+      </div>
+    );
   return (
     <div
       ref={box}

@@ -2,14 +2,14 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { CategoryMark, RangeLine } from "@/components/ui/air";
 import { Icon } from "@/components/ui/icons";
 import { LiveBadge } from "@/components/ui/live-badge";
 import { Button, cx, Failure, Panel, Skeleton } from "@/components/ui/primitives";
 import { GlobeView } from "@/components/world/globe-view";
-import { Places } from "@/components/world/places";
-import { type Place as Column, scene, tallOf } from "@/components/world/scene";
+import { PlaceRow, Places } from "@/components/world/places";
+import { type Place as Column, scene, tallOf, useFlat } from "@/components/world/scene";
 import { PlaceSearch } from "@/components/world/search";
 import { ApiError } from "@/lib/api/client";
 import { useNow } from "@/lib/clock";
@@ -129,6 +129,7 @@ export function WorldPage() {
     [place, now, air.data],
   );
   const { columns, labels } = estimate ? { columns: estimate, labels: estimate } : measured;
+  const flat = useFlat();
 
   const lost = Boolean(unknown);
   useEffect(() => {
@@ -174,14 +175,23 @@ export function WorldPage() {
                 missing={air.error ?? null}
                 failed={known && !now}
                 retry={() => void Promise.all([air.refetch(), model.refetch()])}
-              />
+              >
+                <PlaceRow
+                  places={labels}
+                  picked={picked}
+                  onPick={pick}
+                  className="max-lg:-mx-5 max-lg:px-5 lg:absolute lg:right-5 lg:bottom-6 lg:max-w-[min(42rem,60%)]"
+                />
+              </Headline>
             )}
             {columns.length > 0 && (
               <p className="halo mt-auto max-w-[17rem] pt-6 text-xs max-lg:hidden">
                 {estimate
-                  ? "Nobody measures here, so the empty column is an estimate."
-                  : "Each column is a live sensor with its latest reading, as it comes."}{" "}
-                Drag to look around.
+                  ? `Nobody measures here, so the ${flat ? "number" : "empty column"} is an estimate.`
+                  : flat
+                    ? "Each number is the latest reading of a live sensor, as it comes."
+                    : "Each column is a live sensor with its latest reading, as it comes."}
+                {!flat && " Drag to look around."}
               </p>
             )}
           </div>
@@ -255,7 +265,7 @@ function Unknown({ error, retry }: { error: Error; retry: () => unknown }) {
       </h1>
       <p className="mt-3 text-base">
         {none ? "This link leads to no town that we know." : error.message} Search for a name, or
-        pick a city on the globe.
+        pick a city from the table.
       </p>
       {!none && (
         <Button className="mt-4" onClick={() => void retry()}>
@@ -282,6 +292,7 @@ function Headline({
   missing,
   failed,
   retry,
+  children,
 }: {
   place: Place | undefined;
   now: Judged | null;
@@ -293,6 +304,8 @@ function Headline({
   missing: Error | null;
   failed: boolean;
   retry: () => void;
+  /** What stands in the valley's room where there is no 3D. */
+  children: ReactNode;
 }) {
   const newest = Math.max(0, ...(now?.used ?? []).map((u) => Date.parse(u.sensor.measured_at)));
   const [low, high] = now ? [rough(now.low), rough(now.high)] : ["", ""];
@@ -324,7 +337,7 @@ function Headline({
                 {now ? (
                   <span className="num text-4xl leading-none font-light">{rough(now.value)}</span>
                 ) : (
-                  <Skeleton className="h-16 w-28" />
+                  <Skeleton className="mb-2.5 h-13.5 w-28" />
                 )}
                 <span>µg/m³ of fine dust</span>
               </div>
@@ -342,14 +355,16 @@ function Headline({
               {now ? (
                 <RangeLine low={Number(low)} value={now.value} high={Number(high)} />
               ) : (
-                <Skeleton className="h-9.5" />
+                <Skeleton className="h-9.25" />
               )}
             </div>
           </>
         )}
       </div>
       {/* On a small screen the valley shows between the number and what it means. */}
-      <div className="pointer-events-none! min-h-40 grow lg:hidden" />
+      <div className="pointer-events-none! grid min-h-40 grow content-center lg:contents">
+        {children}
+      </div>
       <div
         data-clear
         className="halo max-lg:dimmed grid min-h-34 max-w-88 content-end justify-items-start gap-2.5 self-start lg:mt-2 lg:content-start"

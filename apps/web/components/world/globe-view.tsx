@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { View3D } from "@/components/three/view";
 import { CategoryMark } from "@/components/ui/air";
 import { cx } from "@/components/ui/primitives";
+import { useFlat } from "@/components/world/scene";
 import { plural } from "@/lib/format";
 import { rough } from "@/lib/world/air";
 import { categoryOf } from "@/lib/world/bands";
@@ -27,6 +28,7 @@ export function GlobeView({
   beside?: boolean;
   className?: string;
 }) {
+  const flat = useFlat();
   const cities = useMemo(
     () =>
       CITIES.map((city) => ({
@@ -66,6 +68,7 @@ export function GlobeView({
           "halo -mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs",
           beside &&
             "lg:absolute lg:top-6 lg:right-full lg:mt-0 lg:w-44 lg:justify-end lg:text-right",
+          flat && "invisible",
         )}
       >
         <span className="inline-flex items-center gap-1.5">

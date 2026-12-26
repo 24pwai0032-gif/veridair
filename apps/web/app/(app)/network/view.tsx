@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { preload } from "react-dom";
 import { STREETS } from "@/components/map/style";
+import { Missing } from "@/components/three/view";
 import { useStandard } from "@/components/ui/air";
 import {
   Badge,
@@ -32,7 +33,7 @@ import { plural } from "@/lib/format";
 import { useDataJob } from "@/lib/jobs";
 import { q, type Sensor, type Site } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
-import { useCanEdit } from "@/lib/session";
+import { useCanEdit, useSession } from "@/lib/session";
 import { LiveSensors } from "./live-sensors";
 
 const NetworkMap = dynamic(() => import("@/components/map/network-map"), {
@@ -47,11 +48,13 @@ const EXAMPLE = `timestamp,sensor,value,pollutant,unit,site,lat,lon,reference,te
 `;
 
 export function NetworkPage() {
+  const { me } = useSession();
   const canEdit = useCanEdit();
   return (
     <div className="grid gap-5">
       <PageHeader title="Network" lead="Where your sensors are, and how their readings arrive." />
       <Sites />
+      {me.isPending && <Skeleton className="h-75 sm:h-51.5" />}
       {canEdit && (
         <>
           <LiveSensors />
@@ -288,26 +291,37 @@ function Sites() {
   const places = useMemo(() => known.filter(({ lat, lon }) => lat !== 0 || lon !== 0), [known]);
   const pick = (id: string) => setPicked(id === picked ? null : id);
   const [failed, setFailed] = useState(false);
-  // While the sensors load, the map's room is kept free, so that nothing moves when it comes.
-  const mapped = !failed && (places.length > 0 || !sensors.data);
+  // The map's room is kept while the sites load, and if it can't be drawn, so that nothing moves.
+  const mapped = places.length > 0 || sensors.isPending || sites.isPending;
   // The streets come from another server, so ask for them while the sensors load.
-  if (mapped) preload(STREETS, { as: "fetch", crossOrigin: "anonymous" });
+  if (mapped && !failed) preload(STREETS, { as: "fetch", crossOrigin: "anonymous" });
   return (
     <section className={cx("relative", mapped && "xl:-mt-40 xl:h-[700px]")}>
       {mapped && (
         <div className="isolate h-[400px] md:h-[460px] xl:absolute xl:inset-0 xl:-mx-4 xl:h-auto">
-          {places.length > 0 && (
-            <NetworkMap
-              places={places}
-              picked={picked}
-              onPick={pick}
-              onFail={() => setFailed(true)}
-            />
+          {failed ? (
+            <div className="grid h-full place-content-center xl:pr-96">
+              <Missing what="The map" />
+            </div>
+          ) : (
+            places.length > 0 && (
+              <NetworkMap
+                places={places}
+                picked={picked}
+                onPick={pick}
+                onFail={() => setFailed(true)}
+              />
+            )
           )}
         </div>
       )}
-      {mapped && places.length > 0 && (
-        <p className="halo my-3 text-xs xl:absolute xl:bottom-16 xl:left-12 xl:my-0">
+      {mapped && (
+        <p
+          className={cx(
+            "halo my-3 text-xs xl:absolute xl:bottom-16 xl:left-12 xl:my-0",
+            (failed || !places.length) && "invisible",
+          )}
+        >
           PM2.5 in µg/m³, averaged as the standard asks.
           {places.some((p) => p.alert) && " A red ring marks a site with a drifting sensor."}
         </p>
@@ -321,7 +335,7 @@ function Sites() {
             "xl:absolute xl:top-28 xl:right-0 xl:max-h-[540px] xl:w-[380px] xl:overflow-y-auto",
         )}
       >
-        <Loaded query={sites} skeleton={<Skeleton className="m-4 h-48" />}>
+        <Loaded query={sites} skeleton={<Skeleton className="m-4 h-95" />}>
           {(list) =>
             list.length ? (
               <ul className="divide-y">
@@ -330,7 +344,7 @@ function Sites() {
                   return (
                     <li key={site.id} className="flex items-start justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
-                        {mapped && places.some((p) => p.id === site.id) ? (
+                        {!failed && places.some((p) => p.id === site.id) ? (
                           <button
                             type="button"
                             aria-pressed={site.id === picked}
@@ -350,7 +364,7 @@ function Sites() {
                           {site.license && ` · ${site.license}`}
                           {site.attribution && ` · ${site.attribution}`}
                         </p>
-                        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                        <p className="mt-1 flex min-h-4 flex-wrap gap-x-3 gap-y-1 text-xs">
                           {here.map((s) => (
                             <Link
                               key={s.id}

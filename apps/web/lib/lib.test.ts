@@ -3,6 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { heightAt, unpack } from "../components/world/land";
 import { hazeOf, tallOf } from "../components/world/scene";
+import { SKY } from "../components/sky/shader";
 import { type Screen, settingOf } from "../components/world/views";
 import { answer } from "../demo/recording.mjs";
 import { ApiError, parseEvents, unwrap } from "./api/client";
@@ -213,6 +214,19 @@ describe("the valley behind the pages", () => {
     for (const path of ["/overview", "/sensors/1"]) expect(glow(path), path).toEqual([1, 1, 1, 1]);
     expect(settingOf("/sensors/1", "wide")).toMatchObject({ follow: true, main: true });
     expect(settingOf("/login", "wide").bare).toBe(true);
+  });
+  it("keeps the horizon where the painted sky still reaches the top of the window", () => {
+    for (const path of [
+      "/",
+      "/login",
+      "/status/demo",
+      "/world",
+      "/overview",
+      "/sensors",
+      "/sensors/1",
+    ])
+      for (const screen of SCREENS)
+        expect(settingOf(path, screen).view.horizon, path).toBeLessThanOrEqual(SKY.horizon);
   });
   it("keeps the sites clear of the menu on a tablet", () => {
     for (const path of ["/overview", "/sensors/1"]) {

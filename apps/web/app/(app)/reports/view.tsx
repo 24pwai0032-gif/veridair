@@ -37,6 +37,7 @@ const getFile = (id: string) =>
 export function ReportsPage() {
   const reports = useQuery(q.reports());
   const canEdit = useCanEdit();
+  const { me } = useSession();
   const [reading, setReading] = useState<Report | null>(null);
   return (
     <div className="grid gap-5">
@@ -45,7 +46,11 @@ export function ReportsPage() {
         lead="A PDF with the days over the limit, drift, calibration and missing data. Last month’s is made on the 1st."
       />
       <div className="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
-        {canEdit && <NewReport onReady={setReading} />}
+        {me.isPending ? (
+          <Skeleton className="h-[514px]" />
+        ) : (
+          canEdit && <NewReport onReady={setReading} />
+        )}
         <section>
           <h2 className="halo text-base font-medium">Finished reports</h2>
           <Loaded query={reports} skeleton={<Skeleton className="mt-6 h-64" />}>

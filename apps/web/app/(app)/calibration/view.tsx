@@ -25,7 +25,7 @@ import { useDataJob } from "@/lib/jobs";
 import { q, type Sensor } from "@/lib/queries";
 import { useScope } from "@/lib/scope";
 import { useCanEdit } from "@/lib/session";
-import { ErrorCloud } from "./cloud";
+import { CloudSkeleton, ErrorCloud } from "./cloud";
 
 const STAGES = ["Prepare", "Train", "Validate", "Conformalize", "Score", "Check drift"];
 
@@ -39,7 +39,15 @@ export function CalibrationPage() {
         title="Calibration"
         lead="Correct a low-cost sensor against a reference at the same site. Three models compete, the best one is kept, and it is tested on later hours it has never seen."
       />
-      <Loaded query={sensors} skeleton={<Skeleton className="h-96" />}>
+      <Loaded
+        query={sensors}
+        skeleton={
+          <>
+            <CloudSkeleton />
+            <Skeleton className="h-96" />
+          </>
+        }
+      >
         {(list) => {
           const targets = list.filter((s) => !s.is_reference && s.status !== "retired");
           const pollutants = new Set(list.filter((s) => s.is_reference).map((s) => s.pollutant));
@@ -107,9 +115,11 @@ function Studio({ sensors, all }: { sensors: Sensor[]; all: Sensor[] }) {
 
   return (
     <>
-      {active && active.model_card.scatter.length > 1 && (
-        <ErrorCloud key={active.id} calibration={active} />
-      )}
+      {active
+        ? active.model_card.scatter.length > 1 && (
+            <ErrorCloud key={active.id} calibration={active} />
+          )
+        : calibrations.isPending && sensor.calibration_id && <CloudSkeleton />}
       <div className="grid items-start gap-5 lg:grid-cols-12">
         <Panel title="Set up" className="lg:col-span-4">
           <form

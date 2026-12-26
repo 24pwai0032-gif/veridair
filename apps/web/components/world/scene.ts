@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { Spot } from "@/lib/world/geo";
 import type { Place as Town } from "@/lib/world/places";
 import type { Beacon, Lens, Tip } from "./world-scene";
@@ -57,6 +58,14 @@ export const scene = {
     scene.onFocus?.(lens);
   },
 };
+
+/** Whether 3D can't be drawn here. That is known only a moment after the page has opened. */
+export const useFlat = () =>
+  useSyncExternalStore(
+    scene.subscribe,
+    () => now.flat,
+    () => false,
+  );
 
 /** 0 is clean air. 75 µg/m³ and above fills the sky, which keeps everyday differences visible. */
 export const hazeOf = (dust: number | null) =>

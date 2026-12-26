@@ -1,7 +1,7 @@
 export const VERTEX = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 
 /** The picture is this many windows tall, with the horizon this many windows from its top. */
-export const SKY = { tall: 1.8, horizon: 0.7 };
+export const SKY = { tall: 1.85, horizon: 0.75 };
 
 /**
  * The sky over the valley, just after sunset or on a clear morning. The valley is drawn in front of
@@ -24,8 +24,8 @@ float fbm(vec2 p){
 float cloud(vec2 p){ return fbm(p + 1.3 * vec2(fbm(p * .7 + 3.1), fbm(p * .7 + 8.7))); }
 void main(){
   vec2 uv = gl_FragCoord.xy / size;
-  float wide = size.x / size.y * ${SKY.tall.toFixed(1)};
-  float above = uv.y * ${SKY.tall.toFixed(1)} - ${(SKY.tall - SKY.horizon).toFixed(1)}, up = max(above, 0.);
+  float wide = size.x / size.y * ${SKY.tall.toFixed(2)};
+  float above = uv.y * ${SKY.tall.toFixed(2)} - ${(SKY.tall - SKY.horizon).toFixed(2)}, up = max(above, 0.);
   // What is left of the sun, behind the hills. The far side of the sky is already night.
   float across = (uv.x - .57 - sun) * wide;
   vec2 off = vec2(across * .62, above * 1.45);

@@ -17,7 +17,7 @@ import {
 import { Age } from "@/components/ui/age";
 import { ButtonLink, Empty, Loaded, Panel, Skeleton, cx } from "@/components/ui/primitives";
 import { Tilt } from "@/components/ui/tilt";
-import { Places } from "@/components/world/places";
+import { PlaceRow, Places } from "@/components/world/places";
 import { scene } from "@/components/world/scene";
 import { usePlaces } from "@/components/world/use-places";
 import type { Schemas } from "@/lib/api/client";
@@ -125,12 +125,15 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
   const week = useRange("range=7d");
   const days = useQuery({ ...q.days(sensor?.id ?? "", week, indexCode), enabled: Boolean(sensor) });
 
-  const places = usePlaces(sensors);
+  const labels = { places: usePlaces(sensors), picked, onPick: setChosen };
   if (!shown) return <h1 className="py-6 text-3xl font-light">No sites yet</h1>;
   return (
     <section className={HERO}>
-      <Places places={places} picked={picked} onPick={setChosen} />
-      <div className="halo pointer-events-none relative z-1 max-w-[26rem] pt-4 lg:max-w-[19rem] lg:pt-8 xl:max-w-[26rem] [&_a]:pointer-events-auto">
+      <Places {...labels} />
+      <div
+        data-clear="lines"
+        className="halo pointer-events-none relative z-1 max-w-[26rem] pt-4 *:w-fit lg:max-w-[19rem] lg:pt-8 xl:max-w-[26rem] [&_a]:pointer-events-auto"
+      >
         <h1 className={cx("leading-[1.05] font-light", title.length > 20 ? LONG : SHORT)}>
           {title}
           <span className="mt-2 block text-lg xl:text-xl">at {shown.site.name}</span>
@@ -169,6 +172,10 @@ function Hero({ sensors }: { sensors: Sensor[] }) {
           </p>
         )}
       </div>
+      <PlaceRow
+        {...labels}
+        className="max-lg:-mx-4 max-lg:px-4 lg:absolute lg:top-8 lg:right-0 lg:max-w-[calc(100%-21rem)] xl:max-w-[calc(100%-28rem)]"
+      />
       <div className="glass relative z-1 rounded-md px-3 py-4 md:px-5">
         <div className={`grid ${WEEK}`}>
           <Loaded query={days} skeleton={<Skeleton />}>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Cloud } from "@/components/three/cloud";
 import { View3D } from "@/components/three/view";
-import { Segmented } from "@/components/ui/primitives";
+import { Segmented, Skeleton } from "@/components/ui/primitives";
 import { prefersStill } from "@/lib/graphics";
 import { number, unitLabel } from "@/lib/format";
 import type { Calibration } from "@/lib/queries";
@@ -17,6 +17,14 @@ const pad = (width: number) =>
     : { left: 24, right: 112, top: 24, bottom: 40 };
 
 type Side = "before" | "after";
+
+/** As tall as the cloud, which comes later than the panels below it. */
+export const CloudSkeleton = () => (
+  <div className="grid h-[476px] content-start gap-4 sm:h-[576px] lg:-mt-32 lg:h-[480px] lg:content-end lg:pb-12">
+    <Skeleton className="h-31 w-44" />
+    <Skeleton className="h-10 w-72 max-w-full rounded-full" />
+  </div>
+);
 
 /** How far off each test hour was, and the space that holds 9 in 10 of them. */
 export function ErrorCloud({ calibration }: { calibration: Calibration }) {

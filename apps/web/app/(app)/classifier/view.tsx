@@ -18,22 +18,27 @@ import {
   Skeleton,
 } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
+import { useFlat } from "@/components/world/scene";
 import { api, unwrap } from "@/lib/api/client";
 import { day, percent, POLLUTANTS, score } from "@/lib/format";
 import { useJob } from "@/lib/jobs";
 import { q, type ClassifierRun, type Sensor } from "@/lib/queries";
-import { useCanEdit } from "@/lib/session";
+import { useCanEdit, useSession } from "@/lib/session";
 import { Towers } from "./towers";
 
 type Report = ClassifierRun["result"]["reports"][string];
 const MODELS = ["K-NN", "LightGBM"];
 const title = (code: string) => code.charAt(0).toUpperCase() + code.slice(1);
+/** The room of the form, so that the results stay where they are when it arrives. */
+const FORM = <Skeleton className="h-112 md:h-91 lg:h-79 xl:h-55" />;
 
 export function ClassifierPage() {
   const runs = useQuery(q.classifierRuns());
   const { indexCode } = useStandard();
   const sensors = useQuery(q.sensors(indexCode));
+  const { me } = useSession();
   const canEdit = useCanEdit();
+  const flat = useFlat();
   const [chosen, setChosen] = useState<string | null>(null);
   const run = runs.data?.find((r) => r.id === chosen) ?? runs.data?.[0];
   const compared = useMemo(
@@ -53,17 +58,21 @@ export function ClassifierPage() {
       {(runs.isPending || compared.length > 0) && (
         <div className="relative -mt-4 h-[320px] sm:h-[400px] lg:-mt-28 lg:h-[500px]">
           {compared.length > 0 && <Towers reports={compared} className="h-full" />}
-          <p className="halo pointer-events-none absolute bottom-24 left-0 hidden max-w-56 text-sm lg:block">
-            Each row of bars is what the air really was, each column what the model said. The blue
-            bars are right answers, the orange ones mistakes.
-          </p>
+          {!flat && (
+            <p className="halo pointer-events-none absolute bottom-24 left-0 hidden max-w-56 text-sm lg:block">
+              Each row of bars is what the air really was, each column what the model said. The blue
+              bars are right answers, the orange ones mistakes.
+            </p>
+          )}
         </div>
       )}
-      {canEdit && (
-        <Loaded query={sensors} skeleton={<Skeleton className="h-56" />}>
-          {(list) => <Setup sensors={list} onDone={setChosen} />}
-        </Loaded>
-      )}
+      {me.isPending
+        ? FORM
+        : canEdit && (
+            <Loaded query={sensors} skeleton={FORM}>
+              {(list) => <Setup sensors={list} onDone={setChosen} />}
+            </Loaded>
+          )}
       <Loaded query={runs} skeleton={<Skeleton className="h-96" />}>
         {(list) => {
           if (!run)

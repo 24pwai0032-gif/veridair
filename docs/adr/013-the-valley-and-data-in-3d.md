@@ -26,7 +26,8 @@ The owner asked for a better-looking design with more real 3D, on all pages. Unt
 | Reports | Books with the season on the cover. Urdu and Arabic ones open to the other side |
 
 - **The columns of light shine only where the valley is part of the page.** Behind panels they would only distract.
-- **Still, nothing exists only in 3D.** Screen readers skip the sculptures, because the same numbers are in the page's tables, charts and lists. Sites in the valley and on the map are real buttons.
+- **Still, nothing exists only in 3D.** Screen readers skip the sculptures, because the same numbers are in the page's tables, charts and lists. Sites in the valley and on the map are real buttons. The keyboard also reaches the ones that the camera has turned away from.
+- **Without WebGL, the pages stay as they are.** Chrome on Linux, for example, has none without a graphics card. Each 3D view then keeps its room and says that it can't be shown, and the sites stand in a row where the valley would be. So nothing jumps while a page loads. `e2e/no-3d.spec.ts` checks that on every page, on a laptop and on a phone, with answers that come late, whichever comes first.
 
 How it stays fast:
 
@@ -53,4 +54,5 @@ Measured on 25 December 2026 on a laptop on battery, with the graphics card turn
 - The land is open data, so its owners are named at the foot of every page.
 - Heights are drawn three times taller than they are, as on most relief maps. Otherwise a valley 76 km wide looks flat.
 - axe can't judge text over a picture, so measure its contrast again when the colours of the valley change.
-- The camera depends on the layout, so a new breakpoint on a page may need its own view in `views.ts`. The browser tests check that every page fits a laptop, a tablet and a phone, but not that the sites stay clear of the text.
+- The camera depends on the layout, so a new breakpoint on a page may need its own view in `views.ts`. The browser tests check that every page fits a laptop, a tablet and a phone, and that no label lies over the text about the picked site. A label without room hides, so a page that loses too many of them needs another view.
+- Everything behind the page is measured in `lvh`. A phone's window gets taller when its address bar goes away, and in any other unit the sky and the valley would come apart.

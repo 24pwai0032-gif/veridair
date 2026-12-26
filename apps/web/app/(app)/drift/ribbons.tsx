@@ -76,7 +76,8 @@ export function ErrorRibbons({
     };
     return { view, lines, dates };
   }, [chosen, all]);
-  if (!all.ready) return <div className={className} />;
+  // Its room is kept from the start, before anybody knows which sensors there are.
+  if (!sensors.length || !all.ready) return <div className={className} />;
   if (!shown) return null;
   const { view, lines, dates } = shown;
   return (

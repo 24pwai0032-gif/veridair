@@ -32,7 +32,7 @@ export function SettingsPage() {
         lead="The name of your network, what the public sees, and keys."
       />
       {!workspace ? (
-        <Skeleton className="h-64 max-w-3xl" />
+        <Skeleton className="h-175 max-w-3xl sm:h-141" />
       ) : workspace.role === "owner" ? (
         <div className="grid items-start gap-x-14 gap-y-5 xl:grid-cols-[minmax(0,48rem)_1fr]">
           <div className="grid gap-5">

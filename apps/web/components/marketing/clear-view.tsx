@@ -27,9 +27,10 @@ export function ClearView({ className }: { className: string }) {
       const clear = Math.max(1 - scrollY / (innerHeight * (wide ? 0.4 : 0.15)), 0); // closes
       const rest = { x: left + width / 2, y: top + scrollY + height / 2 };
       const { x, y } = (wide && mouse) || rest;
+      const high = box.parentElement!.offsetHeight / 1.3; // of the window without an address bar
       scene.focus({
         x: Math.min(Math.max(x, width / 2), innerWidth - width / 2) / innerWidth,
-        y: Math.min(Math.max(y, height / 2), innerHeight * 0.86 - height / 2) / innerHeight,
+        y: Math.min(Math.max(y, height / 2), innerHeight * 0.86 - height / 2) / high,
         width,
         height,
         clear,

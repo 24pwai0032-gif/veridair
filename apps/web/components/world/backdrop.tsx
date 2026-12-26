@@ -110,6 +110,7 @@ export function Backdrop() {
       if (!made) return failed();
       made.mark(places ?? [], town);
       world.current = made;
+      scene.set({ flat: false }); // the land of an earlier page may have failed
       scene.drag = made.drag;
       scene.onFocus = made.focus;
     };
@@ -141,7 +142,7 @@ export function Backdrop() {
     latest.current = { setting, town, places, picked, dust, theme, wanted };
     const { view, live, follow } = setting;
     sky.current?.look({ haze: hazeOf(dust), day: theme === "light" ? 1 : 0, rest: !live });
-    if (!world.current) sky.current?.place(view.horizon * innerHeight, 0, true);
+    if (!world.current) sky.current?.place(view.horizon, 0, true);
     box.current!.hidden = wanted === false;
     if (wanted) start.current?.();
     if (!world.current) return;

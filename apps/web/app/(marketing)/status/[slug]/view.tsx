@@ -8,7 +8,7 @@ import { Credits } from "@/components/ui/credits";
 import { Icon } from "@/components/ui/icons";
 import { LiveBadge } from "@/components/ui/live-badge";
 import { Empty, Failure, Loaded, Skeleton } from "@/components/ui/primitives";
-import { Places } from "@/components/world/places";
+import { PlaceRow, Places } from "@/components/world/places";
 import { scene } from "@/components/world/scene";
 import { useBareValley } from "@/components/world/use-places";
 import { POLLUTANTS } from "@/lib/format";
@@ -38,7 +38,7 @@ export function PublicStatus({ slug }: { slug: string }) {
       <Loaded
         query={page}
         skeleton={
-          <div className="mx-auto grid max-w-7xl gap-5 px-5 pt-10">
+          <div className="mx-auto grid min-h-lvh max-w-7xl content-start gap-5 px-5 pt-10">
             <Skeleton className="h-72 max-w-2xl" />
             <Skeleton className="h-[440px]" />
           </div>
@@ -82,42 +82,49 @@ function Status({ data }: { data: Schemas["PublicStatusOut"] }) {
   // The haze follows the category too, for the same reason.
   const level = category?.rank ?? 0;
   const picked = shown?.name ?? null;
+  const labels = { places, picked, onPick: setChosen };
   useEffect(() => scene.set({ places }), [places]);
   useEffect(() => scene.set({ picked, dust: 8 + level * 15 }), [picked, level]);
 
   return (
     <>
       <section className="relative">
-        <Places places={places} picked={picked} onPick={setChosen} />
+        <Places {...labels} />
         <div className="pointer-events-none relative z-1 mx-auto min-h-[max(34rem,calc(100svh-15rem))] max-w-7xl px-5 pt-8 lg:pt-14">
-          <p className="halo flex flex-wrap items-center gap-x-4 gap-y-1">
-            {data.workspace}
-            {newest && <LiveBadge newest={newest} className="text-sm" />}
-          </p>
-          <h1 className="halo mt-2 max-w-[11ch] text-3xl leading-[1.05] font-light md:text-5xl">
-            {shown ? (category?.label ?? "Checking") : "No current readings"}
-          </h1>
-          {shown && (
-            <p className="halo mt-4 grid gap-1">
-              <span className="flex items-center gap-3 text-lg">
-                <CategoryMark category={category} size={16} />
-                <span>
-                  at {shown.name}
-                  {shown === worst && ", the worst site now"}
-                </span>
-              </span>
-              {shown.updated_at && shown.pollutant && (
-                <span>
-                  {POLLUTANTS[shown.pollutant]}, newest reading <Age at={shown.updated_at} />
-                </span>
-              )}
+          <div data-clear="lines" className="*:w-fit">
+            <p className="halo flex flex-wrap items-center gap-x-4 gap-y-1">
+              {data.workspace}
+              {newest && <LiveBadge newest={newest} className="text-sm" />}
             </p>
-          )}
-          {data.data_notice && (
-            <p className="glass-blur mt-6 inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-medium">
-              <Icon name="info" size={14} className="text-info" /> {data.data_notice}
-            </p>
-          )}
+            <h1 className="halo mt-2 max-w-[11ch] text-3xl leading-[1.05] font-light md:text-5xl">
+              {shown ? (category?.label ?? "Checking") : "No current readings"}
+            </h1>
+            {shown && (
+              <p className="halo mt-4 grid gap-1">
+                <span className="flex items-center gap-3 text-lg">
+                  <CategoryMark category={category} size={16} />
+                  <span>
+                    at {shown.name}
+                    {shown === worst && ", the worst site now"}
+                  </span>
+                </span>
+                {shown.updated_at && shown.pollutant && (
+                  <span>
+                    {POLLUTANTS[shown.pollutant]}, newest reading <Age at={shown.updated_at} />
+                  </span>
+                )}
+              </p>
+            )}
+            {data.data_notice && (
+              <div className="glass-blur mt-6 flex items-center gap-2 rounded-full px-3 py-2 text-xs font-medium">
+                <Icon name="info" size={14} className="text-info" /> {data.data_notice}
+              </div>
+            )}
+          </div>
+          <PlaceRow
+            {...labels}
+            className="max-lg:-mx-5 max-lg:mt-10 max-lg:px-5 lg:absolute lg:top-14 lg:right-5 lg:max-w-1/2"
+          />
         </div>
       </section>
       <div className="relative z-1 mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] items-start gap-5 px-5 lg:grid-cols-12">

@@ -297,6 +297,26 @@ test("a sensor on the list is shown on the land", async ({ page }) => {
   await expect(column).toHaveAttribute("aria-pressed", "false");
 });
 
+test("the keyboard reaches a sensor outside the picture", async ({ page }) => {
+  const sensors = [1, -11, 11].map((north, i) => sensor(i + 1, PESHAWAR, north, 100));
+  await page.route("**/api/world/place?*", (route) =>
+    route.fulfill({ json: { ...placeAir(new URL(route.request().url())), sensors, found: 3 } }),
+  );
+  await page.goto("/world");
+  await settled(page, "Peshawar");
+  await land(page).waitFor({ timeout: 20_000 });
+  const [south, north] = [page.locator("[data-place='2']"), page.locator("[data-place='3']")];
+  await south.press("Enter");
+  await expect(north, "the camera went to the other one").toHaveAttribute("data-outside");
+  await expect(north).toHaveCSS("opacity", "0");
+  await north.focus();
+  await expect(north, "it waits at the edge").toHaveCSS("opacity", "1");
+  await expect(north).toBeInViewport({ ratio: 1 });
+  await north.press("Enter");
+  await expect(north).toHaveAttribute("aria-pressed", "true");
+  await expect(north, "the camera turns to it").not.toHaveAttribute("data-outside");
+});
+
 test("the globe turns to the place and knows the cities", async ({ page }) => {
   await page.goto("/world");
   await settled(page, "Peshawar");
@@ -359,7 +379,7 @@ test("labels keep off the text at every size", async ({ page }) => {
     await page.waitForTimeout(1500); // the camera glides
     const seen = await page.evaluate(() => {
       const shown = [...document.querySelectorAll<HTMLElement>("[data-place]")].filter(
-        (label) => !label.hasAttribute("data-covered") && label.style.visibility !== "hidden",
+        (label) => !label.hasAttribute("data-covered") && !label.hasAttribute("data-outside"),
       );
       const parts = [...document.querySelectorAll("[data-clear]:not([data-clear=round])")];
       const over = shown.filter((label) => {

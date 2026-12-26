@@ -58,7 +58,7 @@ for (const view of VIEWS) {
     if (name === "answer") path = "/agent";
     await page.goto(path, { waitUntil: "load" });
     if (name === "answer") {
-      await page.getByRole("button", { name: QUESTIONS[3], exact: true }).click();
+      await page.getByRole("button", { name: QUESTIONS[4], exact: true }).click();
       await page.getByText("Its highest hour was").waitFor();
     }
     if (["landing", "world", "login", "status", "overview", "sensor"].includes(name))
