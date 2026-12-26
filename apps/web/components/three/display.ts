@@ -14,7 +14,8 @@ import { createStage } from "./stage";
 
 /** Something for a label to follow, in the display's own units. Its height counts in lifts. */
 export type Anchor = { id: string; at: [x: number, y: number, z: number] };
-export type Tip = { id: string; x: number; y: number };
+/** Where an anchor is on the canvas, and whether something hides it. */
+export type Tip = { id: string; x: number; y: number; hidden?: boolean };
 
 export type Look = { day: boolean; calm: string; alarm: string; truth: string; line: string };
 export type Hooks = {
@@ -25,8 +26,8 @@ export type Hooks = {
 /** What every 3D view of a page can do. */
 export type Made<T> = {
   show: (data: T, look: Look) => void;
-  /** Turn by hand, in pixels. */
-  drag: (pixels: number) => void;
+  /** Turn by hand, in pixels to the right and down. */
+  drag: (across: number, down: number) => void;
   /** The thing under the pointer, as its place in the data. */
   pick?: (x: number, y: number) => number | null;
   light?: (index: number | null) => void;

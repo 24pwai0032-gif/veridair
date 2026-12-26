@@ -14,6 +14,8 @@ export type Stage = {
   still: boolean;
   /** True without a graphics card, when the processor has to draw. */
   software: boolean;
+  /** The canvas's own pixels for each pixel of the page. */
+  scale: number;
   /** Prepare the scene in the background, then draw it. Call once, when everything is in it. */
   start: () => void;
   /** Draw again, at once or when there is time. Needed only while the scene rests. */
@@ -38,6 +40,8 @@ type Options = {
   ) => Next;
   /** What has to be done before the next drawing, such as painting a texture, in short steps. */
   jobs?: (renderer: WebGLRenderer) => (() => void)[];
+  /** Gets the programs of the jobs ready in the background, as the stage does for the scene. */
+  prepare?: (renderer: WebGLRenderer) => Promise<unknown>;
   /** Draws the scene, for anything that takes more than one look at it. */
   render?: (renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) => void;
   /** Called once, when the first frame can be seen. */
@@ -47,7 +51,7 @@ type Options = {
 /** A transparent 3D canvas that draws only while it can be seen. Null when there is no WebGL. */
 export function createStage(
   box: HTMLElement,
-  { fov, reach = 80, sharp = 2, onFrame, jobs = () => [], render, onDrawn }: Options,
+  { fov, reach = 80, sharp = 2, onFrame, jobs = () => [], prepare, render, onDrawn }: Options,
 ): Stage | null {
   let renderer: WebGLRenderer;
   try {
@@ -161,12 +165,13 @@ export function createStage(
     camera,
     still,
     software,
+    scale: renderer.getPixelRatio(),
     start() {
       compiling = (async () => {
         await idle();
         if (gone) return;
         if (software) await inSteps([...jobs(renderer), ...tryouts()]);
-        else await renderer.compileAsync(scene, camera);
+        else await Promise.all([renderer.compileAsync(scene, camera), prepare?.(renderer)]);
         if (gone) return;
         resized.observe(box);
         seen.observe(box);

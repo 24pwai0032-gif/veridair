@@ -104,13 +104,34 @@
   }
 }
 
-/* A soft shade behind a label, for where a column of light passes behind it. */
+/* A soft shade behind a label, for where a column of light passes behind it. It is the shadow of a
+   small box: the first round gradient on a page can hold up its next picture for 0.3 seconds. */
 @utility shaded {
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--bg) 80%, transparent),
-    transparent
-  );
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 38% 22%;
+    z-index: -1;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--bg) 62%, transparent);
+    box-shadow: 0 0 14px 12px color-mix(in srgb, var(--bg) 62%, transparent);
+    pointer-events: none;
+  }
+}
+
+/* The same around a longer text that lies on streets and water. */
+@utility dimmed {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 20px 16px;
+    z-index: -1;
+    border-radius: 40px;
+    background: color-mix(in srgb, var(--bg) 66%, transparent);
+    box-shadow: 0 0 56px 44px color-mix(in srgb, var(--bg) 66%, transparent);
+    pointer-events: none;
+  }
 }
 
 /* Lamps that are on: they glow, but only at night. */

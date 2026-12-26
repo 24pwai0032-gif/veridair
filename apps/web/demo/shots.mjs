@@ -19,6 +19,7 @@ const app = [
   "network",
   "settings",
 ];
+// "world" only comes when it is asked for, because it shows live data from outside.
 const pages = only.length ? only : ["landing", "login", "status", ...app];
 const VIEWS = [
   { name: "dark", width: 1440, height: 900, theme: "dark" },
@@ -48,7 +49,7 @@ for (const view of VIEWS) {
   );
   page.on("response", (r) => r.status() >= 500 && console.log(`${r.status()} ${r.url()}`));
   for (const name of pages) {
-    if (view.name === "light" && ["landing", "status"].includes(name)) continue;
+    if (view.name === "light" && ["landing", "world", "status"].includes(name)) continue;
     let path = { landing: "/", status: "/status/demo" }[name] ?? `/${name}`;
     if (name === "sensor") {
       await page.goto("/sensors");
@@ -60,8 +61,12 @@ for (const view of VIEWS) {
       await page.getByRole("button", { name: QUESTIONS[3], exact: true }).click();
       await page.getByText("Its highest hour was").waitFor();
     }
-    if (["landing", "login", "status", "overview", "sensor"].includes(name))
-      await page.locator(".sky [data-drawn]").waitFor({ timeout: 20_000 }); // the valley
+    if (["landing", "world", "login", "status", "overview", "sensor"].includes(name))
+      await page.locator(".sky [data-drawn]").waitFor({ timeout: 40_000 }); // the valley
+    if (name === "world") {
+      await page.locator("#sure").waitFor({ timeout: 40_000 }); // live, so it takes a while
+      await page.locator("main table").last().waitFor({ timeout: 60_000 });
+    }
     await page.locator('.sky canvas[style*="opacity: 1"]').waitFor({ timeout: 20_000 });
     if (["sensors", "calibration", "drift", "compliance", "classifier", "network"].includes(name))
       await page.locator("main [data-drawn]").waitFor({ timeout: 20_000 }); // its own 3D view

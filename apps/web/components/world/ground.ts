@@ -28,6 +28,7 @@ import {
   UnsignedByteType,
   type Vector2,
   Vector3,
+  Vector4,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
@@ -42,6 +43,10 @@ export type Air = {
   time: { value: number };
   /** The direction of the evening sun over the ground. */
   sunset: { value: Vector2 };
+  /** From 0 to 1 while the lamps of small streets go on. */
+  lit: { value: number };
+  /** From 0 to 1 while the land appears. */
+  shown: { value: number };
   /** Pixels for each point of a lamp. */
   ratio: { value: number };
 };
@@ -54,32 +59,39 @@ export const hazeFrom = (pm25: number) => 0.01 + 0.003 * Math.min(Math.max(pm25,
 
 /** The share of light that arrives from a point. The dust lies low, so hilltops stand out of it. */
 export const SEEN = `
-uniform float haze, day;
+uniform float haze, day, shown;
 float seen(vec3 p){
   const float layer = 1.5;
   float low = exp(-max(p.y, 0.) / layer), high = exp(-max(cameraPosition.y, 0.) / layer);
   float rise = cameraPosition.y - p.y;
   float mean = abs(rise) < .02 ? low : layer * (low - high) / rise;
-  return exp(-haze * clamp(mean, 0., 1.) * distance(p, cameraPosition));
+  return shown * exp(-haze * clamp(mean, 0., 1.) * distance(p, cameraPosition));
 }`;
 
 const GROUND_VERTEX = `
 attribute vec2 cell, tile; uniform sampler2D ground; uniform vec4 land; uniform float tiles;
-varying vec2 spot, clear;
+varying vec2 spot, clear; varying vec3 at;
 ${SEEN}
 void main(){
   spot = (tile + cell) / tiles;
-  vec3 at = vec3(land.x + spot.x * land.z, texture2D(ground, spot).r, land.y + spot.y * land.w);
+  at = vec3(land.x + spot.x * land.z, texture2D(ground, spot).r, land.y + spot.y * land.w);
   // The land ends somewhere, so it fades into the haze before that.
   vec2 rim = min(spot, 1. - spot);
-  clear = vec2(seen(at), smoothstep(0., .13, min(rim.x, rim.y)));
+  clear = vec2(seen(at), shown * smoothstep(0., .13, min(rim.x, rim.y)));
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
 }`;
 const GROUND_FRAGMENT = `
-uniform sampler2D painted; uniform float day; varying vec2 spot, clear;
+uniform sampler2D painted, wet; uniform float day; uniform vec2 sunset;
+varying vec2 spot, clear; varying vec3 at;
 void main(){
   vec4 paint = texture2D(painted, spot);
   float a = clear.x * clear.y;
+  // Water mirrors the evening sky: the glow lies on it below the sun, and the rest is dark.
+  vec3 way = normalize(at - cameraPosition);
+  float below = max(dot(normalize(way.xz), sunset), 0.);
+  float glow = (.60 * pow(below, 60.) + .24 * pow(below, 5.)) * exp(way.y * 3.);
+  vec3 mirror = mix(vec3(.078, .108, .138), vec3(.80, .44, .26), glow) * dot(paint.rgb, vec3(3.));
+  paint.rgb = mix(paint.rgb, mirror, smoothstep(.3, .7, texture2D(wet, spot).r) * (1. - day));
   // Towns light up the dust above them.
   vec3 lit = vec3(1., .58, .27) * paint.a * (1. - a) * .20 * (1. - day);
   gl_FragColor = vec4(paint.rgb * a + lit * clear.y, a);
@@ -87,7 +99,7 @@ void main(){
 
 /** The colours of the land from above. They change only with the theme, so they are painted once. */
 const PAINT_FRAGMENT = `
-uniform sampler2D ground, wet, glow; uniform vec4 land; uniform float cells, day; uniform vec2 sunset;
+uniform sampler2D ground, wet, glow; uniform vec4 land; uniform float cells, day, hundred; uniform vec2 sunset;
 varying vec2 spot;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
@@ -125,7 +137,7 @@ void main(){
   vec3 toEye = normalize(vec3(-sunset.x, .1, -sunset.y));
   color += vec3(.95, .42, .20) * pow(1. - max(dot(n, toEye), 0.), 4.) * steep * .55 * (1. - day);
   // By day it looks like a relief model, with a line for every 100 metres.
-  float level = at.y / .3, thin = fwidth(level);
+  float level = at.y / hundred, thin = fwidth(level);
   float line = (1. - smoothstep(thin * .5, thin * 1.5, abs(fract(level - .5) - .5))) * smoothstep(.6, .2, thin) * step(.05, at.y);
   color = mix(color, vec3(.42, .36, .30), line * .16 * day);
 
@@ -134,12 +146,13 @@ void main(){
 
   float s = .0007;
   float water = smoothstep(.30, .70, (texture2D(wet, spot).r * 2. + texture2D(wet, spot + vec2(s, 0.)).r + texture2D(wet, spot - vec2(s, 0.)).r + texture2D(wet, spot + vec2(0., s)).r + texture2D(wet, spot - vec2(0., s)).r) / 6.);
-  vec3 mirror = mix(vec3(.52, .33, .25), vec3(.78, .86, .89), day) * (.86 + .28 * noise(at.xz * vec2(9., 26.)));
+  float ripple = noise(at.xz * vec2(9., 26.)) - .5;
+  vec3 mirror = mix(vec3(.333), vec3(.78, .86, .89), day) * (1. + mix(.07, .28, day) * ripple);
   gl_FragColor = vec4(mix(color, mirror, water), town);
 }`;
 
 const LAMP_VERTEX = `
-attribute vec2 kind; uniform float time, ratio; varying vec4 light;
+attribute vec2 kind; uniform float time, ratio, lit; varying vec4 light;
 ${SEEN}
 void main(){
   vec4 view = viewMatrix * vec4(position, 1.);
@@ -150,7 +163,7 @@ void main(){
   float dim = min(size * size / (drawn * drawn), 1.);
   float blink = .82 + .18 * sin(time * (.6 + kind.y * 2.4) + kind.y * 80.);
   vec3 warm = mix(vec3(1., .66, .34), vec3(1., .86, .66), step(.62, fract(kind.y * 7.)));
-  light = vec4(mix(warm, vec3(.82, .92, 1.), step(.93, fract(kind.y * 13.))), 1.) * seen(position) * blink * mix(1., .62, kind.x) * dim;
+  light = vec4(mix(warm, vec3(.82, .92, 1.), step(.93, fract(kind.y * 13.))), 1.) * seen(position) * blink * mix(1., .62, kind.x) * dim * mix(1., lit, step(.7, kind.x));
   gl_PointSize = drawn;
   gl_Position = projectionMatrix * view;
 }`;
@@ -159,10 +172,10 @@ varying vec4 light;
 void main(){ gl_FragColor = light * smoothstep(.5, .12, length(gl_PointCoord - .5)); }`;
 
 const STREET_VERTEX = `
-attribute float rank; varying float ink;
+attribute float rank; uniform float lit; varying float ink;
 ${SEEN}
 void main(){
-  ink = seen(position) * mix(mix(.20, .055, rank), mix(.62, .22, rank), day);
+  ink = seen(position) * mix(mix(.20, .055, rank), mix(.62, .22, rank), day) * mix(1., lit, step(.7, rank));
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
 }`;
 const STREET_FRAGMENT = `
@@ -203,35 +216,39 @@ function grid(side: number, tiles: InstancedBufferAttribute) {
 
 export type Ground = {
   group: Group;
+  /** Takes the place of the land before. It has to be painted then. */
+  lay: (parts: Parts) => void;
   /** Paints the land for a theme, in steps. There are none when it is painted for it already. */
   paint: (renderer: WebGLRenderer, day: number) => (() => void)[];
+  /** Gets the painting ready in the background. Otherwise the first one holds up the page. */
+  prepare: (renderer: WebGLRenderer) => Promise<unknown>;
   /** Before each drawing: leaves out what can't be seen. */
   cull: (camera: PerspectiveCamera) => void;
 };
 
 const TILES = 8;
 
-/** The land with its water, streets and lamps. */
-export function createGround(parts: Parts, air: Air, coarse: boolean): Ground {
-  const { left, top, wide, high, size, wet } = parts;
-  const water = texture(parts.water, wet, UnsignedByteType);
-  water.minFilter = LinearMipmapLinearFilter;
-  water.generateMipmaps = true;
+/** The land with its water, streets and lamps. There is none until it is laid. */
+export function createGround(air: Air, coarse: boolean): Ground {
   // A processor paints it smaller, and strip by strip.
   const [side, strips] = coarse ? [1024, 4] : [2048, 1];
   const painted = new WebGLRenderTarget(side, side, { depthBuffer: false });
   painted.scissorTest = true;
   painted.texture.generateMipmaps = true;
   painted.texture.minFilter = LinearMipmapLinearFilter;
+  painted.texture.anisotropy = 8;
+  const none = () => ({ value: null as DataTexture | null });
+  const maps = { ground: none(), wet: none(), glow: none() };
+  const land = new Vector4();
   const uniforms = {
     ...air,
-    ground: { value: texture(parts.relief, size, HalfFloatType) },
-    wet: { value: water },
-    glow: { value: texture(parts.glow, Math.sqrt(parts.glow.length), UnsignedByteType) },
+    ...maps,
     painted: { value: painted.texture },
-    land: { value: [left, top, wide, high] },
+    land: { value: land },
     tiles: { value: TILES },
-    cells: { value: size },
+    cells: { value: 1 },
+    /** The height of a hundred metres. */
+    hundred: { value: 1 },
   };
   const material = (settings: ShaderMaterialParameters) =>
     new ShaderMaterial({ transparent: true, premultipliedAlpha: true, uniforms, ...settings });
@@ -269,12 +286,8 @@ export function createGround(parts: Parts, air: Air, coarse: boolean): Ground {
     shape,
     material({ vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, depthWrite: false }),
   );
-
-  const roads = new BufferGeometry();
-  roads.setAttribute("position", new BufferAttribute(parts.streets, 3));
-  roads.setAttribute("rank", new BufferAttribute(parts.ranks, 1));
   const streets = new LineSegments(
-    roads,
+    new BufferGeometry(),
     material({
       vertexShader: STREET_VERTEX,
       fragmentShader: STREET_FRAGMENT,
@@ -282,12 +295,8 @@ export function createGround(parts: Parts, air: Air, coarse: boolean): Ground {
       blending: NormalBlending,
     }),
   );
-  const posts = new BufferGeometry();
-  posts.setAttribute("position", new BufferAttribute(parts.lamps, 3));
-  posts.setAttribute("kind", new BufferAttribute(parts.kinds, 2));
-  if (coarse) posts.setDrawRange(0, Math.floor(parts.lamps.length / 9));
   const lamps = new Points(
-    posts,
+    new BufferGeometry(),
     material({
       vertexShader: LAMP_VERTEX,
       fragmentShader: LAMP_FRAGMENT,
@@ -295,7 +304,6 @@ export function createGround(parts: Parts, air: Air, coarse: boolean): Ground {
       blending: AdditiveBlending,
     }),
   );
-
   const group = new Group();
   [nearest, surface, streets, lamps].forEach((part, i) => {
     part.renderOrder = i;
@@ -303,24 +311,49 @@ export function createGround(parts: Parts, air: Air, coarse: boolean): Ground {
     group.add(part);
   });
 
-  const tiles = Array.from({ length: TILES * TILES }, (_, i) => {
-    const [x, z] = [
-      left + ((i % TILES) / TILES) * wide,
-      top + (Math.floor(i / TILES) / TILES) * high,
-    ];
-    return new Box3(new Vector3(x, -2, z), new Vector3(x + wide / TILES, 8, z + high / TILES));
-  });
+  let tiles: Box3[] = [];
   const [frustum, matrix] = [new Frustum(), new Matrix4()];
   let paintedFor = -1;
   let latest = 0;
   return {
     group,
+    lay(parts) {
+      const { left, top, wide, high } = parts;
+      Object.values(maps).forEach(({ value }) => value?.dispose());
+      maps.ground.value = texture(parts.relief, parts.size, HalfFloatType);
+      maps.glow.value = texture(parts.glow, Math.sqrt(parts.glow.length), UnsignedByteType);
+      const water = texture(parts.water, parts.wet, UnsignedByteType);
+      water.minFilter = LinearMipmapLinearFilter;
+      water.generateMipmaps = true;
+      maps.wet.value = water;
+      land.set(left, top, wide, high);
+      uniforms.cells.value = parts.size;
+      uniforms.hundred.value = parts.taller / 10;
+      const refill = (
+        part: LineSegments | Points,
+        lists: Record<string, [Float32Array, number]>,
+      ) => {
+        part.geometry.dispose();
+        for (const [name, [list, width]] of Object.entries(lists))
+          part.geometry.setAttribute(name, new BufferAttribute(list, width));
+      };
+      refill(streets, { position: [parts.streets, 3], rank: [parts.ranks, 1] });
+      refill(lamps, { position: [parts.lamps, 3], kind: [parts.kinds, 2] });
+      lamps.geometry.setDrawRange(0, Math.floor(parts.lamps.length / (coarse ? 9 : 3)));
+      tiles = Array.from({ length: TILES * TILES }, (_, i) => {
+        const [x, z] = [
+          left + ((i % TILES) / TILES) * wide,
+          top + (Math.floor(i / TILES) / TILES) * high,
+        ];
+        return new Box3(new Vector3(x, -9, z), new Vector3(x + wide / TILES, 24, z + high / TILES));
+      });
+      paintedFor = -1;
+    },
     paint(renderer, day) {
-      if (paintedFor === day) return [];
-      painted.texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+      if (paintedFor === day || !tiles.length) return [];
       const mine = ++latest;
       return Array.from({ length: strips }, (_, i) => () => {
-        if (mine !== latest) return; // somebody changed the theme again meanwhile
+        if (mine !== latest) return; // somebody changed the theme or the land again meanwhile
         paintedFor = i === strips - 1 ? day : -1;
         air.day.value = day;
         painted.scissor.set(0, (i * side) / strips, side, side / strips);
@@ -328,6 +361,12 @@ export function createGround(parts: Parts, air: Air, coarse: boolean): Ground {
         renderer.render(easel, above);
         renderer.setRenderTarget(null);
       });
+    },
+    prepare(renderer) {
+      renderer.setRenderTarget(painted); // a program that draws on the screen is another one
+      const ready = renderer.compileAsync(easel, above);
+      renderer.setRenderTarget(null);
+      return ready;
     },
     cull(camera) {
       lamps.visible = air.day.value < 1;

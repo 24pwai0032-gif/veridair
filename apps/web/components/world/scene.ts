@@ -1,9 +1,13 @@
+import type { Spot } from "@/lib/world/geo";
+import type { Place as Town } from "@/lib/world/places";
 import type { Beacon, Lens, Tip } from "./world-scene";
 
 /** A site as the valley shows it: a short text over its name, and a longer one for screen readers. */
 export type Place = Beacon & { name: string; text: string; value: number | null; label: string };
 
 type Scene = {
+  /** The town in the middle. Null on pages that show the places of a network, wherever they are. */
+  home: Spot | null;
   /** Null until a page knows them. A page without sites shows the valley on its own. */
   places: Place[] | null;
   picked: string | null;
@@ -15,7 +19,14 @@ type Scene = {
   software: boolean | null;
 };
 
-let now: Scene = { places: null, picked: null, dust: null, flat: false, software: null };
+let now: Scene = {
+  home: null,
+  places: null,
+  picked: null,
+  dust: null,
+  flat: false,
+  software: null,
+};
 const listeners = new Set<() => void>();
 
 /** What the valley behind the pages shows. Pages set it, and backdrop.tsx draws it. */
@@ -31,6 +42,8 @@ export const scene = {
     listeners.add(notify);
     return () => void listeners.delete(notify);
   },
+  /** The town that somebody picked on another page, until the page about the world shows it. */
+  visit: null as Town | null,
   /** Moves the labels of the columns, while a page has any. */
   onTips: null as ((tips: Tip[], still: boolean) => void) | null,
   /** Turns the view by hand, once there is one. */

@@ -2,7 +2,8 @@ import { eachOnce, LAND, withLinks } from "@/lib/credits";
 
 type Owned = { attribution?: string | null; license?: string | null };
 
-const Linked = ({ text }: { text: string }) =>
+/** A credit whose names lead to the pages of their owners. */
+export const Linked = ({ text }: { text: string }) =>
   withLinks(text).map((part, i) =>
     part.page ? (
       <a

@@ -1,0 +1,500 @@
+{
+  "start": "2025-12-20",
+  "end": "2026-12-24",
+  "monitors": 1296,
+  "days": 271675,
+  "offset": 3.0,
+  "dirty": 40.0,
+  "most": 1000.0,
+  "confidence": 0.9,
+  "regions": [
+    [
+      "South Asia",
+      5.0,
+      38.0,
+      60.0,
+      98.0
+    ],
+    [
+      "East Asia",
+      24.0,
+      55.0,
+      98.0,
+      150.0
+    ],
+    [
+      "East Asia",
+      21.5,
+      24.0,
+      113.0,
+      123.0
+    ],
+    [
+      "Southeast Asia",
+      -11.0,
+      24.0,
+      92.0,
+      141.0
+    ],
+    [
+      "Europe",
+      35.0,
+      72.0,
+      -25.0,
+      45.0
+    ],
+    [
+      "North America",
+      13.0,
+      75.0,
+      -170.0,
+      -50.0
+    ],
+    [
+      "Oceania",
+      -50.0,
+      -10.0,
+      110.0,
+      180.0
+    ],
+    [
+      "South America",
+      -56.0,
+      13.0,
+      -82.0,
+      -34.0
+    ]
+  ],
+  "formulas": {
+    "monitors": {
+      "low": {
+        "monitors": 0.8335,
+        "East Asia": 0.0491,
+        "Elsewhere": -0.0878,
+        "Europe": 0.0006,
+        "North America": -0.002,
+        "South America": 0.1833,
+        "South Asia": -0.0499
+      },
+      "middle": {
+        "monitors": 0.9864,
+        "East Asia": 0.0133,
+        "Elsewhere": 0.0241,
+        "Europe": 0.0251,
+        "North America": 0.0109,
+        "South America": 0.0548,
+        "South Asia": 0.2432
+      },
+      "high": {
+        "monitors": 1.0708,
+        "East Asia": 0.0497,
+        "Elsewhere": 0.2466,
+        "Europe": 0.2115,
+        "North America": 0.1493,
+        "South America": 0.352,
+        "South Asia": 0.7987
+      },
+      "margin": {
+        "Dirty air": 0.2306,
+        "East Asia": 0.005,
+        "Elsewhere": 0.0395,
+        "Europe": 0.0397,
+        "North America": 0.0674,
+        "South America": 0.1429,
+        "South Asia": 0.0556
+      },
+      "tested": {
+        "East Asia": {
+          "cities": 28,
+          "monitors": 61,
+          "days": 14579,
+          "within": 0.905,
+          "error": 0.121,
+          "raw_error": 0.121,
+          "width": 1.36
+        },
+        "Elsewhere": {
+          "cities": 17,
+          "monitors": 38,
+          "days": 8956,
+          "within": 0.931,
+          "error": 0.241,
+          "raw_error": 0.241,
+          "width": 1.89
+        },
+        "Europe": {
+          "cities": 62,
+          "monitors": 189,
+          "days": 38697,
+          "within": 0.932,
+          "error": 0.188,
+          "raw_error": 0.188,
+          "width": 1.63
+        },
+        "North America": {
+          "cities": 98,
+          "monitors": 159,
+          "days": 42959,
+          "within": 0.917,
+          "error": 0.183,
+          "raw_error": 0.183,
+          "width": 1.54
+        },
+        "South America": {
+          "cities": 11,
+          "monitors": 33,
+          "days": 6807,
+          "within": 0.913,
+          "error": 0.116,
+          "raw_error": 0.116,
+          "width": 1.92
+        },
+        "South Asia": {
+          "cities": 59,
+          "monitors": 309,
+          "days": 86420,
+          "within": 0.921,
+          "error": 0.226,
+          "raw_error": 0.226,
+          "width": 2.02
+        },
+        "Dirty air": {
+          "cities": 148,
+          "monitors": 472,
+          "days": 39161,
+          "within": 0.908,
+          "error": 0.167,
+          "raw_error": 0.167,
+          "width": 2.07
+        }
+      }
+    },
+    "both": {
+      "low": {
+        "sensors": 0.315,
+        "model": 0.4507,
+        "sensor_community": 0.1842,
+        "single": 0.0298,
+        "gap": -0.1301,
+        "Elsewhere": -0.039,
+        "Europe": 0.0827,
+        "North America": 0.038,
+        "South Asia": 0.2774,
+        "Southeast Asia": 0.2792
+      },
+      "middle": {
+        "sensors": 0.5671,
+        "model": 0.367,
+        "sensor_community": 0.1604,
+        "single": 0.0171,
+        "gap": -0.0002,
+        "Elsewhere": 0.1772,
+        "Europe": 0.1475,
+        "North America": 0.1224,
+        "South Asia": 0.5047,
+        "Southeast Asia": 0.3283
+      },
+      "high": {
+        "sensors": 0.9372,
+        "model": 0.0954,
+        "sensor_community": 0.0934,
+        "single": 0.1276,
+        "gap": 0.2696,
+        "Elsewhere": 0.5896,
+        "Europe": 0.3515,
+        "North America": 0.2201,
+        "South Asia": 1.1447,
+        "Southeast Asia": 0.4511
+      },
+      "margin": {
+        "Dirty air": 0.1952,
+        "Elsewhere": 0.2773,
+        "Europe": 0.049,
+        "North America": 0.0412,
+        "South Asia": 0.0275,
+        "Southeast Asia": 0.0971
+      },
+      "tested": {
+        "Elsewhere": {
+          "cities": 19,
+          "monitors": 53,
+          "days": 2960,
+          "within": 0.922,
+          "error": 0.392,
+          "raw_error": 0.601,
+          "width": 3.59
+        },
+        "Europe": {
+          "cities": 162,
+          "monitors": 312,
+          "days": 14864,
+          "within": 0.928,
+          "error": 0.248,
+          "raw_error": 0.515,
+          "width": 1.74
+        },
+        "North America": {
+          "cities": 123,
+          "monitors": 178,
+          "days": 10785,
+          "within": 0.921,
+          "error": 0.262,
+          "raw_error": 0.387,
+          "width": 1.68
+        },
+        "South Asia": {
+          "cities": 12,
+          "monitors": 103,
+          "days": 4608,
+          "within": 0.951,
+          "error": 0.252,
+          "raw_error": 0.584,
+          "width": 2.78
+        },
+        "Southeast Asia": {
+          "cities": 14,
+          "monitors": 20,
+          "days": 1241,
+          "within": 0.925,
+          "error": 0.231,
+          "raw_error": 0.349,
+          "width": 1.85
+        },
+        "Dirty air": {
+          "cities": 93,
+          "monitors": 222,
+          "days": 3025,
+          "within": 0.935,
+          "error": 0.295,
+          "raw_error": 0.269,
+          "width": 2.58
+        }
+      }
+    },
+    "sensors": {
+      "low": {
+        "sensors": 0.6579,
+        "sensor_community": 0.1215,
+        "single": 0.027,
+        "Elsewhere": 0.2635,
+        "Europe": 0.2334,
+        "North America": 0.2015,
+        "South Asia": 0.5079,
+        "Southeast Asia": 0.4523
+      },
+      "middle": {
+        "sensors": 0.9208,
+        "sensor_community": 0.1197,
+        "single": -0.0561,
+        "Elsewhere": 0.3504,
+        "Europe": 0.2695,
+        "North America": 0.2277,
+        "South Asia": 0.5977,
+        "Southeast Asia": 0.4846
+      },
+      "high": {
+        "sensors": 1.0649,
+        "sensor_community": 0.0091,
+        "single": 0.1191,
+        "Elsewhere": 0.8886,
+        "Europe": 0.4914,
+        "North America": 0.2918,
+        "South Asia": 1.0889,
+        "Southeast Asia": 0.741
+      },
+      "margin": {
+        "Dirty air": 0.1635,
+        "Elsewhere": 0.3458,
+        "Europe": 0.0308,
+        "North America": 0.0363,
+        "South Asia": 0.1531,
+        "Southeast Asia": 0.0267
+      },
+      "tested": {
+        "Elsewhere": {
+          "cities": 21,
+          "monitors": 56,
+          "days": 12424,
+          "within": 0.956,
+          "error": 0.41,
+          "raw_error": 0.604,
+          "width": 3.91
+        },
+        "Europe": {
+          "cities": 162,
+          "monitors": 316,
+          "days": 67673,
+          "within": 0.926,
+          "error": 0.279,
+          "raw_error": 0.521,
+          "width": 1.88
+        },
+        "North America": {
+          "cities": 123,
+          "monitors": 178,
+          "days": 45610,
+          "within": 0.922,
+          "error": 0.259,
+          "raw_error": 0.382,
+          "width": 1.68
+        },
+        "South Asia": {
+          "cities": 12,
+          "monitors": 103,
+          "days": 20464,
+          "within": 0.943,
+          "error": 0.341,
+          "raw_error": 0.563,
+          "width": 2.94
+        },
+        "Southeast Asia": {
+          "cities": 14,
+          "monitors": 20,
+          "days": 5946,
+          "within": 0.942,
+          "error": 0.249,
+          "raw_error": 0.393,
+          "width": 2.11
+        },
+        "Dirty air": {
+          "cities": 136,
+          "monitors": 287,
+          "days": 12702,
+          "within": 0.938,
+          "error": 0.302,
+          "raw_error": 0.304,
+          "width": 2.78
+        }
+      }
+    },
+    "model": {
+      "low": {
+        "model": 0.6946,
+        "East Asia": 0.1099,
+        "Elsewhere": -0.1211,
+        "Europe": 0.1503,
+        "North America": 0.0389,
+        "Oceania": 0.1645,
+        "South America": 0.4786,
+        "South Asia": 0.3379,
+        "Southeast Asia": 0.41
+      },
+      "middle": {
+        "model": 0.9114,
+        "East Asia": 0.0876,
+        "Elsewhere": 0.0077,
+        "Europe": 0.1596,
+        "North America": 0.0856,
+        "Oceania": 0.1489,
+        "South America": 0.667,
+        "South Asia": 0.5532,
+        "Southeast Asia": 0.3604
+      },
+      "high": {
+        "model": 1.1007,
+        "East Asia": 0.096,
+        "Elsewhere": 0.3828,
+        "Europe": 0.2409,
+        "North America": 0.2592,
+        "Oceania": 0.2693,
+        "South America": 1.1133,
+        "South Asia": 0.7746,
+        "Southeast Asia": 0.5011
+      },
+      "margin": {
+        "Dirty air": 0.254,
+        "East Asia": 0.0184,
+        "Elsewhere": 0.0875,
+        "Europe": 0.0299,
+        "North America": 0.0567,
+        "Oceania": 0.1037,
+        "South America": 0.161,
+        "South Asia": 0.0487,
+        "Southeast Asia": 0.053
+      },
+      "tested": {
+        "East Asia": {
+          "cities": 37,
+          "monitors": 72,
+          "days": 4473,
+          "within": 0.916,
+          "error": 0.253,
+          "raw_error": 0.331,
+          "width": 1.8
+        },
+        "Elsewhere": {
+          "cities": 13,
+          "monitors": 21,
+          "days": 641,
+          "within": 0.906,
+          "error": 0.559,
+          "raw_error": 0.544,
+          "width": 2.67
+        },
+        "Europe": {
+          "cities": 195,
+          "monitors": 361,
+          "days": 17790,
+          "within": 0.912,
+          "error": 0.293,
+          "raw_error": 0.288,
+          "width": 1.74
+        },
+        "North America": {
+          "cities": 257,
+          "monitors": 355,
+          "days": 24512,
+          "within": 0.917,
+          "error": 0.396,
+          "raw_error": 0.451,
+          "width": 1.98
+        },
+        "Oceania": {
+          "cities": 14,
+          "monitors": 27,
+          "days": 2034,
+          "within": 0.932,
+          "error": 0.265,
+          "raw_error": 0.289,
+          "width": 1.92
+        },
+        "South America": {
+          "cities": 21,
+          "monitors": 47,
+          "days": 2482,
+          "within": 0.943,
+          "error": 0.237,
+          "raw_error": 0.668,
+          "width": 3.02
+        },
+        "South Asia": {
+          "cities": 91,
+          "monitors": 255,
+          "days": 15047,
+          "within": 0.937,
+          "error": 0.35,
+          "raw_error": 0.417,
+          "width": 2.32
+        },
+        "Southeast Asia": {
+          "cities": 27,
+          "monitors": 37,
+          "days": 2377,
+          "within": 0.908,
+          "error": 0.309,
+          "raw_error": 0.311,
+          "width": 1.98
+        },
+        "Dirty air": {
+          "cities": 219,
+          "monitors": 442,
+          "days": 8376,
+          "within": 0.917,
+          "error": 0.362,
+          "raw_error": 0.471,
+          "width": 3.0
+        }
+      }
+    }
+  }
+}

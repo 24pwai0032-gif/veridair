@@ -21,10 +21,10 @@ flowchart LR
   operator -->|uploads data or adds live sensors,<br/>calibrates, handles drift alerts| veridair
   officer -->|checks exceedances,<br/>downloads reports| veridair
   researcher -->|uses the API| veridair
-  public -->|reads the status page| veridair
+  public -->|reads the status page,<br/>looks up any place| veridair
   veridair -->|live readings,<br/>every 15 minutes| airgradient
   veridair -->|hourly readings,<br/>with a key| openaq
-  veridair -->|weather, place names| meteo
+  veridair -->|weather, place names,<br/>air model| meteo
   veridair -->|questions and tool results| llm
 ```
 
@@ -46,6 +46,7 @@ flowchart LR
   llm[LLM provider]
 
   web -->|JSON and live events| api
+  web -->|any place's sensors| ext
   api --> pg
   api -->|cache, sessions, queue| redis
   api -->|stores uploads| files
@@ -204,6 +205,41 @@ sequenceDiagram
   end
 ```
 
+## Any place in the world
+
+What happens when somebody picks a place on the page about the world. This page works without the API and its database. [ADR-014](adr/014-any-place-in-the-world.md) gives the reasons.
+
+```mermaid
+sequenceDiagram
+  actor V as Visitor
+  participant P as Page /world
+  participant W as Web app's server
+  participant M as AirGradient's map
+  participant O as Open-Meteo
+  participant T as Map tiles
+
+  V->>P: Pick a place
+  par Who measures there
+    P->>W: GET /api/world/place
+    W->>M: Live sensors within 25 km
+    W->>M: Hours of the nearest, and of others if these have gaps
+    W-->>P: Sensors, eight days of hours
+  and What the air model says
+    P->>O: The past week and the next days, hour by hour
+    O-->>P: PM2.5
+  and The land, in a web worker
+    P->>T: Hills
+    P->>T: Water and streets
+  end
+  P->>P: Take the best evidence, correct it, add its range
+  P-->>V: The number, what it rests on, and the sensors on the land
+  opt Once, and again every half hour
+    P->>W: GET /api/world/now
+    W->>M: Every live sensor on Earth
+    W-->>P: Lights for the globe, numbers for the table
+  end
+```
+
 ## Ask the analyst
 
 ```mermaid
@@ -287,7 +323,7 @@ stateDiagram-v2
 
 Everything runs on one server with Docker. [ADR-008](adr/008-one-server.md) gives the reasons, and [deploy.md](deploy.md) the steps.
 
-The live demo at [veridair.amplify.app](https://veridair.amplify.app) is only the web app, on [AWS Amplify](deploy.md#only-show-the-demo-on-aws-amplify). It answers from recorded data.
+The live demo at [veridair.amplify.app](https://veridair.amplify.app) is only the web app, on [AWS Amplify](deploy.md#only-show-the-demo-on-aws-amplify). Its network is a recording. Only its page about the world is live.
 
 ```mermaid
 flowchart TB
@@ -367,8 +403,9 @@ sequenceDiagram
 | Calibration, drift, uncertainty | Built and tested |
 | Sensors, CSV and OpenAQ ingestion, jobs, live progress, compliance | Built and tested |
 | Live sensors from AirGradient's map, anywhere | Built; tested with recorded answers, and by hand with Peshawar, Lahore and Hampton |
+| Any place in the world, with a range around its number | Built and tested. The ranges were checked at 1,296 official monitors |
 | Running on one computer without Docker | Built and used on Windows. CI tests its parts on Linux |
 | Web app | Built and tested |
 | Analyst agent, health advice, PDF reports | Built; tested with a scripted model, not yet with a real one |
-| Recorded demo on AWS Amplify | Live. Every push to `main` updates it |
+| Demo on AWS Amplify | Live. Every push to `main` updates it |
 | Public server setup, HTTPS, backups | Built; tested in CI, not yet on a real server |

@@ -2,7 +2,7 @@
 
 **Verified air data, from any sensor.**
 
-**Live demo: [veridair.amplify.app](https://veridair.amplify.app).** Sign in as `demo@example.com` with any password. It runs on recorded, simulated data, so look around freely: nothing can be changed.
+**Live demo: [veridair.amplify.app](https://veridair.amplify.app).** Open [World](https://veridair.amplify.app/world) to see the air of any place right now. For the rest, sign in as `demo@example.com` with any password. That part runs on recorded, simulated data, so look around freely: nothing can be changed.
 
 Low-cost air-quality sensors are everywhere, but their readings are biased, they drift, and every country labels them differently. Veridair is a trust layer on top of them. It calibrates sensors of any brand against a reference, spots the ones going wrong, and puts readings into official categories with an honest confidence level.
 
@@ -10,6 +10,7 @@ Low-cost air-quality sensors are everywhere, but their readings are biased, they
 
 ## What it does
 
+- **Shows the air of any place on Earth** in 3D, above its real hills and streets. Every number says what it rests on, and the range that an official monitor would be in, nine times out of ten.
 - **Follows live sensors** in any city on [AirGradient's open map](https://www.airgradient.com/map/), with new readings every 15 minutes. You can also upload a CSV file or link OpenAQ stations.
 - **Calibrates** a sensor against a reference beside it, and gives every value a 90% range.
 - **Watches for drift**, and says whether the sensor or the weather is the likely cause.
@@ -25,6 +26,16 @@ Low-cost air-quality sensors are everywhere, but their readings are biased, they
 | ![An answer from the agent, with a chart](docs/screenshots/answer.jpg) | ![The public status page](docs/screenshots/status.jpg) |
 
 The pictures above show a simulated network around Peshawar, not real measurements.
+
+## Any place in the world
+
+![The page about the world: Lahore's air today with its range, a column of light at each live sensor, and a globe with everybody who measures](docs/screenshots/world.jpg)
+
+Lahore on the evening of 25 December 2026. Data: AirGradient's open map, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and CAMS via Open-Meteo, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Most maps of the world's air show a number and don't say how far to trust it. But of the 369 cities where more than a million people live, only 46 had an official monitor with open live data on this map that day. 110 had only low-cost sensors, and 213 had none at all.
+
+So we compared a year of low-cost sensors and of the CAMS air model with 1,296 official monitors around the world, and learned how to correct them in each region. In cities that the formulas had never seen, the 90% range held on 91 to 96% of the days. [ADR-014](docs/adr/014-any-place-in-the-world.md) has the details, and the limits.
 
 ## See live air on your own computer
 
@@ -75,8 +86,9 @@ To repeat the last one, start the live version once, then run `uv run python scr
 ## Limits
 
 - Calibration needs some weeks beside a reference. Veridair makes that go further, but doesn't replace reference monitors.
-- Our evidence comes from two real places, one in Italy in 2004 and 2005 and one in Virginia in 2026, plus simulated data.
-- An uncalibrated sensor can be far off, and Veridair can't say how far. That is the case for every sensor in Peshawar.
+- Our evidence for calibration comes from two real places, one in Italy in 2004 and 2005 and one in Virginia in 2026, plus simulated data.
+- On the page about the world, places without any official monitor near by can't be checked. Their ranges come from cities in the same region that have one, or from the rest of the world where the region has too few.
+- An uncalibrated sensor can be far off, and the pages of a network can't say how far. That is the case for every sensor in Peshawar. The page about the world gives a wide range instead, learned in other cities.
 - The agent has been tested with a scripted model, not yet with a real one.
 - The health advice is EPA's. The Urdu, Arabic and Spanish wording is unofficial and needs checking by native speakers.
 
@@ -112,6 +124,6 @@ Every push to `main` also updates the [live demo](https://veridair.amplify.app) 
 
 ## Data
 
-Live readings come from [AirGradient's open map](https://www.airgradient.com/map/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Every page names the people who run the sensors.
+Live readings come from [AirGradient's open map](https://www.airgradient.com/map/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Every page names the people who run the sensors. Estimates come from the [CAMS](https://atmosphere.copernicus.eu/) air model through [Open-Meteo](https://open-meteo.com/), whose free service is for non-commercial use. The foot of each page names who made the hills, streets and place names.
 
 The notebooks download the UCI dataset on first use. It is for research only, so it is never part of the product.

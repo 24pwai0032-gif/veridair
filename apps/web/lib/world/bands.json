@@ -1,0 +1,48 @@
+{
+  "name": "US EPA AQI (2024 PM2.5 update)",
+  "source_url": "https://document.airnow.gov/technical-assistance-document-for-the-reporting-of-daily-air-quailty.pdf",
+  "decimals": 1,
+  "bands": [
+    {
+      "from": 0.0,
+      "code": "good",
+      "label": "Good",
+      "color": "#00E400"
+    },
+    {
+      "from": 9.1,
+      "code": "moderate",
+      "label": "Moderate",
+      "color": "#FFFF00"
+    },
+    {
+      "from": 35.5,
+      "code": "usg",
+      "label": "Unhealthy for Sensitive Groups",
+      "color": "#FF7E00"
+    },
+    {
+      "from": 55.5,
+      "code": "unhealthy",
+      "label": "Unhealthy",
+      "color": "#FF0000"
+    },
+    {
+      "from": 125.5,
+      "code": "very_unhealthy",
+      "label": "Very Unhealthy",
+      "color": "#8F3F97"
+    },
+    {
+      "from": 225.5,
+      "code": "hazardous",
+      "label": "Hazardous",
+      "color": "#7E0023"
+    }
+  ],
+  "who": {
+    "name": "WHO Air Quality Guidelines (2021)",
+    "source_url": "https://www.ncbi.nlm.nih.gov/books/NBK574591/table/ch3.tab26/",
+    "limit": 15.0
+  }
+}

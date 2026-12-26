@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useTheme } from "@/components/shell/theme";
 import { cx } from "@/components/ui/primitives";
-import { middle } from "@/components/world/land";
+import { middle } from "@/lib/world/geo";
 import type { Place } from "@/components/world/scene";
 import { graphicsReady, idle } from "@/lib/graphics";
 import { stack, tether } from "@/lib/labels";

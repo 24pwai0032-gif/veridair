@@ -1,10 +1,13 @@
+import Link from "next/link";
 import { AirNow } from "@/components/marketing/air-now";
+import { Anywhere } from "@/components/marketing/anywhere";
 import { ClearView } from "@/components/marketing/clear-view";
 import { DemoWeek } from "@/components/marketing/demo-week";
 import { ButtonLink } from "@/components/ui/primitives";
 import { Tilt } from "@/components/ui/tilt";
 import demo from "@/lib/demo-week.json";
 import { number, percent } from "@/lib/format";
+import { STUDY } from "@/lib/world/judge";
 
 /** The network whose public page is shown as the example. Next puts the value in at build time. */
 const EXAMPLE = process.env.NEXT_PUBLIC_STATUS_PAGE || "demo";
@@ -37,8 +40,17 @@ const STEPS = [
   ["Clean", "Faults and gaps are flagged. Nothing is deleted."],
   ["Calibrate", "Models learn from the past and are tested on later weeks."],
   ["Watch", "Each sensor is checked nightly for drift."],
-  ["Share", "Publish a status page that anyone can read."],
-];
+  [
+    "Share",
+    <>
+      Publish a{" "}
+      <Link href={`/status/${EXAMPLE}`} className="text-text underline underline-offset-2">
+        status page
+      </Link>{" "}
+      that anyone can read.
+    </>,
+  ],
+] as const;
 
 export default function Landing() {
   return (
@@ -59,13 +71,31 @@ export default function Landing() {
               <ButtonLink href="/login?new=1" variant="primary" className="h-12 px-6">
                 Start with your data
               </ButtonLink>
-              <ButtonLink href={`/status/${EXAMPLE}`} className="h-12 px-6 backdrop-blur-md">
-                See a public status page
+              <ButtonLink href="/world" className="h-12 px-6 backdrop-blur-md">
+                See the air anywhere
               </ButtonLink>
             </div>
             <AirNow slug={EXAMPLE} />
           </div>
         </div>
+      </section>
+
+      <section
+        aria-labelledby="anywhere"
+        className="relative mx-auto grid max-w-7xl items-center gap-x-10 gap-y-7 px-5 pt-6 pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:pt-14 lg:pb-24"
+      >
+        <div className="halo max-w-[36rem] self-end">
+          <h2 id="anywhere" className="text-3xl leading-[1.1] font-light lg:text-4xl">
+            The air of any place, and how sure that is
+          </h2>
+          <p className="mt-5 text-base lg:text-lg lg:leading-relaxed">
+            Choose any town on Earth. Veridair corrects the nearest public sensors with the help of
+            an air model and shows the range that the truth lies in, nine times out of ten. It was
+            tested on {STUDY.monitors.toLocaleString("en")} official monitors in cities that it
+            hadn’t seen.
+          </p>
+        </div>
+        <Anywhere />
       </section>
 
       <section aria-labelledby="week" className="arrives relative mx-auto max-w-7xl px-5 pb-16">

@@ -79,6 +79,7 @@ export function useScope() {
   const href = useCallback(
     (path: string) => {
       const [base = "", own] = path.split("?");
+      if (base === "/world") return path; // it is public, and has neither
       const next = new URLSearchParams(own);
       const current = new URLSearchParams(query);
       for (const key of KEYS) {

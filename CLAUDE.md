@@ -11,7 +11,7 @@
 - MAPIE: use the v1 API (SplitConformalRegressor/Classifier, predict_interval, predict_set).
 - Every tenant query is scoped by workspace_id.
 - Frontend types come from the generated OpenAPI client. No hand-written API types.
-- UI: follow docs/adr/010-living-sky-and-3d.md, docs/adr/013-the-valley-and-data-in-3d.md and apps/web/app/tokens.css, not Section 9.2. Nothing may exist only in 3D. Skeletons not spinners. Respect prefers-reduced-motion. Charts never receive more than 2,000 points.
+- UI: follow docs/adr/010-living-sky-and-3d.md, docs/adr/013-the-valley-and-data-in-3d.md, docs/adr/014-any-place-in-the-world.md and apps/web/app/tokens.css, not Section 9.2. Nothing may exist only in 3D. Skeletons not spinners. Respect prefers-reduced-motion. Charts never receive more than 2,000 points.
 - Agents: every number in an answer must come from a tool result.
 - Never add Claude attribution to commits or pull requests.
 

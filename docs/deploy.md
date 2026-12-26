@@ -55,6 +55,7 @@ Visitors can now open `/status/peshawar` without signing in, or sign in as `demo
 - **The demo account is shared.** It can't change the network, but people using it see each other's conversations with the agent, and share its limit of 10 questions a minute.
 - **The agent gives scripted answers** until you choose a language model. Set `LLM_PROVIDER` and `LLM_API_KEY` in `.env`, then run step 4 again. Every question then costs money, so set a spending limit with the provider first.
 - **Live readings come from a free service without promises,** AirGradient's open map. When it doesn't answer, the pages show how old the last reading is.
+- **The page about the world,** `/world`, needs no setting up. The server reads AirGradient's map for it, and each visitor's browser asks Open-Meteo and the map tiles itself. Open-Meteo is free for non-commercial use only, so a business needs one of its paid plans.
 - **The simulated network's dates don't move.** Its data ends on the day you loaded it. Run step 5 again to replace it with a fresh one. This also makes a new password, unless you pass one with `exec -e DEMO_PASSWORD=...`.
 
 ## Look after it
@@ -83,7 +84,7 @@ A backup only restores into the TimescaleDB version it came from, which is the o
 
 ## Only show the demo, on AWS Amplify
 
-[Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html) runs the web app, but not the Python API or its database. So there it answers from the recorded demo: the simulated network, where nothing can be changed. The free Basic plan is enough. For live sensors, use a server as above.
+[Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html) runs the web app, but not the Python API or its database. So there it answers from the recorded demo: the simulated network, where nothing can be changed. Only the page about the world is live there, because it doesn't need the API. The free Basic plan is enough. For a network with live sensors, use a server as above.
 
 The Amplify app is connected to this repository, so a push to `main` updates [veridair.amplify.app](https://veridair.amplify.app) and a push to any other branch updates its preview. To see your own changes in the preview without a push, sign in with `aws login` and run this at the top of the repository:
 

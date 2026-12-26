@@ -7,10 +7,10 @@ import { type Screen, settingOf } from "../components/world/views";
 import { answer } from "../demo/recording.mjs";
 import { ApiError, parseEvents, unwrap } from "./api/client";
 import { asMessages, begin, blocks, reduce, type ChatEvent } from "./chat";
-import { eachOnce, LAND, withLinks } from "./credits";
+import { eachOnce, LAND, withLinks, WORLD } from "./credits";
 import { cutOff } from "./cut-off";
 import { explainDrift } from "./drift";
-import { ago, dateFormat, day, number, plural, roundUp, score, shortName } from "./format";
+import { ago, dateFormat, day, number, plural, roundUp, score, shortName, steps } from "./format";
 import { stack, tether } from "./labels";
 import { newestLive } from "./live";
 import { readStatus } from "./public-status";
@@ -154,6 +154,22 @@ describe("credits", () => {
       page: "https://creativecommons.org/licenses/by-sa/4.0/",
     });
   });
+  it("links everybody whose data the page about the world shows", () => {
+    const linked = withLinks(WORLD).flatMap((part) => (part.page ? [part.text] : []));
+    expect(linked).toEqual([
+      "AirGradient",
+      "CC BY-SA 4.0",
+      "OpenAQ",
+      "Sensor.Community",
+      "Copernicus",
+      "Open-Meteo",
+      "CC BY 4.0",
+      "GeoNames",
+      "CC BY 4.0",
+      "Natural Earth",
+      "Mapterhorn",
+    ]);
+  });
 });
 
 describe("the valley behind the pages", () => {
@@ -175,7 +191,13 @@ describe("the valley behind the pages", () => {
   });
   it("names whose land it is", () => {
     const linked = withLinks(LAND).flatMap((part) => (part.page ? [part.text] : []));
-    expect(linked).toEqual(["Terrain Tiles", "OpenFreeMap", "OpenMapTiles", "OpenStreetMap"]);
+    expect(linked).toEqual([
+      "Terrain Tiles",
+      "Mapterhorn",
+      "OpenFreeMap",
+      "OpenMapTiles",
+      "OpenStreetMap",
+    ]);
   });
   it("gives an unknown value a lower column than any other", () => {
     expect(tallOf(null, 50)).toBeLessThan(tallOf(0, 50));
@@ -324,6 +346,13 @@ describe("short labels and axes", () => {
   });
   it("ends an axis on a round number", () => {
     expect([0, 0.07, 14.2, 66, 101, 999].map(roundUp)).toEqual([1, 0.08, 15, 80, 120, 1000]);
+  });
+  it("marks an axis at round steps, and not too many", () => {
+    expect(steps(100)).toEqual([0, 20, 40, 60, 80, 100]);
+    expect(steps(143)).toEqual([0, 50, 100]);
+    expect(steps(17)).toEqual([0, 5, 10, 15]);
+    for (const end of [0.7, 3, 26, 51, 99, 101, 249, 1080])
+      expect(steps(end).length).toBeLessThanOrEqual(6);
   });
 });
 

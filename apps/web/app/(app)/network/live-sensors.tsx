@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import {
   Badge,
@@ -64,7 +65,11 @@ export function LiveSensors() {
       <p className="text-muted mt-3 max-w-[76ch] text-xs">
         Thousands of public sensors are on AirGradient’s open map, and some official monitors too.
         The ones you add bring up to 90 days of history, and then send a new reading every 15
-        minutes.
+        minutes. The{" "}
+        <Link href="/world" className="text-text underline underline-offset-2">
+          world page
+        </Link>{" "}
+        shows who measures in every city.
       </p>
       {asked && (
         <div className="mt-5 border-t pt-4">

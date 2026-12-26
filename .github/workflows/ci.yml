@@ -25,7 +25,8 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run python scripts/export_openapi.py --check
-      - run: uv run mypy packages/veridair_ml/src apps/agents/src apps/api/veridair_api scripts/live.py
+      - run: uv run python scripts/world.py bands --check
+      - run: uv run mypy packages/veridair_ml/src apps/agents/src apps/api/veridair_api scripts/live.py scripts/world.py
       - run: uv run mypy --platform win32 scripts/live.py
 
   ml:

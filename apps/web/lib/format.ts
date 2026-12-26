@@ -74,5 +74,14 @@ export function roundUp(value: number): number {
   return Number((step * power).toPrecision(3));
 }
 
+/** Round steps from 0 to the end of an axis, at most five of them. */
+export function steps(end: number): number[] {
+  const power = 10 ** Math.floor(Math.log10(end / 5));
+  const step = [1, 2, 2.5, 5, 10].map((s) => s * power).find((s) => end / s < 5.01)!;
+  return Array.from({ length: Math.floor(end / step + 0.01) + 1 }, (_, i) =>
+    Number((i * step).toPrecision(6)),
+  );
+}
+
 export const plural = (count: number, one: string, many = `${one}s`) =>
   `${count.toLocaleString("en")} ${count === 1 ? one : many}`;

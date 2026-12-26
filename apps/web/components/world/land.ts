@@ -1,8 +1,9 @@
 /**
- * The real ground around a network: hills, water and streets. Places packed by scripts/land.py come
- * with the app. Anywhere else, the hills come from the same open elevation tiles, without streets.
- * All of this runs in a worker (land-worker.ts), because it takes too long for the page's thread.
+ * The real ground around a place: hills, water and streets, and what they become before they are
+ * drawn. tiles.ts reads them. Both run in a worker (land-worker.ts), because this takes too long
+ * for the page's thread.
  */
+import { KM_LAT, kmLon, type Spot } from "@/lib/world/geo";
 
 export type Land = {
   west: number;
@@ -19,35 +20,12 @@ export type Land = {
   streets: { kind: number; points: Float32Array }[];
 };
 
-export type Spot = { lat: number; lon: number };
 type Head = Pick<Land, "west" | "east" | "south" | "north" | "size" | "wet"> & {
   lowest: number;
   step: number;
   grid: number;
   roads: number;
 };
-
-// Written out in full, so that the build finds the files.
-const PACKED = [
-  { lat: 34.006, lon: 71.495, url: () => new URL("./land/peshawar.bin", import.meta.url) },
-  { lat: 37.03, lon: -76.38, url: () => new URL("./land/hampton.bin", import.meta.url) },
-];
-const TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
-/** A packed place reaches 38 km to each side. Sites this near its middle see hills all around. */
-const NEAR_KM = 22;
-const KM_LAT = 110.9;
-const kmLon = (lat: number) => 111.32 * Math.cos((lat * Math.PI) / 180);
-
-export const middle = (spots: Spot[]): Spot => {
-  const mid = (key: keyof Spot) => {
-    const all = spots.map((s) => s[key]);
-    return (Math.min(...all) + Math.max(...all)) / 2;
-  };
-  return { lat: mid("lat"), lon: mid("lon") };
-};
-
-export const kmBetween = (a: Spot, b: Spot) =>
-  Math.hypot((a.lon - b.lon) * kmLon(a.lat), (a.lat - b.lat) * KM_LAT);
 
 /** Undo pack() of scripts/land.py. */
 export function unpack(data: Uint8Array): Land {
@@ -99,75 +77,6 @@ export function unpack(data: Uint8Array): Land {
   return { west, east, south, north, size, heights, wet, water, streets };
 }
 
-async function packed(url: URL): Promise<Land> {
-  const { body, ok } = await fetch(url);
-  if (!ok || !body) throw new Error("This land can't be read");
-  const plain = body.pipeThrough(new DecompressionStream("gzip"));
-  return unpack(new Uint8Array(await new Response(plain).arrayBuffer()));
-}
-
-/** Two by two tiles around the middle, which makes a square of 50 to 90 km in most places. */
-async function fromTiles({ lat, lon }: Spot): Promise<Land> {
-  const zoom = Math.abs(lat) > 52 ? 8 : 9;
-  const n = 2 ** zoom;
-  const down = (Math.PI - Math.asinh(Math.tan((lat * Math.PI) / 180))) / (2 * Math.PI);
-  const [x, y] = [Math.round(((lon + 180) / 360) * n) - 1, Math.round(down * n) - 1];
-  const size = 512;
-  const canvas = new OffscreenCanvas(size, size);
-  const pen = canvas.getContext("2d", { willReadFrequently: true })!;
-  await Promise.all(
-    [0, 1, 2, 3].map(async (i) => {
-      const [dx, dy] = [i % 2, i >> 1];
-      const answer = await fetch(`${TILES}/${zoom}/${(x + dx + n) % n}/${y + dy}.png`);
-      if (!answer.ok) throw new Error("This land can't be read");
-      pen.drawImage(await createImageBitmap(await answer.blob()), dx * 256, dy * 256);
-    }),
-  );
-  const { data } = pen.getImageData(0, 0, size, size);
-  const heights = new Float32Array(size * size);
-  const water = new Uint8Array(size * size);
-  for (let i = 0; i < heights.length; i++) {
-    const metres = data[i * 4]! * 256 + data[i * 4 + 1]! + data[i * 4 + 2]! / 256 - 32_768;
-    heights[i] = Math.max(metres, 0);
-    water[i] = metres <= 0 ? 1 : 0;
-  }
-  const latOf = (row: number) =>
-    (Math.atan(Math.sinh(Math.PI * (1 - (2 * row) / n))) * 180) / Math.PI;
-  return {
-    west: (x / n) * 360 - 180,
-    east: ((x + 2) / n) * 360 - 180,
-    north: latOf(y),
-    south: latOf(y + 2),
-    size,
-    heights,
-    wet: size,
-    water,
-    streets: [],
-  };
-}
-
-/** Open country, for when nothing can be fetched. It has no hills, so none are made up. */
-function plain({ lat, lon }: Spot): Land {
-  const [high, wide] = [38 / KM_LAT, 38 / kmLon(lat)];
-  return {
-    west: lon - wide,
-    east: lon + wide,
-    south: lat - high,
-    north: lat + high,
-    size: 2,
-    heights: new Float32Array(4),
-    wet: 1,
-    water: new Uint8Array(1),
-    streets: [],
-  };
-}
-
-/** The land around a place. */
-export function landAround(mid: Spot): Promise<Land> {
-  const near = PACKED.find((place) => kmBetween(place, mid) < NEAR_KM);
-  return (near ? packed(near.url()) : fromTiles(mid)).catch(() => plain(mid));
-}
-
 /** Height smoothly between cells, at a place from 0 to 1 across the land. */
 export function heightAt(
   { size, heights }: Pick<Land, "size" | "heights">,
@@ -183,8 +92,10 @@ export function heightAt(
   return upper * (1 - fy) + lower * fy;
 }
 
-/** Heights are drawn this many times taller, as on most relief maps. */
+/** Heights are drawn this many times taller, as on most relief maps. Mountains that rise more than
+ *  `HIGH` metres above a place are tall enough with less. */
 const TALLER = 3;
+const HIGH = 1200;
 /** Metres between two lamps, for each class of street. */
 const APART = [48, 60, 75, 95, 120];
 const GLOW = 128;
@@ -199,6 +110,8 @@ export type Parts = {
   wide: number;
   high: number;
   size: number;
+  /** How many times taller than wide everything is. */
+  taller: number;
   heights: Float32Array;
   /** The same heights as half floats, which every graphics card can blend. */
   relief: Uint16Array;
@@ -268,7 +181,9 @@ export function prepare(land: Land, mid: Spot): Parts {
   ];
   const [left, top] = [-x0 * wide, -y0 * high];
   const floor = heightAt(land, x0, y0);
-  const heights = land.heights.map((metres) => ((metres - floor) / 1000) * TALLER);
+  const peaks = Float32Array.from(land.heights).sort()[Math.floor(land.heights.length * 0.97)]!;
+  const taller = TALLER * Math.min(HIGH / Math.max(peaks - floor, 1), 1);
+  const heights = land.heights.map((metres) => ((metres - floor) / 1000) * taller);
   const at = (x: number, z: number) =>
     heightAt({ size, heights }, (x - left) / wide, (z - top) / high);
 
@@ -311,6 +226,7 @@ export function prepare(land: Land, mid: Spot): Parts {
     wide,
     high,
     size,
+    taller,
     heights,
     relief: Uint16Array.from(heights, half),
     wet,

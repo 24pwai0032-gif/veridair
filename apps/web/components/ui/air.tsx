@@ -50,7 +50,7 @@ export function CategoryMark({
   category,
   size = 12,
 }: {
-  category?: Category & { rank: number };
+  category?: Pick<Category, "color"> & { rank: number };
   size?: number;
 }) {
   if (!category)

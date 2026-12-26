@@ -10,7 +10,7 @@ import type { Create, Look, Made, Tip } from "./display";
 function follow(parent: HTMLElement) {
   const labels = new Map<string, HTMLElement>();
   return (tips: Tip[]) => {
-    for (const { id, x, y } of tips) {
+    for (const { id, x, y, hidden } of tips) {
       let label = labels.get(id);
       if (!label?.isConnected) {
         label = parent.querySelector<HTMLElement>(`[data-tip="${id}"]`) ?? undefined;
@@ -18,7 +18,7 @@ function follow(parent: HTMLElement) {
         labels.set(id, label);
       }
       label.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-      label.style.opacity = "1";
+      label.style.opacity = hidden ? "0" : "1";
     }
   };
 }
@@ -56,7 +56,7 @@ export function View3D<T>({
   const latest = useRef(data);
   const loader = useRef(load);
   const drawn = useRef(onDrawn);
-  const held = useRef<number | null>(null);
+  const held = useRef<{ x: number; y: number } | null>(null);
   const turned = useRef(false);
   const [flat, setFlat] = useState(false);
   const [over, setOver] = useState<number | null>(null);
@@ -108,17 +108,17 @@ export function View3D<T>({
   const point = (event: PointerEvent<HTMLElement>) => {
     const { left, top } = event.currentTarget.getBoundingClientRect();
     const [x, y] = [event.clientX - left, event.clientY - top];
-    if (turns && held.current !== null && event.buttons) {
-      const moved = event.clientX - held.current;
+    if (turns && held.current && event.buttons) {
+      const [across, down] = [event.clientX - held.current.x, event.clientY - held.current.y];
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
-        if (Math.abs(moved) < 5) return; // still a click
+        if (Math.hypot(across, down) < 5) return; // still a click
         event.currentTarget.setPointerCapture(event.pointerId);
         turned.current = true;
       }
-      held.current = event.clientX;
+      held.current = { x: event.clientX, y: event.clientY };
       setOver(null);
       made.current?.light?.(null);
-      return made.current?.drag(moved);
+      return made.current?.drag(across, down);
     }
     const index = made.current?.pick?.(x, y) ?? null;
     if (index !== over) setOver(index);
@@ -142,7 +142,7 @@ export function View3D<T>({
       style={style}
       aria-hidden
       onPointerDown={(event) => {
-        held.current = event.clientX;
+        held.current = { x: event.clientX, y: event.clientY };
         turned.current = false;
         point(event);
       }}

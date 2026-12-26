@@ -13,6 +13,9 @@ const config: NextConfig = {
   rewrites: async () =>
     process.env.RECORDED ? [] : [{ source: "/v1/:path*", destination: `${api}/v1/:path*` }],
   outputFileTracingIncludes: { "/v1/*": ["./demo/recording.json.gz"] },
+  // There is a page for every town on Earth. Those made on demand stay in memory, which has a limit,
+  // so that nobody can fill the disk with them.
+  experimental: { isrFlushToDisk: false },
   headers: async () => [
     {
       source: "/:path*",

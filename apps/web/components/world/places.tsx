@@ -6,18 +6,40 @@ import { stack, tether } from "@/lib/labels";
 import { type Place, scene } from "./scene";
 import type { Tip } from "./world-scene";
 
-/** Moves the labels along with their columns. Labels of neighbouring sites stack up. */
+type Edges = { left: number; right: number; top: number; bottom: number };
+/** Whether a label lies over a part of the page, or closer to it than `room`. */
+function over(label: Edges, { box, round }: { box: Edges; round: boolean }, room: number) {
+  if (!round)
+    return (
+      label.left < box.right + room &&
+      label.right > box.left - room &&
+      label.top < box.bottom + room &&
+      label.bottom > box.top - room
+    );
+  const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+  const nearest = [
+    Math.min(Math.max(x, label.left), label.right) - x,
+    Math.min(Math.max(y, label.top), label.bottom) - y,
+  ] as const;
+  return Math.hypot(...nearest) < (box.right - box.left) / 2 + room;
+}
+
+/**
+ * Moves the labels along with their columns. Labels of neighbouring sites stack up. They keep off
+ * the parts of the page with `data-clear`, which can be "round".
+ */
 function labeller(parent: HTMLElement) {
   const labels = new Map(
     [...parent.querySelectorAll<HTMLElement>("[data-place]")].map((e) => [e.dataset.place, e]),
   );
+  const covered = new Set<HTMLElement>();
   const order: number[] = [];
   const raised: number[] = [];
   return (tips: Tip[], still: boolean) => {
     const seen = tips.flatMap((tip) => {
       const label = labels.get(tip.id);
       if (!label) return [];
-      const outside = tip.x < 0 || tip.x > parent.clientWidth;
+      const outside = tip.hidden || tip.x < 0 || tip.x > parent.clientWidth;
       label.style.visibility = outside ? "hidden" : "";
       if (outside) return [];
       const [width, height] = [label.offsetWidth, label.offsetHeight];
@@ -31,8 +53,25 @@ function labeller(parent: HTMLElement) {
       raised[i] = rise;
       return { ...seen[i]!, low: seen[i]!.y - rise };
     });
+    const parts = [...document.querySelectorAll<HTMLElement>("[data-clear]")].map((part) => ({
+      box: part.getBoundingClientRect(),
+      round: part.dataset.clear === "round",
+    }));
+    const { left, top } = parent.getBoundingClientRect();
     for (const one of placed) {
-      const { label, x, lean, low, width } = one;
+      const { label, x, lean, low, width, height } = one;
+      const edges = {
+        left: left + x - width / 2,
+        right: left + x + width / 2,
+        top: top + low - height,
+        bottom: top + low,
+      };
+      // One that is hidden needs some more room to come back, so that it doesn't flicker.
+      const room = covered.has(label) ? 10 : 2;
+      const hide = label.ariaPressed !== "true" && parts.some((part) => over(edges, part, room));
+      if (hide) covered.add(label);
+      else covered.delete(label);
+      label.toggleAttribute("data-covered", hide);
       const crossed = placed.some(
         (o) => o.label !== label && o.y < low && Math.abs(o.x + o.lean - x) < width / 2 + 8,
       );
@@ -113,15 +152,22 @@ export function Places({
           className={cx(
             "rounded-sm px-2.5 py-1 text-center leading-tight whitespace-nowrap transition-colors duration-150",
             !flat &&
-              "absolute top-0 left-0 opacity-0 after:absolute after:top-full after:left-[calc(50%+var(--lean,0px))] after:h-(--line) after:w-px after:bg-current after:opacity-40",
+              "absolute top-0 left-0 opacity-0 after:absolute after:top-full after:left-[calc(50%+var(--lean,0px))] after:h-(--line) after:w-px after:bg-current after:opacity-40 data-covered:pointer-events-none data-covered:not-focus-visible:*:opacity-0 data-covered:not-focus-visible:after:opacity-0",
             p.id === picked
               ? "bg-solid text-text shadow-lg"
               : "text-text halo data-crossed:shaded hover:bg-surface",
             sparse && p.id !== picked && "max-md:hidden",
           )}
         >
-          <span className="num block text-lg font-medium">{p.text}</span>
-          <span className={cx("text-xs", p.id === picked ? "block" : "hidden md:block")}>
+          <span className="num block text-lg font-medium transition-opacity duration-300">
+            {p.text}
+          </span>
+          <span
+            className={cx(
+              "text-xs transition-opacity duration-300",
+              p.id === picked ? "block" : "hidden md:block",
+            )}
+          >
             {p.name}
           </span>
         </button>

@@ -49,7 +49,7 @@ Measured on 25 December 2026 on a laptop on battery, with the graphics card turn
 ## Consequences
 
 - Every page now loads Three.js, 130 KB compressed.
-- **A request to another server.** For a network somewhere else, the browser fetches four elevation tiles from AWS Open Data, which tells that server roughly where the network is. If they can't be fetched, the land is flat. No hills are made up. Streets in the valley exist only for the two packed places. To add one, see `PLACES` in `scripts/land.py`.
+- **Requests to other servers.** For a network somewhere else, the browser fetches the hills from Mapterhorn and the water and streets from OpenFreeMap, which tells them roughly where the network is ([ADR-014](014-any-place-in-the-world.md)). If the hills can't be fetched, the land is flat. No hills are made up. To pack another place with the app, see `PLACES` in `scripts/land.py`.
 - The land is open data, so its owners are named at the foot of every page.
 - Heights are drawn three times taller than they are, as on most relief maps. Otherwise a valley 76 km wide looks flat.
 - axe can't judge text over a picture, so measure its contrast again when the colours of the valley change.
